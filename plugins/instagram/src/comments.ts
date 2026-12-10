@@ -561,6 +561,9 @@ export async function runDueCommentPass(): Promise<void> {
  * named again, even if it stays unanswered.
  */
 async function tellOwner(): Promise<void> {
+  // L'owner puo' non volerle (24/11/2026): il passaggio continua a leggere,
+  // rispondere e mettere like, semplicemente non scrive il riepilogo.
+  if (!socialSettings().notifyComments()) return
   const ids = new Set(lastPassIds)
   const list = await loadComments()
   const attention = commentsAttention(list.filter(entry => ids.has(entry.id)), commentsMeta.lastError)

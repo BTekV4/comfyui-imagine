@@ -72,7 +72,7 @@ test('the plugin settings show up as fields, with empty defaults', async () => {
   const keys = view.settings.map(setting => setting.key)
   assert.deepEqual(keys, [
     'scheduler', 'model', 'language', 'storiesFrom', 'commentHours', 'fixedHashtags', 'reelHashtags', 'franchiseHashtags',
-    'instagramDir', 'scriptsDir', 'stateDir', 'watermark', 'watermarkText',
+    'instagramDir', 'scriptsDir', 'stateDir', 'watermark', 'watermarkText', 'notifyComments',
   ])
   const byKey = new Map(view.settings.map(setting => [setting.key, setting]))
   assert.equal(byKey.get('scheduler')?.kind, 'toggle')

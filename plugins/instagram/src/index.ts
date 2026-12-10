@@ -256,6 +256,9 @@ export default function setup(host: PluginContext): PluginSetup {
       // The mark on published files (2026-11-11): the toggle's value arrives
       // as a boolean, so it is read there and not through `setting`.
       watermarkOn: () => host.config().watermark !== false,
+      // Un interruttore, non una regola: spento zittisce le note del passaggio sui
+      // commenti, non gli avvisi di una pubblicazione.
+      notifyComments: () => host.config().notifyComments !== false,
       // Empty means no mark: the account's name lives in its settings, not here.
       watermarkText: () => setting('watermarkText'),
     },

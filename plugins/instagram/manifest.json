@@ -197,6 +197,19 @@
         "en": "Empty means no mark, even with the switch on.",
         "it": "Vuoto vuol dire nessun marchio, anche con l'interruttore acceso."
       }
+    },
+    {
+      "key": "notifyComments",
+      "kind": "toggle",
+      "default": true,
+      "label": {
+        "en": "Comment notices",
+        "it": "Avvisi sui commenti"
+      },
+      "help": {
+        "en": "Sends the Telegram notice that lists the comments the pass could not handle on its own: offensive ones, spam, questions left without a reply. Off, only the notices of a publication are sent.",
+        "it": "Manda su Telegram l'avviso con i commenti che il passaggio non ha potuto gestire da solo: offensivi, spam, domande rimaste senza risposta. Spenta, arrivano solo gli avvisi di una pubblicazione."
+      }
     }
   ],
   "actions": [
