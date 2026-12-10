@@ -63,6 +63,11 @@ export interface SocialSettings {
    */
   readonly watermarkOn: () => boolean
   readonly watermarkText: () => string
+  /**
+   * Whether the pass tells the owner about the comments it left alone (the
+   * `notifyComments` setting, on unless turned off).
+   */
+  readonly notifyComments: () => boolean
 }
 
 /** What `setup` hands the publisher. */
