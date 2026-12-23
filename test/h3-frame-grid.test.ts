@@ -26,9 +26,10 @@ import { join } from 'node:path'
 import type { ImagineHost } from '../server/src/host.ts'
 import type { ComfyGraph } from '../server/vendor/comfyui/index.ts'
 import { ComfyUi, isGraphValidationError } from '../server/vendor/comfyui/index.ts'
-import { h3Frame, selectorFrame } from '../shared/imagine-sizing.ts'
+import { h3Frame, selectorFrame, selectorMegapixels, sizeFor } from '../shared/imagine-sizing.ts'
 import { runWorkflow, type LoadedWorkflow } from '../server/vendor/tool-comfy/index.ts'
 import { configureComfySetup } from '../server/vendor/tool-comfy/comfy-setup.ts'
+import { IMAGE_RESOLUTIONS, IMAGINE_ASPECTS } from '../shared/imagine-media.ts'
 
 const GRAPH: ComfyGraph = {
   '24': { class_type: 'MiniMaxH3ChainPlanModern', inputs: { plan_json: '{}', run_name: 'test', width: 720, height: 1280 } },
@@ -228,5 +229,25 @@ test('a refused frame reaches the caller as a rejected graph, not a generic fail
     )
   } finally {
     globalThis.fetch = original
+  }
+})
+
+test('a still budget in mebipixels lands on the frame the composer asked for', () => {
+  // 1440p at 9:16 was sent as 3.69 decimal MP and came out 1472x2624.
+  const width = 1440
+  const height = 2560
+  const budget = selectorMegapixels(width, height)
+  assert.equal(budget, 3.516)
+  assert.deepEqual(selectorFrame('9:16', budget, 8), { width, height })
+  for (const aspect of IMAGINE_ASPECTS) {
+    const [aw, ah] = aspect.split(':').map(Number)
+    for (const resolution of IMAGE_RESOLUTIONS) {
+      const [w, h] = sizeFor(aspect, resolution).split('x').map(Number)
+      assert.ok(w !== undefined && h !== undefined && aw !== undefined && ah !== undefined)
+      // The 5:2 and 21:9 banners are capped at the 2560 long side, so their
+      // frame no longer has the label's shape: the node follows the label.
+      if (Math.abs((w / h) / (aw / ah) - 1) > 0.02) continue
+      assert.deepEqual(selectorFrame(aspect, selectorMegapixels(w, h), 8), { width: w, height: h }, `${aspect} ${resolution}`)
+    }
   }
 })

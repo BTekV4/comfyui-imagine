@@ -19,6 +19,7 @@ import type { WorkflowSpec } from './workflow-specs.ts'
 import { deriveCustomWorkflowControls, type CustomGraph } from './custom-workflow-spec.ts'
 import { IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, type ImagineAspect, type ImagineResolution } from '../../../shared/imagine-media.ts'
 import { sizeFor } from './imagine-settings.ts'
+import { selectorMegapixels } from '../../../shared/imagine-sizing.ts'
 import type {
   GalleryItem, MediaKind,
 } from '../../../shared/imagine-types.ts'
@@ -59,17 +60,17 @@ export interface CustomWorkflowPanelProps {
 }
 
 /**
- * The megapixels of a still canvas, for an image graph's
- * `ResolutionSelector`: the video ladder (`megapixelsFor`) caps the value at
- * 720p and on a photo would give 0.9 MP instead of the 2 the graph expects.
+ * The budget of a still canvas for an image graph's `ResolutionSelector`, in
+ * the node's own MEBIpixels: the video ladder (`megapixelsFor`) caps the value
+ * at 720p and on a photo would give 0.9 MP instead of the 2 the graph expects.
  * @param aspect - the chosen aspect ratio.
  * @param resolution - the chosen step.
- * @returns the area in megapixels.
+ * @returns the area in mebipixels.
  */
 function stillMegapixels(aspect: ImagineAspect, resolution: ImagineResolution): number {
   const [width, height] = sizeFor(aspect, resolution).split('x').map(Number)
   if (width === undefined || height === undefined) return 0
-  return Math.round(width * height / 10_000) / 100
+  return selectorMegapixels(width, height)
 }
 
 export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRunBatch, onGalleryAdd }: CustomWorkflowPanelProps) {

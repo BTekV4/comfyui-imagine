@@ -210,13 +210,33 @@ export function h3Frame(width: number, height: number): { width: number; height:
  * @param width - the ratio's width (any unit: a ratio or pixels).
  * @param height - the ratio's height.
  * @param megapixels - the budget, in units of 1024x1024 pixels.
+ * @param multiple - the node's own grid, in pixels (32 on the video graphs).
  * @returns the frame in pixels.
  */
-export function frameForRatio(width: number, height: number, megapixels: number): { width: number; height: number } {
+export function frameForRatio(
+  width: number, height: number, megapixels: number, multiple = H3_FRAME_MULTIPLE,
+): { width: number; height: number } {
   const scale = Math.sqrt(megapixels * 1024 * 1024 / (width * height))
   const side = (value: number): number =>
-    Math.max(H3_FRAME_MULTIPLE, Math.round((value * scale) / H3_FRAME_MULTIPLE) * H3_FRAME_MULTIPLE)
+    Math.max(multiple, Math.round((value * scale) / multiple) * multiple)
   return { width: side(width), height: side(height) }
+}
+
+/**
+ * The `ResolutionSelector` budget for a still canvas, in the node's own units.
+ *
+ * The node reads `megapixels` as MEBIpixels (1024 x 1024) and rounds each side
+ * to its `multiple`, so a decimal area overshoots: a 9:16 1440p still asked as
+ * 3.69 came out 1472x2624. The area in mebipixels, to three decimals, makes the
+ * stamp land exactly on the frame asked for: 1440x2560 with 3.516 and multiple
+ * 8 gives 1440x2560, the arithmetic of the 1472x2624 still from 2026-12-23.
+ * @param width - the canvas width in pixels.
+ * @param height - the canvas height in pixels.
+ * @returns the budget for the node's `megapixels` input.
+ */
+export function selectorMegapixels(width: number, height: number): number {
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width) || !Number.isFinite(height)) return 0
+  return Math.round(width * height / (1024 * 1024) * 1000) / 1000
 }
 
 /**
@@ -226,15 +246,18 @@ export function frameForRatio(width: number, height: number, megapixels: number)
  * what a video run carries as `aspectRatio`: only its first `a:b` is read.
  * @param label - an aspect such as `16:9`, or a node label that starts with one.
  * @param megapixels - the budget, in units of 1024x1024 pixels.
+ * @param multiple - the node's own grid, in pixels (32 on the video graphs).
  * @returns the frame in pixels, or undefined when the label names no ratio.
  */
-export function selectorFrame(label: string, megapixels: number): { width: number; height: number } | undefined {
+export function selectorFrame(
+  label: string, megapixels: number, multiple = H3_FRAME_MULTIPLE,
+): { width: number; height: number } | undefined {
   const match = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\b/.exec(label)
   if (match === null) return undefined
   const width = Number(match[1])
   const height = Number(match[2])
   if (!(width > 0) || !(height > 0) || !Number.isFinite(megapixels) || megapixels <= 0) return undefined
-  return frameForRatio(width, height, megapixels)
+  return frameForRatio(width, height, megapixels, multiple)
 }
 
 /**
