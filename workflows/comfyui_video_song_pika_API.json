@@ -326,7 +326,10 @@
    "context_latent": [
     "1682:501",
     0
-   ]
+   ],
+   "hold": "pinned",
+   "geiru_drop": false,
+   "sound_release": 12
   }
  },
  "1682:503": {
