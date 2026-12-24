@@ -623,7 +623,7 @@ toolComfy:
       shortSeconds: 5
 
     # The same for longer clips: a VHS meta-batch chain that ComfyUI requeues
-    # once per block of frames. Its 121-frame block stays within 32 GB of RAM.
+    # once per block of frames. Its 81-frame block leaves comfortable room in 32 GB.
     upscaleVideoLong:
       path: ./workflows/SeedVR2_HD_video_upscale_native_batched.json
       description: "When to use it: raise a long clip block by block."
