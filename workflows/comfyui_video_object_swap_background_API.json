@@ -317,7 +317,7 @@
  "24": {
   "inputs": {
    "prompt": [
-    "39",
+    "vram-unload-pre",
     0
    ],
    "width": [
@@ -741,7 +741,7 @@
     0
    ],
    "conditioning": [
-    "45",
+    "te-free",
     0
    ]
   },
@@ -1036,6 +1036,37 @@
   "class_type": "AudioConcat",
   "_meta": {
    "title": "Clip audio + silence"
+  }
+ },
+ "vram-unload-pre": {
+  "class_type": "VRAM_Debug",
+  "inputs": {
+   "empty_cache": true,
+   "gc_collect": true,
+   "unload_all_models": true,
+   "any_input": [
+    "39",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Unload 8B TE and SAM3 before H3 conditioning"
+  }
+ },
+ "te-free": {
+  "class_type": "H3FreeTextEncoder",
+  "inputs": {
+   "conditioning": [
+    "45",
+    0
+   ],
+   "clip": [
+    "13",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Free 32B text encoder before sampling"
   }
  }
 }
