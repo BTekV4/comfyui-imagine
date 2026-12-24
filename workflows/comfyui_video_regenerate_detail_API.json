@@ -154,7 +154,7 @@
     0
    ],
    "conditioning": [
-    "11",
+    "te-free",
     0
    ]
   }
@@ -248,6 +248,22 @@
    "filename_prefix": "video/OpenH3_refine",
    "format": "auto",
    "codec": "auto"
+  }
+ },
+ "te-free": {
+  "class_type": "H3FreeTextEncoder",
+  "inputs": {
+   "conditioning": [
+    "11",
+    0
+   ],
+   "clip": [
+    "9",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Free 32B text encoder before sampling"
   }
  }
 }
