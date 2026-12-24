@@ -310,7 +310,7 @@
   "class_type": "MiniMaxH3MotionContext",
   "inputs": {
    "conditioning": [
-    "1682:402",
+    "1682:131",
     0
    ],
    "vae": [
@@ -326,7 +326,10 @@
    "context_latent": [
     "1682:501",
     0
-   ]
+   ],
+   "hold": "pinned",
+   "geiru_drop": false,
+   "sound_release": 12
   }
  },
  "1682:503": {
@@ -357,31 +360,6 @@
    ],
    "filename_prefix": "h3_context/clip",
    "clip_index": 1
-  }
- },
- "1682:402": {
-  "class_type": "MiniMaxH3AddGuide",
-  "inputs": {
-   "positive": [
-    "1682:131",
-    0
-   ],
-   "latent": [
-    "1682:131",
-    1
-   ],
-   "audio_vae": [
-    "1682:120",
-    0
-   ],
-   "audio": [
-    "1682:401",
-    0
-   ],
-   "frame_idx": 0
-  },
-  "_meta": {
-   "title": "Add Guide for MiniMax H3 (song on the timeline)"
   }
  },
  "1682:210": {
