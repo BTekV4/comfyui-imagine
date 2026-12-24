@@ -2,7 +2,7 @@
   "30": {
     "class_type": "VHS_BatchManager",
     "inputs": {
-      "frames_per_batch": 241
+      "frames_per_batch": 121
     }
   },
   "1": {
