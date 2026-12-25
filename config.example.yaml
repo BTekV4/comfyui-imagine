@@ -620,10 +620,10 @@ toolComfy:
       outputExt: mp4
       videoNodeId: "1"
       seedNodeId: "10"
-      shortSeconds: 10
+      shortSeconds: 5
 
     # The same for longer clips: a VHS meta-batch chain that ComfyUI requeues
-    # once per block of frames.
+    # once per block of frames. Its 81-frame block leaves comfortable room in 32 GB.
     upscaleVideoLong:
       path: ./workflows/SeedVR2_HD_video_upscale_native_batched.json
       description: "When to use it: raise a long clip block by block."
