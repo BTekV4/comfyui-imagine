@@ -225,7 +225,7 @@
    "shift_video": 12,
    "shift_audio": 2,
    "model": [
-    "17",
+    "lv_attn",
     0
    ]
   },
@@ -1197,6 +1197,27 @@
   },
   "_meta": {
    "title": "Free 32B text encoder before sampling"
+  }
+ },
+ "lv_chunk": {
+  "class_type": "MiniMaxChunkFeedForward",
+  "inputs": {
+   "model": [
+    "17",
+    0
+   ],
+   "chunks": 4,
+   "seq_threshold": 2048
+  }
+ },
+ "lv_attn": {
+  "class_type": "MiniMaxLowVRAMAttention",
+  "inputs": {
+   "model": [
+    "lv_chunk",
+    0
+   ],
+   "head_chunks": 4
   }
  }
 }
