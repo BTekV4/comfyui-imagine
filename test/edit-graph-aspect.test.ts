@@ -61,7 +61,9 @@ test('the edit graph measures its latent from the source photo', () => {
   const scale = graph[scaled[0]]
   assert.equal(typeof scale?.inputs?.['megapixels'], 'number', `${file}: the scaling has no pixel budget`)
   // The sampler's latent is that measured latent, not a second one.
-  const [samplerId, sampler] = nodeOf(graph, 'KSampler', file)
+  const samplerEntry = Object.entries(graph).find(([, node]) => node.class_type === 'KSampler' || node.class_type === 'LCSpeedBoostKSampler')
+  assert.ok(samplerEntry !== undefined, `${file} has no sampler node`)
+  const [samplerId, sampler] = samplerEntry
   assert.deepEqual(link(sampler.inputs?.['latent_image']), [latentId, 0], `${file}: ${samplerId} does not sample the measured latent`)
 })
 

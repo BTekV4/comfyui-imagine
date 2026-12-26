@@ -172,9 +172,9 @@ toolComfy:
       seedField: seed
       imageNodeId: "9"
 
-    # Image upscale (SeedVR2, 4K).
+    # Image upscale (RelayVSR x4, 4K).
     upscaleImage:
-      path: ./workflows/SeedVR2_4K_image_upscale.json
+      path: ./workflows/RelayVSR_4K_image_upscale.json
       description: "When to use it: raise a still to a larger size without redrawing it."
       outputExt: png
       imageNodeId: "16"
@@ -624,15 +624,16 @@ toolComfy:
         field: resolution
 
     # Video upscale (SeedVR2, HD) for clips up to `shortSeconds` long.
+    # RelayVSR x2: the short side is scaled to 540 first, the output is 1080.
     upscaleVideo:
-      path: ./workflows/SeedVR2_HD_video_upscale_native.json
+      path: ./workflows/RelayVSR_HD_video_upscale.json
       description: "When to use it: raise a short clip to a larger size in one pass."
       outputExt: mp4
       videoNodeId: "1"
       seedNodeId: "10"
       shortSeconds: 5
 
-    # The same for longer clips: a VHS meta-batch chain that ComfyUI requeues
+    # Long clips stay on SeedVR2: a VHS meta-batch chain that ComfyUI requeues
     # once per block of frames. Its 81-frame block leaves comfortable room in 32 GB.
     upscaleVideoLong:
       path: ./workflows/SeedVR2_HD_video_upscale_native_batched.json

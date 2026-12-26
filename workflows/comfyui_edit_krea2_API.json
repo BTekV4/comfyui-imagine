@@ -173,14 +173,24 @@
     "306",
     0
    ],
+   "speed_boost": true,
+   "grow_at_step": 4,
+   "_gap1": "",
    "seed": 123456789,
    "steps": 8,
    "cfg": 1.0,
    "sampler_name": "euler",
    "scheduler": "simple",
-   "denoise": 1.0
+   "denoise": 1.0,
+   "_gap2": "",
+   "start_at_step": 0,
+   "end_at_step": 10000,
+   "return_with_leftover_noise": false
   },
-  "class_type": "KSampler"
+  "class_type": "LCSpeedBoostKSampler",
+  "_meta": {
+   "title": "KSampler"
+  }
  },
  "308": {
   "inputs": {

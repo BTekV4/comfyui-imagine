@@ -41,11 +41,12 @@ recent ComfyUI.
 | File | Config key(s) | What it does |
 |---|---|---|
 | `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2), with the LC Speed Boost KSampler (LC123 node pack): half-size layout steps, then full size. |
-| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo. |
+| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo, with the LC Speed Boost KSampler (LC123 node pack). |
 | `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone; the rest of the photo keeps its own pixels. |
 | `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) in 6 steps: a person plus a reference (outfit, setting), with the viggle turbo LoRA. |
 | `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein) with the chosen lighting look; identity, pose and framing stay. |
-| `SeedVR2_4K_image_upscale.json` | `upscaleImage` (default) | Image upscale to 4K (SeedVR2). |
+| `RelayVSR_4K_image_upscale.json` | `upscaleImage` (default) | Image upscale to 4K: RelayVSR x4 (long side scaled to 1024, output 4096). |
+| `SeedVR2_4K_image_upscale.json` | (alternative) | Image upscale to 4K with SeedVR2; kept as an alternative. |
 | `utility_birefnet_remove_background.json` | `removeBackground` (default) | Background removal (BiRefNet), transparent WebP out. |
 
 ## Video
@@ -91,8 +92,9 @@ inputs.
 | `comfyui_video_object_swap_add_API.json` | `objectSwapAdd` (default) | Mode *add*, from a description: the object is drawn inside the box the user placed. |
 | `comfyui_video_object_swap_add_photo_API.json` | `objectSwapAddPhoto` (default) | Mode *add* from a photo of the object; chosen when the request carries a photo. |
 | `comfyui_video_regenerate_detail_API.json` | `regenerateDetail` (default) | "Regenerate detail" (Open-H3 refiner): lifts the clip's latent with the 2D latent upscaler (sharpness 1, chunked) and redraws it in a few steps. |
-| `SeedVR2_HD_video_upscale_native.json` | `upscaleVideo` (default) | Video upscale to HD (SeedVR2), for short clips. |
-| `SeedVR2_HD_video_upscale_native_batched.json` | `upscaleVideoLong` (default) | The same for long clips, as a VHS meta-batch chain ComfyUI requeues per block. |
+| `RelayVSR_HD_video_upscale.json` | `upscaleVideo` (default) | Video upscale to HD: short side scaled to 540, RelayVSR x2 gives 1080. |
+| `SeedVR2_HD_video_upscale_native.json` | (alternative) | Video upscale to HD with SeedVR2; kept as an alternative. |
+| `SeedVR2_HD_video_upscale_native_batched.json` | `upscaleVideoLong` (default) | Long clips with SeedVR2, as a VHS meta-batch chain ComfyUI requeues per block. |
 
 The object-swap graphs use SAM 3 to track the object named in `subjectText`
 and several custom H3 nodes (`H3GreyMannequins`, `H3ObjectPlacementMask`,

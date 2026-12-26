@@ -1,0 +1,129 @@
+{
+  "16": {
+    "inputs": {
+      "image": "input.png",
+      "upload": "image"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Photo to upscale (input)"
+    }
+  },
+  "3": {
+    "inputs": {
+      "input": [
+        "16",
+        0
+      ],
+      "resize_type": "scale longer dimension",
+      "resize_type.longer_size": 1024,
+      "scale_method": "lanczos"
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Target size: long side 1024 (RelayVSR x4 gives 4096)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "unet_name": "relayvsr_x4_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "RelayVSR x4"
+    }
+  },
+  "6": {
+    "inputs": {
+      "vae_name": "relayvsr_flash_vae_x4_fp32.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "RelayVSR Flash VAE x4"
+    }
+  },
+  "7": {
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "images": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "RelayVSRConditioning",
+    "_meta": {
+      "title": "RelayVSR conditioning"
+    }
+  },
+  "10": {
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "positive": [
+        "7",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "7",
+        1
+      ],
+      "seed": 42,
+      "steps": 1,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "Sampler (1 step, cfg 1)"
+    }
+  },
+  "8": {
+    "inputs": {
+      "vae": [
+        "6",
+        0
+      ],
+      "samples": [
+        "10",
+        0
+      ],
+      "images": [
+        "3",
+        0
+      ],
+      "detail": 1
+    },
+    "class_type": "VSRDecode",
+    "_meta": {
+      "title": "RelayVSR decode"
+    }
+  },
+  "15": {
+    "inputs": {
+      "images": [
+        "8",
+        0
+      ],
+      "filename_prefix": "relayvsr_4k",
+      "format": "png",
+      "lossless": true,
+      "quality": 95
+    },
+    "class_type": "ImagineSaveImage",
+    "_meta": {
+      "title": "Save image (PNG)"
+    }
+  }
+}
