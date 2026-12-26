@@ -1052,6 +1052,11 @@ test('the instruction keeps a LoRA out of the tools, and forbids pushing the con
   assert.match(text, /are not "nudo"/)
   assert.match(text, /never adds nudity/)
   assert.match(text, /do not present the result as what was asked/)
+  // 12: what the user wrote is the permission, and the prompt must carry it.
+  assert.match(text, /never give less than what the user asked for/)
+  assert.match(text, /keep that word and describe concrete sensual or erotic body motion/)
+  // A "più X" line pushes X further in the next prompt.
+  assert.match(text, /never answer with the same neutral motion/)
   // 3: the check is the truth, and the reply cannot deny it.
   assert.match(text, /never deny one of them/)
   assert.match(text, /carries `check`/)

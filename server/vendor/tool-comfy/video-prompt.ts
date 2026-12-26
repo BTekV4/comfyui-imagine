@@ -71,6 +71,14 @@ const ALIGNMENT = {
  */
 const MIN_PROMPT_WORDS = 80
 
+/**
+ * The line every clip prompt instruction carries: the user's own words are
+ * binding, adjectives included. Measured on 2026-12-26: a request for a "molto
+ * più erotico" loop reached the vision pass, and the pass turned it into slow
+ * breathing and a head tilt — the intensity has to reach the sampler.
+ */
+const LITERAL_REQUEST = 'The user\'s request is binding: do not replace it and do not reinterpret it. Keep the user\'s own adjectives (for example "erotico", "sensuale") in the description and translate them into concrete visible action: when the request asks for an intensity or a quality, the actions show it — never water them down into neutral motion (breathing, a head tilt, a camera move alone).'
+
 function h3ReplyFormat(seconds: number, intent: string, still: StillRole = 'first-frame'): string {
   return `Write the prompt in ENGLISH, whatever language the request is in: it is the language H3 was trained on, and an Italian description renders worse. The only exception is words spoken or sung, which stay in their original language as the format below says.
 
@@ -196,7 +204,7 @@ function videoPromptInstruction(intent: string, seconds: number, still: StillRol
 
 The user asked for: "${intent}"
 
-Write the prompt for MiniMax H3 I2VA that delivers EXACTLY that request. The user's request is binding: do not replace it and do not reinterpret it, complete it with what the model needs to know (camera movement, sound ambience, music).
+Write the prompt for MiniMax H3 I2VA that delivers EXACTLY that request. ${LITERAL_REQUEST} Complete it with what the model needs to know (camera movement, sound ambience, music).
 
 ${voiceRule(intent)}${h3ReplyFormat(seconds, intent, still)}`
 }
@@ -290,7 +298,7 @@ Rules of the continuation, before everything else:
 - One single camera movement, which continues the one in progress or stays still.
 - ${audio}
 
-Write the prompt for MiniMax H3 I2VA that delivers EXACTLY the user's request inside these constraints. The user's request is binding: do not replace it and do not reinterpret it.
+Write the prompt for MiniMax H3 I2VA that delivers EXACTLY the user's request inside these constraints. ${LITERAL_REQUEST}
 
 ${h3ReplyFormat(seconds, intent)}`
 }
@@ -510,7 +518,7 @@ function loopPromptInstruction(intent: string, seconds: number): string {
 ANIMATED BACKGROUND THAT REPEATS: the clip is a LOOP — the last frame joins the first with no seam, and the graph gets that by wrapping the start onto the end while it samples. Write the prompt so the loop closes by itself:
 - The photo is the REFERENCE, not the first frame: write "Picture 1 is the reference for the subject and the setting." and name the subject <Picture 1>. Identity, clothes and setting stay those of the photo for the whole clip.
 - Locked camera: "Locked-off static camera, no pan, no zoom." No camera movement, no cut.
-- One clear subject doing ONE continuous or cyclic thing (breathing, swaying, turning, pulsing, floating, drifting), always in the same spot of the frame.
+- One clear subject doing ONE continuous or cyclic thing, always in the same spot of the frame. Take the motion from the request: a slow sway, a turn, breathing, or the body motion the user's words describe — and keep its intensity: when the request is sensual or erotic, the actions are sensual or erotic, not just breathing.
 - No timelines and no "then"/"finally"; no event that is used up (a bite, a blink, an object appearing): at every pass it would be back where it started and it would read as a cut.
 - Nothing that accumulates (puddles, growing smoke, footprints): describe the final state as already present from the first frame.
 - Light, ambience and sound stable and even; no single sound event and no music with a rhythm to close. Close the description with "Continuous, smooth, unbroken motion throughout."`
@@ -587,9 +595,9 @@ function chainPromptInstruction(intent: string, scenes: readonly number[], carri
 
 The user asked for: "${intent}"
 
-${loop ? `It is a SEAMLESS LOOP: the last scene ends exactly on this opening frame — the same pose, position, expression and framing — so the video can repeat with no jump. Plan a gentle motion that leaves and comes back; the last scene's description says it settles back into the opening pose and reaches it on its final frame.
+${loop ? `It is a SEAMLESS LOOP: the last scene ends exactly on this opening frame — the same pose, position, expression and framing — so the video can repeat with no jump. Plan one cycle of motion that leaves and comes back, with the intensity and body motion the request asks for (when the request is sensual or erotic, the motion is sensual or erotic, not just breathing); the last scene's description says it settles back into the opening pose and reaches it on its final frame.
 
-` : ''}Split the user's request across the scenes in time order: every scene carries its own part of the action and of anything said, and nothing — no action, no spoken line — is repeated in two scenes. The user's request is binding: do not replace it and do not reinterpret it.
+` : ''}Split the user's request across the scenes in time order: every scene carries its own part of the action and of anything said, and nothing — no action, no spoken line — is repeated in two scenes. ${LITERAL_REQUEST}
 
 ${voiceRule(intent)}Reply with exactly these ${String(scenes.length)} blocks, each opened by its header line written as shown, and nothing else:
 ${blocks}
