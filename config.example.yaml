@@ -199,8 +199,10 @@ toolComfy:
     # fast recipe: pi-H3 DWD 2-step (the adapter Load LakonLab Adapter, the
     # pi-Flow scheduler, DWD Decode instead of the VAE) plus Spark attention.
     # Its quality recipe is the Pika full LoRA, lcm and the 6-step sigma list,
-    # with Spark as well. The loop graph stays on the Pika turbo 4-step recipe
-    # and adds Spark. The swap graphs keep their low-VRAM chain.
+    # with Spark as well. The loop, extend and videoOnSong graphs stay on the
+    # Pika turbo 4-step recipe and add Spark. The swap graphs keep their
+    # low-VRAM chain and add Spark before their Comfy Kitchen backend; the
+    # chained graphs (i2v, loop, extend) add the same Spark pair after the LoRA.
     # `realism` is the optional realism LoRA node: its strength and trigger
     # word are applied when a job asks for it.
 

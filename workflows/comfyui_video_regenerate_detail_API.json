@@ -34,21 +34,23 @@
   }
  },
  "5": {
-  "class_type": "MinimaxH3LatentUpscaler3D",
+  "class_type": "MinimaxH3LatentUpscalerNode2D",
   "inputs": {
    "latent": [
     "4",
     0
    ],
-   "model_name": "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+   "model_name": "minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors",
    "mode": "target dimensions",
+   "mode.width": 1088,
+   "mode.height": 1920,
+   "sharpness": 1,
    "align": 32,
-   "enable_temporal_chunking": false,
+   "temporal_chunking": "chunked",
+   "temporal_chunking.chunk_frames": 32,
    "force_unload": true,
    "device": "cuda",
-   "precision": "bf16",
-   "mode.width": 1088,
-   "mode.height": 1920
+   "precision": "bf16"
   }
  },
  "6": {
