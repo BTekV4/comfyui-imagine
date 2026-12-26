@@ -640,6 +640,30 @@
         "VHS_VideoInfoLoaded",
         "VHS_VideoInfoSource"
       ]
+    },
+    "comfyui-lc123": {
+      "name": "LC123 Nodes",
+      "version": "3b36f64c6ad3",
+      "source": "github",
+      "url": "https://github.com/lonecatone23/ComfyUI_LC123_nodes/archive/3b36f64c6ad3aec2f20dc8ae933e455a64c3d48f.zip",
+      "treeSha256": "fa659455aa4d49396f2ed0a0b6d3333a81caf4208e3901e2cfe11004c7deee00",
+      "folder": "ComfyUI_LC123_nodes",
+      "classes": [
+        "LCSpeedBoostKSampler"
+      ]
+    },
+    "comfyui-piflow": {
+      "name": "LakonLab pi-Flow",
+      "version": "d36494a30925",
+      "source": "github",
+      "url": "https://github.com/Lakonik/ComfyUI-piFlow/archive/d36494a309254a44c175b558abc7cd0719e78082.zip",
+      "treeSha256": "5d8efeb57a78c9b50ceb3da1c8acaf2f1b98989ccc4951e9716b4d9d407d6d60",
+      "folder": "ComfyUI-piFlow",
+      "classes": [
+        "Load LakonLab Adapter",
+        "pi-Flow Scheduler",
+        "DWD Decode"
+      ]
     }
   },
   "models": {
@@ -868,6 +892,48 @@
           "minComputeCapability": 10.0
         }
       ]
+    },
+    "minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors": {
+      "folder": "latent_upscale_models",
+      "url": "https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler/resolve/main/minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors",
+      "size": 364308928,
+      "sha256": "6e0f35692784ba2376704a48a90fb07f90aef76ef21200d5525d6627a54fe909"
+    },
+    "Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128.safetensors": {
+      "folder": "loras",
+      "url": "https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo/resolve/main/Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128.safetensors",
+      "size": 679604800,
+      "sha256": "0c98591700346f9777051d4e6fa29aa94519abec0d85b1f1f672a2a3db8c94b3"
+    },
+    "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors": {
+      "folder": "loras",
+      "url": "https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors",
+      "size": 2192176240,
+      "sha256": "486ec7a69badeafadc12876c6a45321f83dcbfb55775dd4f222e04657a3a9a5c"
+    },
+    "relayvsr_x4_int8_convrot.safetensors": {
+      "folder": "diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x4_int8_convrot.safetensors",
+      "size": 5164179952,
+      "sha256": "21303b3c5f9ab4e1fd3fe00df5dd2e0b343f0cf2e3d269e03a9872000a313a2e"
+    },
+    "relayvsr_flash_vae_x4_fp32.safetensors": {
+      "folder": "vae",
+      "url": "https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x4_fp32.safetensors",
+      "size": 127759784,
+      "sha256": "7b8b8c99275fd5c4501b0589cc7b4c4506456a5df83160ef4e207e147b30f714"
+    },
+    "relayvsr_x2_lightx2v_int8_convrot.safetensors": {
+      "folder": "diffusion_models",
+      "url": "https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors",
+      "size": 5163295248,
+      "sha256": "240e75e0c17cf2845d559b25254a230ff7458f81449d7a8c5e7e3fb8275c7b3c"
+    },
+    "relayvsr_flash_vae_x2_fp32.safetensors": {
+      "folder": "vae",
+      "url": "https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors",
+      "size": 127759464,
+      "sha256": "b5bb0339acb5b52545911ea29a51b4c5b805776a779222b5a14591571f42e21c"
     }
   }
 }
