@@ -151,6 +151,7 @@ toolComfy:
 
     # "Compose with references" (Qwen-Image 2.1): two photos, the person and a
     # reference (outfit, setting), into one. The prompt node is the encoder.
+    # The graph runs the viggle turbo LoRA in 6 steps at cfg 1.
     composeRefs:
       path: ./workflows/qwen_compose_refs_API.json
       description: "When to use it: put a person or an object into another photo’s outfit, pose or setting."
@@ -187,14 +188,19 @@ toolComfy:
       imageNodeId: "22"
 
     # ---------------------------------------------------------------- video
-    # The clip graphs below use MiniMax H3 with the Pika LoRA. Each Pika graph
-    # carries both recipes: as saved it is the fast one (turbo LoRA, 4 steps,
-    # euler); `highInputs` lists the inputs the quality recipe ("Velocita:
-    # Lenta" / "Qualita: Alta") writes over it (full LoRA, the 6-step sigma
-    # list of `pika:sigmas`, lcm). A value written as [node, output] rewires
-    # that input; the nodes a recipe leaves unread are dropped from its run.
-    # `pathHigh: <file>` (a second graph with the same pins) is still accepted
-    # in place of `highInputs`.
+    # The clip graphs below use MiniMax H3. Each Pika graph carries both
+    # recipes: as saved it is the fast one; `highInputs` lists the inputs the
+    # quality recipe ("Velocita: Lenta" / "Qualita: Alta") writes over it. A
+    # value written as [node, output] rewires that input; the nodes a recipe
+    # leaves unread are dropped from its run. `pathHigh: <file>` (a second
+    # graph with the same pins) is still accepted in place of `highInputs`.
+    #
+    # The image-to-video pair (createVideo, recreateVideo) is faster on its
+    # fast recipe: pi-H3 DWD 2-step (the adapter Load LakonLab Adapter, the
+    # pi-Flow scheduler, DWD Decode instead of the VAE) plus Spark attention.
+    # Its quality recipe is the Pika full LoRA, lcm and the 6-step sigma list,
+    # with Spark as well. The loop graph stays on the Pika turbo 4-step recipe
+    # and adds Spark. The swap graphs keep their low-VRAM chain.
     # `realism` is the optional realism LoRA node: its strength and trigger
     # word are applied when a job asks for it.
 
@@ -207,7 +213,8 @@ toolComfy:
         - { nodeId: "pika:lora", field: lora_name, value: pika_h3_flex_fl2va_v1_bf16.safetensors }
         - { nodeId: "105:17", field: sampler_name, value: lcm }
         - { nodeId: "105:14", field: sigmas, value: ["pika:sigmas", 0] }
-        - { nodeId: "105:143", field: shift_video, value: 12 }
+        - { nodeId: "spark", field: model, value: ["pika:lora", 0] }
+        - { nodeId: "105:91", field: images, value: ["105:10", 0] }
       outputExt: mp4
       promptNodeId: "105:104"
       promptField: prompt
@@ -266,7 +273,8 @@ toolComfy:
         - { nodeId: "pika:lora", field: lora_name, value: pika_h3_flex_fl2va_v1_bf16.safetensors }
         - { nodeId: "105:17", field: sampler_name, value: lcm }
         - { nodeId: "105:14", field: sigmas, value: ["pika:sigmas", 0] }
-        - { nodeId: "105:143", field: shift_video, value: 12 }
+        - { nodeId: "spark", field: model, value: ["pika:lora", 0] }
+        - { nodeId: "105:91", field: images, value: ["105:10", 0] }
       outputExt: mp4
       promptNodeId: "105:104"
       promptField: prompt

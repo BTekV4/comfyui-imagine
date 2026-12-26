@@ -57,7 +57,7 @@
  "105:143": {
   "class_type": "MiniMaxH3SigmaShift",
   "inputs": {
-   "shift_video": 6.0,
+   "shift_video": 12,
    "shift_audio": 3,
    "model": [
     "1682:200",
@@ -174,26 +174,11 @@
    "title": "KSamplerSelect"
   }
  },
- "105:9": {
-  "class_type": "BasicScheduler",
-  "inputs": {
-   "scheduler": "simple",
-   "steps": 4,
-   "denoise": 1,
-   "model": [
-    "pika:lora",
-    0
-   ]
-  },
-  "_meta": {
-   "title": "Basic scheduler (8 steps)"
-  }
- },
  "105:16": {
   "class_type": "BasicGuider",
   "inputs": {
    "model": [
-    "pika:lora",
+    "kitchen",
     0
    ],
    "conditioning": [
@@ -221,7 +206,7 @@
     0
    ],
    "sigmas": [
-    "105:9",
+    "dwd:sched",
     0
    ],
    "latent_image": [
@@ -273,7 +258,7 @@
    "color_space": "sRGB",
    "codec": "none",
    "images": [
-    "105:10",
+    "dwd:decode",
     0
    ],
    "audio": [
@@ -316,6 +301,96 @@
   "class_type": "ManualSigmas",
   "inputs": {
    "sigmas": "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
+  }
+ },
+ "spark": {
+  "class_type": "BlockSparseAttention",
+  "inputs": {
+   "model": [
+    "dwd:shift",
+    0
+   ],
+   "selection": "spark-attn",
+   "selection.keep_percent": 20.0,
+   "start_percent": 0.2,
+   "end_percent": 1.0,
+   "dense_blocks": "",
+   "min_tokens": 12288,
+   "extra_tokens": 256,
+   "sink_conditioning": "exact_kv_and_rows",
+   "verbose": false
+  },
+  "_meta": {
+   "title": "Spark attention (Block Sparse Attention)"
+  }
+ },
+ "kitchen": {
+  "class_type": "ModelAttentionBackend",
+  "inputs": {
+   "model": [
+    "spark",
+    0
+   ],
+   "attention": "comfy kitchen attention"
+  },
+  "_meta": {
+   "title": "Dense attention: Comfy Kitchen"
+  }
+ },
+ "dwd:adapter": {
+  "class_type": "Load LakonLab Adapter",
+  "inputs": {
+   "model": [
+    "1682:200",
+    0
+   ],
+   "adapter_name": "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors",
+   "adapter_strength": 1.0
+  },
+  "_meta": {
+   "title": "pi-H3 DWD 2-step adapter"
+  }
+ },
+ "dwd:shift": {
+  "class_type": "MiniMaxH3SigmaShift",
+  "inputs": {
+   "model": [
+    "dwd:adapter",
+    0
+   ],
+   "shift_video": 12.0,
+   "shift_audio": 3.0
+  },
+  "_meta": {
+   "title": "Sigma shift (DWD)"
+  }
+ },
+ "dwd:sched": {
+  "class_type": "pi-Flow Scheduler",
+  "inputs": {
+   "model": [
+    "kitchen",
+    0
+   ],
+   "steps": 2,
+   "min_raw_t": 0.0,
+   "max_raw_t": 1.0,
+   "final_step_size_scale": 0.5
+  },
+  "_meta": {
+   "title": "pi-Flow scheduler (2 steps)"
+  }
+ },
+ "dwd:decode": {
+  "class_type": "DWD Decode",
+  "inputs": {
+   "samples": [
+    "105:14",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "DWD decode (pixels from the sampler)"
   }
  }
 }

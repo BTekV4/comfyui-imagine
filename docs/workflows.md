@@ -6,7 +6,8 @@ with the node ids that match the shipped files (each Pika clip graph carries a
 fast and a quality recipe: the entry's `highInputs` lists the inputs the
 quality one writes over the graph; a second graph as `pathHigh` also works).
 [workflows/README.md](workflows/README.md) lists every file, the
-config key it serves and what it does. They are examples from one machine: the
+config key it serves and what it does, with the node packs and model files a
+few of them add (LC123, pi-Flow/DWD, the Qwen turbo LoRA). They are examples from one machine: the
 model and LoRA names in them are the ones installed there, so adapt them to
 your ComfyUI. Change a graph, change the model, or write your own, then update
 the pins.
