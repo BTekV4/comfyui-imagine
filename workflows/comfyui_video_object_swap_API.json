@@ -166,7 +166,7 @@
   "inputs": {
    "attention": "comfy kitchen attention",
    "model": [
-    "10",
+    "spark",
     0
    ]
   },
@@ -1168,6 +1168,27 @@
     0
    ],
    "head_chunks": 4
+  }
+ },
+ "spark": {
+  "class_type": "BlockSparseAttention",
+  "inputs": {
+   "model": [
+    "10",
+    0
+   ],
+   "selection": "spark-attn",
+   "selection.keep_percent": 20.0,
+   "start_percent": 0.2,
+   "end_percent": 1.0,
+   "dense_blocks": "",
+   "min_tokens": 12288,
+   "extra_tokens": 256,
+   "sink_conditioning": "exact_kv_and_rows",
+   "verbose": false
+  },
+  "_meta": {
+   "title": "Spark attention (Block Sparse Attention)"
   }
  }
 }

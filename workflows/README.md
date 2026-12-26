@@ -60,10 +60,13 @@ The clip graphs are MiniMax H3. Each Pika graph carries two recipes:
   spark-attn at 20%) and `kitchen` (`ModelAttentionBackend`, comfy kitchen
   attention) skip part of the attention work. The loop graph keeps the Pika
   turbo LoRA, 4 steps (`BasicScheduler`, `euler`), and adds the same Spark
-  pair after its LoRA.
+  pair after its LoRA; the `extendVideo` and `videoOnSong` graphs do the same.
+  The object and character swap graphs and the three chained graphs
+  (`i2v_chain`, `loop_chain`, `extend_chain`) also carry the Spark pair
+  (`BlockSparseAttention` and `ModelAttentionBackend`) after their LoRA.
 - **Quality** — base H3 weights plus the full Pika LoRA, 6 steps from the
   sigma list of the `pika:sigmas` node (`ManualSigmas`), `lcm`, and Spark on
-  the image-to-video graph. Used for "Quality: high" / "Speed: slow": the
+  every Pika graph. Used for "Quality: high" / "Speed: slow": the
   entry's `highInputs` in `config.example.yaml` lists the inputs it writes
   over the graph (the LoRA, the sampler, the sigmas, the model chain back to
   `pika:lora`, and the VAE decode for the pixels). The continuation graph reads
@@ -80,21 +83,22 @@ inputs.
 |---|---|---|
 | `comfyui_video_i2v_pika_API.json` | `createVideo`, `recreateVideo` (default) | Image to video, with an optional end frame. Fast recipe: pi-H3 DWD 2-step + Spark (no VAE pass); quality recipe: Pika full LoRA 6-step lcm + Spark. |
 | `comfyui_video_loop_pika_API.json` | `loopVideo` (default) | Animated loop: the latent's end wraps onto its start (`MiniMaxH3Loop`), the photo is a reference. Spark attention on both recipes. |
-| `comfyui_video_extend_pika_API.json` | `extendVideo` (default) | Continues an existing clip from its tail. |
-| `comfyui_video_song_pika_API.json` | `videoOnSong` (default) | A clip that sings a given track: the song slice is anchored at a frame, so the mouth follows it; shots chain into each other. |
+| `comfyui_video_extend_pika_API.json` | `extendVideo` (default) | Continues an existing clip from its tail. Spark attention on both recipes. |
+| `comfyui_video_song_pika_API.json` | `videoOnSong` (default) | A clip that sings a given track: the song slice is anchored at a frame, so the mouth follows it; shots chain into each other. Spark attention on both recipes. |
 | `comfyui_video_object_swap_API.json` | `objectSwap` (default) | "Edit object", mode *change*: the tracked object is replaced, optionally from a photo. |
 | `comfyui_video_object_swap_remove_API.json` | `objectSwapRemove` (default) | Mode *remove*: the masked object is regenerated as the surrounding scene. |
 | `comfyui_video_object_swap_background_API.json` | `objectSwapBackground` (default) | Mode *background*: the mask is inverted, the surroundings are redrawn and the subject stays. No photo. |
 | `comfyui_video_object_swap_add_API.json` | `objectSwapAdd` (default) | Mode *add*, from a description: the object is drawn inside the box the user placed. |
 | `comfyui_video_object_swap_add_photo_API.json` | `objectSwapAddPhoto` (default) | Mode *add* from a photo of the object; chosen when the request carries a photo. |
-| `comfyui_video_regenerate_detail_API.json` | `regenerateDetail` (default) | "Regenerate detail" (Open-H3 refiner): lifts the clip's latent with a 3D convolution and redraws it in a few steps. |
+| `comfyui_video_regenerate_detail_API.json` | `regenerateDetail` (default) | "Regenerate detail" (Open-H3 refiner): lifts the clip's latent with the 2D latent upscaler (sharpness 1, chunked) and redraws it in a few steps. |
 | `SeedVR2_HD_video_upscale_native.json` | `upscaleVideo` (default) | Video upscale to HD (SeedVR2), for short clips. |
 | `SeedVR2_HD_video_upscale_native_batched.json` | `upscaleVideoLong` (default) | The same for long clips, as a VHS meta-batch chain ComfyUI requeues per block. |
 
 The object-swap graphs use SAM 3 to track the object named in `subjectText`
 and several custom H3 nodes (`H3GreyMannequins`, `H3ObjectPlacementMask`,
 `H3PeopleMask`, `MiniMaxH3FantasticVideoEditLatent`); install those node packs
-before loading them.
+before loading them. All the swap graphs add `spark` (`BlockSparseAttention`)
+before their `ModelAttentionBackend` (Comfy Kitchen).
 
 ## Audio
 
