@@ -124,7 +124,8 @@ const I2V_HIGH: readonly HighInput[] = [
   { nodeId: 'pika:lora', field: 'lora_name', value: 'pika_h3_flex_fl2va_v1_bf16.safetensors' },
   { nodeId: '105:17', field: 'sampler_name', value: 'lcm' },
   { nodeId: '105:14', field: 'sigmas', value: ['pika:sigmas', 0] },
-  { nodeId: '105:143', field: 'shift_video', value: 12 },
+  { nodeId: 'spark', field: 'model', value: ['pika:lora', 0] },
+  { nodeId: '105:91', field: 'images', value: ['105:10', 0] },
 ]
 
 /**

@@ -59,12 +59,12 @@
   "class_type": "KSampler",
   "inputs": {
    "model": [
-    "1",
+    "10",
     0
    ],
    "seed": 0,
-   "steps": 20,
-   "cfg": 2.5,
+   "steps": 6,
+   "cfg": 1.0,
    "sampler_name": "euler",
    "scheduler": "simple",
    "positive": [
@@ -103,6 +103,20 @@
     0
    ],
    "filename_prefix": "compose/compose"
+  }
+ },
+ "10": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "lora_name": "Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128.safetensors",
+   "strength_model": 1.0
+  },
+  "_meta": {
+   "title": "Qwen Image 2.1 viggle turbo (6-step)"
   }
  }
 }
