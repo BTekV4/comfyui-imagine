@@ -52,11 +52,12 @@ whether this is the project for your card:
 
 | You want | Weights | ComfyUI can run it on |
 |---|---|---|
-| Photos: generate, edit, style, background, upscale | about 22.6 GB (Krea 2 + the pack) | 16 GB of VRAM, comfortably |
-| A person from a reference photo (compose) | + 17.3 GB | 16 GB |
+| Photos: generate, edit, style, background | about 22.6 GB (Krea 2 + the pack) | 12 GB of VRAM and 32 GB of RAM |
+| Upscale a photo or a short clip | + about 5.3 GB (RelayVSR x4 for photos, x2 for clips) | 12 GB of VRAM |
+| A person from a reference photo (compose) | + about 18 GB | 12 GB of VRAM |
 | Relight | + 5.6–6.2 GB | 16 GB |
 | Music | 14.3 GB | 16 GB |
-| Video (MiniMax H3), any length | 76–88 GB | 24 GB, and patience: a clip is minutes, not seconds |
+| Video (MiniMax H3), any length | 78–89 GB | 12 GB of VRAM and 32 GB of RAM: a 3 s clip at 0.9 MP takes about a minute |
 
 The first request that needs something ComfyUI does not have offers to install
 it: node packs at the version this studio was tested with, weights checked file
@@ -95,6 +96,12 @@ Docker, the from-source checkout, and how updates work.
 - **Chat that drives the graphs.** You describe what you want; the studio picks
   an action, stages the files you dropped in, and asks the text model to write
   the prompt for that specific graph.
+- **The composer picks from the studio's files.** The "+" beside the field
+  opens a media panel — **Creations** (what the studio drew, newest first) and
+  **Uploads** (what came in through the upload route) — searched with the Media
+  page's own index; a click stages a file or takes it out, **Upload media**
+  takes files from disk or a drop, and on a phone the panel is a sheet with the
+  two lists as one row of tabs.
 - **Recipes, not single nodes.** "Recreate" reads a video with the vision
   model, redraws its opening frame and renders the clip again from it. "Edit
   object" tracks an object in a clip and changes, removes or adds it;
@@ -174,11 +181,14 @@ not a separate model ([Pika-Labs/Pika-H3-Flex](https://huggingface.co/Pika-Labs/
 and the ComfyUI builds of them come from
 [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). The image-to-video fast
 recipe adds the pi-H3 DWD adapter ([Lakonik/pi-H3](https://huggingface.co/Lakonik/pi-H3)) and
-the LakonLab pi-Flow nodes, with Spark attention; every H3 clip graph (loop,
-extend, song, the object and character swaps and the three chains) also uses
-Spark (`BlockSparseAttention`, `ModelAttentionBackend`). The Krea 2 generation graph uses the LC123 node
-pack's LC Speed Boost KSampler. None of these extra packs or files is in the
-comfyui-imagine manifest: `workflows/README.md` names them.
+the LakonLab pi-Flow nodes ([ComfyUI-piFlow](https://github.com/Lakonik/ComfyUI-piFlow)),
+with Spark attention; every H3 clip graph (loop, extend, song, the object and
+character swaps and the three chains) also uses Spark
+(`BlockSparseAttention`, `ModelAttentionBackend`). The Krea 2 generation and
+edit graphs use the LC123 node pack's LC Speed Boost KSampler
+([ComfyUI_LC123_nodes](https://github.com/lonecatone23/ComfyUI_LC123_nodes)).
+All of these packs and weights are in the comfyui-imagine manifest, so the
+setup check installs them; `workflows/README.md` names the graphs that use them.
 
 **Installed for you:** every action that runs in ComfyUI except the two voice
 ones. With the
@@ -189,11 +199,12 @@ they use:
 - Krea 2, Segments, Remove background: about 22.6 GB. On an RTX 50 (Blackwell)
   it takes the NVFP4 build of Krea 2 instead: 7.7 GB rather than 13.5, and on
   an RTX 5070 Ti about 11% faster with 3.5 GB less VRAM at the same quality.
-- MiniMax H3 video: about 76 GB with the NVFP4 text encoder on an RTX 50, or
-  about 88 GB with the INT8 one on other cards; each action downloads only the
-  files it uses.
+- MiniMax H3 video: about 78 GB with the NVFP4 text encoder on an RTX 50, or
+  about 89 GB with the INT8 one on other cards (the pi-H3 2-step adapter and
+  the 2D latent upscaler included); each action downloads only the files it
+  uses.
 - Music: about 14.3 GB.
-- Compose (Qwen-Image 2.1): about 17.3 GB.
+- Compose (Qwen-Image 2.1): about 18 GB, the viggle turbo LoRA included.
 - Relight (FLUX.3 Klein): about 5.6 GB on an RTX 50 (NVFP4), 6.2 GB on other
   cards, on top of the Krea 2 text encoder. Its
   weights are in a **gated** repo: accept the licence on
@@ -227,7 +238,8 @@ recommended — Segments, Recreate and the photo descriptions need it.
 - `git`, to get the code and to update it.
 - `ffmpeg` and `ffprobe` on the `PATH`: thumbnails, crops, trims and every
   video step use them (`apt install ffmpeg` on Debian/Ubuntu).
-- A reachable ComfyUI (0.45 or newer) with the **comfyui-imagine** pack — see
+- A reachable ComfyUI (0.48 or newer: the shipped graphs use the native
+  RelayVSR nodes and Spark attention) with the **comfyui-imagine** pack — see
   [The ComfyUI pack](#the-comfyui-pack). It installs the models and nodes of the
   Krea 2 actions by itself; for the other actions, the custom nodes and weights
   their graphs name go in by hand. **Weights are not included in this repository.**
@@ -577,8 +589,9 @@ into the `index.mjs` the host loads, inlining the host modules it imports.
 
 This is a working studio published as-is, not a framework. The graphs are tied to
 specific model families (Krea 2 for images, MiniMax H3 for video; Qwen-Image,
-FLUX.3 Klein, SeedVR2 and MiniMax Music for single actions) because
-that is what the recipes were measured on. Other families work if you write the graph.
+FLUX.3 Klein, RelayVSR and SeedVR2 for upscaling, MiniMax Music for music)
+because that is what the recipes were measured on. Other families work if you
+write the graph.
 
 ## When it is not for you
 
@@ -587,8 +600,9 @@ Say it early, so nobody installs 22 GB to find out:
 - **You want to build graphs by hand.** ComfyUI itself does that better: the
   studio picks the graph. It is a front door, not an editor — you can point an
   action at your own graph, but you will not wire nodes on a canvas here.
-- **You have 8 GB of VRAM.** Photos start at about 16 GB comfortably; the video
-  recipes want 24 GB and minutes per clip.
+- **You have 8 GB of VRAM.** The shipped graphs were measured on 12 GB of VRAM
+  and 32 GB of RAM (a 1080x1920 still in about half a minute, a 3 s clip at
+  0.9 MP in about a minute); 8 GB was not tested.
 - **You need Windows signing or a support contract.** The installer is not
   signed yet, and this is a project, not a product: answers come when they come.
 - **You want a cloud service.** Nothing runs outside your machine except the
@@ -628,6 +642,10 @@ Imagine was built with a lot of help, and it shows in the code and in the studio
   Harness (see `NOTICE`), and DeepSeek models drive its chat.
 - **[Qwen](https://qwen.ai)** (Alibaba) — Qwen-Image and the Qwen3-VL text and
   vision encoders behind Krea 2, MiniMax H3 and FLUX.3 Klein in these graphs.
+- **[OpenCode](https://opencode.ai)** — coding agent on some of the machines
+  the studio was built on, for code, reviews and tests.
+- **Hermes** — the self-hosted assistant in the same home lab, for
+  cross-checks, logs and measurements.
 
 - **Openjutsu**, **[D3voz's one-click swap nodes](https://github.com/D3voz/comfyui-h3-oneclick-swap)**
   and **[ethanfel's MiniMax H3 Context Loop](https://github.com/ethanfel/ComfyUI-MiniMaxH3-Context-Loop)**
