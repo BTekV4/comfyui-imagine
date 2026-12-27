@@ -43,7 +43,7 @@ export interface WorkflowPanelProps {
   readonly cover: string
   /**
    * The repo's clip for this action, when it has one: `CoverMedia` draws the
-   * cover, with the same precedence as the card on the home page.
+   * clip with the cover as poster, as on the home page.
    */
   readonly motion?: string
   /** The cover is a file of this kind, drawn as it is (custom workflows). */
@@ -327,7 +327,7 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
       <button type="button" className={css.back} onClick={props.onBack}>{translate('imagine.allTools')}</button>
       <div className={css.layout}>
         <aside className={css.intro}>
-          {/* The same cover as the home card: same function, same precedence. */}
+          {/* The same cover as the home card: same component, same choice. */}
           <CoverMedia className={css.cover} cover={props.cover} motion={props.motion} direct={props.coverKind} />
           <h2 className={css.title}>{titleText}</h2>
           <p className={css.summary}>{summaryText}</p>

@@ -10,7 +10,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, posix, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib'
-import { coversDir, coverFileOf, coverKeyOf, coverPosterOf } from './covers.ts'
 import { decodePath, rangeOf } from './route-kit.ts'
 import { mediaTypeOfExt } from '../../shared/media-types.ts'
 
@@ -103,10 +102,9 @@ export async function serveStatic(webDir: string, req: IncomingMessage, res: Ser
   /*
    * A request path is a URL path, so it is normalized with the POSIX rules
    * whatever the platform: `path.normalize` on Windows turns `/imagine/x.webp`
-   * into `\imagine\x.webp`, which no longer starts with `imagine/`, and the
-   * personal covers were never looked up (and a missing cover fell through to
-   * index.html with a day of cache). The separator is converted when `join`
-   * builds the filesystem path below.
+   * into `\imagine\x.webp`, which no longer starts with `imagine/` (and a
+   * missing cover fell through to index.html with a day of cache). The
+   * separator is converted when `join` builds the filesystem path below.
    */
   const relative = posix.normalize(decoded).replace(/^(\.\.[/\\])+/, '').replace(/^\/+/, '')
   const isAsset = relative.startsWith('assets/')
@@ -120,46 +118,6 @@ export async function serveStatic(webDir: string, req: IncomingMessage, res: Ser
   const inside = (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(root + sep)
   let file = join(webRoot, relative)
   let info = inside(webRoot, file) ? await stat(file).catch(() => undefined) : undefined
-  /*
-   * A cover set by the user wins over the repo's one: it lives in the data
-   * folder (`covers/<key>.<extension>`), so updating the code does not touch
-   * it and replacing it needs no commit.
-   *
-   * The lookup is by KEY, without extension: since 4-11-2026 a cover can be a
-   * video, and `covers/video.mp4` must also answer `/imagine/video.webp`, the
-   * name by which the repo (and the card) call the image of the same action.
-   * The type served is that of the file found, not that of the address.
-   * `?repo=1` skips the override: it is the cards' fallback poster when the
-   * video does not start.
-   *
-   * The data file lives OUTSIDE webDir, so the check that the path does not
-   * escape the served folder must be made against the folder it is looked up
-   * in: made against webDir it discarded the override, and index.html arrived
-   * in its place with type `text/html` (the broken covers of 4-11-2026).
-   */
-  const query = new URL(req.url ?? '/', 'http://x').searchParams
-  const repoCover = query.get('repo') === '1'
-  /*
-   * `?poster=1`: the poster of a personal video cover, i.e. its first frame
-   * in `<data>/covers/<key>.poster.webp`. If there is none, the repo's image
-   * is served, which is the fallback this address had before posters existed.
-   * `?repo=1` stays as it was: that is the repo's image, always.
-   */
-  const wantPoster = query.get('poster') === '1'
-  let personal = false
-  if (relative.startsWith('imagine/') && !repoCover) {
-    const name = relative.slice('imagine/'.length)
-    const key = name.includes('/') ? undefined : coverKeyOf(name.replace(/\.[A-Za-z0-9]+$/, ''))
-    const own = key === undefined
-      ? undefined
-      : wantPoster ? await coverPosterOf(coversDir(), key) : await coverFileOf(coversDir(), key)
-    const ownInfo = own === undefined ? undefined : await stat(own.file).catch(() => undefined)
-    if (own !== undefined && ownInfo !== undefined && ownInfo.isFile() && inside(resolve(coversDir()), own.file)) {
-      file = own.file
-      info = ownInfo
-      personal = true
-    }
-  }
   if (info === undefined || info.isDirectory()) {
     /*
      * A missing cover is a 404, not the page: index.html under
@@ -192,13 +150,6 @@ export async function serveStatic(webDir: string, req: IncomingMessage, res: Ser
     // for a byte range, and without this header it does not ask at all.
     'accept-ranges': 'bytes',
   }
-  /*
-   * A personal cover is replaced from Settings, and with the repo files' one
-   * day of cache the replacement would stay invisible until tomorrow: those
-   * are always revalidated (the ETag changes with the file). The rest of
-   * `imagine/` keeps the day from before.
-   */
-  if (personal) headers['cache-control'] = 'no-cache'
   if (req.headers['if-none-match'] === tag) {
     res.writeHead(304, headers).end()
     return

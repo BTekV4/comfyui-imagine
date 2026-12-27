@@ -85,12 +85,10 @@ function HomeCard({ entry, tall, order, custom, actions }: {
     const card = CARD_BY_ID.get(entry.id)
     if (card === undefined) return null
     /*
-     * One function for every surface (`CoverMedia`: the precedence lives in
-     * `cover-plan.ts`). The repo's clip is passed from here (`motion`) even
-     * when there is a custom cover: the cards that have one play it with the
-     * user's image as poster, otherwise they stand still and the user loses
-     * the motion that was there before (reported on 2026-11-04: some cards
-     * used to be videos).
+     * One function for every surface (`CoverMedia`: the choice lives in
+     * `cover-plan.ts`). The repo's clip is passed from here (`motion`): the
+     * cards that have one play it with the repo's image as poster, the
+     * others stand still.
      */
     cover = <CoverMedia className={css.actionCover} cover={card.cover} motion={CARD_MOTION[card.id]} />
     title = translate(card.title)

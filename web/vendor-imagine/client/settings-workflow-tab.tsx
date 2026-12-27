@@ -1,6 +1,6 @@
 /**
- * The settings page's "Workflow" tab: the action picked, its LoRAs and cover,
- * the pins of its configuration entry and the values of its graph. Split from
+ * The settings page's "Workflow" tab: the action picked and its LoRAs, the
+ * pins of its configuration entry and the values of its graph. Split from
  * ImagineSettings (2026-11-07, D17). The staged values live in the page
  * through `useWorkflowValues`, since the page's one "Apply" writes them.
  * @module client/settings-workflow-tab
@@ -11,11 +11,9 @@ import {
   applyWorkflowChanges, fetchWorkflowDetail, fetchWorkflowOptions, planWorkflowValues, restoreWorkflow,
   type ImagineSettingsView, type WorkflowDetail,
 } from './gallery-api.ts'
-import { COVER_MAX_BYTES } from '../../../shared/cover-kinds.ts'
 import type { WorkflowField, WorkflowPlan } from '../../../shared/imagine-chat.ts'
 import { WorkflowLoras } from './workflow-loras.tsx'
 import { messageOf } from './message-of.ts'
-import { failureOf, request } from './http.ts'
 import { nodeFieldKey, nodeValueChanges, workflowRows, type WorkflowRow } from './imagine-settings-view.ts'
 import type { ComfyLocaleKey } from './locales.ts'
 import { ConfigControl, type ControlContext } from './settings-controls.tsx'
@@ -324,9 +322,6 @@ export function WorkflowTab({ view, values, context, labels }: {
   const { detail, detailError, fieldDrafts, plan, applied, applyError, options, optionsError, restoredNote } = panel
   const groups = useMemo(() => groupFields(detail?.fields ?? [], filter), [detail, filter])
   const invalidFields = useMemo(() => new Set(staged.invalid), [staged])
-  /** What came of the last cover upload. */
-  const [coverNote, setCoverNote] = useState<string | undefined>(undefined)
-
   /**
    * One configuration control of a workflow entry, beside the profile's own.
    * @param row - the workflow field to render.
@@ -383,60 +378,6 @@ export function WorkflowTab({ view, values, context, labels }: {
           />
         )}
       {/*
-        * The picked action's cover. The file goes to `<data>/covers/` and
-        * wins over the repo's, so changing it does not touch the code and
-        * is not lost on an update.
-        *
-        * Since 4-11-2026 it can also be a short video (the covers
-        * were animated with Grok): the server recognises the type from
-        * the content, not from the file's prefix, and the card plays it
-        * muted in a loop.
-        *
-        * The upload key is the one the card reads (`listedKey`:
-        * `generate`, `video`, …), not the entry's key in `config.yaml`
-        * (`generateImage`): sending the latter put the file on disk under
-        * a name no card asks for, and the cover did not change.
-        */}
-      {workflowKey !== undefined && (
-        <div className={css.field}>
-          <span className={css.fieldLabel}>{translate('imagine.settings.cover')}</span>
-          <label className={css.button} style={{ alignSelf: 'flex-start', cursor: 'pointer' }}>
-          {translate('imagine.settings.coverPick')}
-          <input
-            hidden
-            type="file"
-            accept="image/*,video/*"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file === undefined) return
-              const cardKey = listedKey ?? workflowKey
-              void (async () => {
-                try {
-                  // The file itself is the body, sent as it is (no JSON).
-                  const response = await request(`/comfy-cover/${encodeURIComponent(cardKey)}`, 'POST', undefined, { body: file })
-                  if (!response.ok) {
-                    // The server writes the reason, in the page's
-                    // language: a bare "400" does not say what was wrong.
-                    const failure = await failureOf(response, '')
-                    setCoverNote(`${translate('imagine.settings.coverFailed')} ${failure.message.trim()}`)
-                    return
-                  }
-                  setCoverNote(translate('imagine.settings.coverSaved'))
-                  window.location.reload()
-                } catch (failure: unknown) {
-                  setCoverNote(`${translate('imagine.settings.coverFailed')} ${messageOf(failure)}`)
-                }
-              })()
-            }}
-          />
-          </label>
-          <span className={css.hint}>
-            {translate('imagine.settings.coverHint', { max: `${String(Math.round(COVER_MAX_BYTES / (1024 * 1024)))} MB` })}
-          </span>
-        </div>
-      )}
-      {coverNote !== undefined && <p className={css.muted} role="status">{coverNote}</p>}
-      {/*
         * A graph changed inside the app: the edit went into a copy in the data
         * folder, which wins over the one shipped with the program — updates
         * included. «Restore default» is the way back, and only a graph with a
@@ -478,7 +419,7 @@ export function WorkflowTab({ view, values, context, labels }: {
             * One closed "Advanced" for everything that speaks the graph's
             * language (2026-11-13): before, an "Advanced" box and a "Graph
             * values" list of eleven nodes sat open one after the other, under
-            * the LoRAs and the cover that are what one comes here for.
+            * the LoRAs that are what one comes here for.
             */}
           <details className={css.more} open={filter.trim() === '' ? undefined : true}>
             <summary className={css.moreHead}>

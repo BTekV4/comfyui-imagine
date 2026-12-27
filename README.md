@@ -492,7 +492,7 @@ The files live in two places:
 | Where | What |
 |---|---|
 | Paths in `config.yaml`, read relative to that file (`./data/…` in the example) | the media the studio makes (`toolComfy.outputDir`), the password hash (`passwordFile`) and the cookie secret (`secretFile`) |
-| `<data>`: `$IMAGINE_HOME`, or `~/.imagine` when the variable is not set | projects, likes and tags, thumbnails, installed plugins and language packs, custom workflows, custom covers, and the settings the page writes |
+| `<data>`: `$IMAGINE_HOME`, or `~/.imagine` when the variable is not set | projects, likes and tags, thumbnails, installed plugins and language packs, custom workflows (graph, settings and cover), and the settings the page writes |
 
 Back up both. Pointing `toolComfy.outputDir` inside `<data>` keeps everything
 in one folder.
@@ -520,15 +520,6 @@ The sixteen models of the home page live in `shared/imagine-templates.ts`: the
 fields a form asks for, the runs of each model, and the expansion that turns
 answers into runs. [docs/templates.md](docs/templates.md) explains the shape, the
 chains, and the two runs that are composed by ffmpeg instead of a model.
-
-## The home covers
-
-The cards on the home page come with covers made with the studio itself, from
-invented subjects (`web/public/imagine/`). To use your own, pick an action in
-**Settings → Workflows** and choose a file under "Cover for this action" (an
-image or a short video), or put files named after the card's key into
-`<data>/covers/` (for example `<data>/covers/video.webp`). Your covers live in
-the data directory, win over the shipped ones, and updates do not touch them.
 
 ## Languages
 
