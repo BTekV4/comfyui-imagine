@@ -35,13 +35,22 @@ async function file(name: string, prompt: string, at?: number): Promise<void> {
   if (at !== undefined) await utimes(join(notes, `${name}.json`), at, at)
 }
 
+/** Set a folder's mtime explicitly: fast writes on some filesystems share one tick. */
+async function bump(folder: string, at: number): Promise<void> {
+  await utimes(folder, at, at)
+}
+
 test('new, rewritten and deleted files all show in the next search', async () => {
   await file('a.png', 'a red cat on a sofa', 1000)
   await file('b.png', 'a blue dog', 1000)
+  await bump(notes, 100)
+  await bump(media, 100)
   assert.deepEqual((await search('cat')).names, ['a.png'])
 
   // A new file and its note: found, the others kept.
   await file('c.png', 'another cat, sleeping', 2000)
+  await bump(notes, 200)
+  await bump(media, 200)
   assert.deepEqual((await search('cat')).names.sort(), ['a.png', 'c.png'])
 
   // A note rewritten (the vision pass arrives later), by rename as imagine-notes.ts writes: its new words are found.
@@ -49,14 +58,17 @@ test('new, rewritten and deleted files all show in the next search', async () =>
   await writeFile(temp, JSON.stringify({ origin: { prompt: 'a blue dog' }, sight: 'a dog chasing a cat' }))
   await utimes(temp, 3000, 3000)
   await rename(temp, join(notes, 'b.png.json'))
+  await bump(notes, 300)
   assert.deepEqual((await search('cat')).names.sort(), ['a.png', 'b.png', 'c.png'])
 
   // A deleted file does not come back, though its note is still there.
   await unlink(join(media, 'a.png'))
+  await bump(media, 400)
   assert.deepEqual((await search('cat')).names.sort(), ['b.png', 'c.png'])
 
   // A note removed: its file has nothing left to be found by.
   await unlink(join(notes, 'c.png.json'))
+  await bump(notes, 500)
   const after = await search('cat')
   assert.deepEqual(after.names, ['b.png'])
   assert.equal(after.indexed, 1)

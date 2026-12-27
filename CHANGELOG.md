@@ -4,6 +4,29 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.2 — 2026-12-27
+
+This release adds the Kitchen int8 attention to the Krea 2 graphs. There are
+no UI or model-weight changes; the 0.5.1 installation updates in place.
+
+### Added
+
+- **Kitchen int8 attention (`ModelAttentionBackend`) on the Krea 2 graphs.**
+  The 3-step generation, photo edit and zone-edit graphs and the 8-step
+  generation quality teacher now route the model through the core Kitchen
+  attention backend (`comfy kitchen attention`). Measured on an RTX 3060
+  12 GB with the 3-step distillation LoRA: generate 17.1 s to 10.1 s, edit
+  42.9 s to 31.4 s, zone edit 29.7 s to 19.1 s, quality teacher 39.1 s to
+  28.4 s. Qwen compose and Ricrea fotogramma showed no gain (12.4 s against
+  12.3 s; 54.7 s against 41.0 s), and the edit and zone quality teachers were
+  left unchanged.
+
+### Changed
+
+- `README.md` and `workflows/README.md` document the Kitchen attention on the
+  Krea 2 graphs. The release page now shows this Changelog section, with no
+  extra download or setup instructions.
+
 ## 0.5.1 — 2026-12-27
 
 The follow-up to 0.5.0: the home page now separates the studio's fixed cards
