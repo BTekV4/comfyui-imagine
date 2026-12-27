@@ -4,17 +4,13 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.5.0 — 2026-12-27
 
-### Fixed
-
-- **The media panel's tiles stayed square with hundreds of files.** The grid
-  rows were sized by `align-items: stretch`, so as soon as the tiles outgrew
-  the panel every row came out as tall as the gap and the pictures were
-  "squashed" strips; the rows now follow each tile's own height, and the grid
-  scrolls inside the panel, whose height stays inside the window. The list is
-  drawn a page at a time (60 tiles, grown by the scroll or by "Show more")
-  instead of laying out the whole gallery before the first tile is seen.
+The release where the studio's graphs fit a 12 GB card and 32 GB of RAM and
+run faster: the MiniMax H3 clips get the pi-H3 DWD 2-step recipe and Spark
+attention, Krea 2 and its edit get LC Speed Boost, upscaling moves to
+RelayVSR, the detail pass lifts with the 2D latent upscaler, and the chat
+keeps the words the user wrote.
 
 ### Added
 
@@ -26,6 +22,82 @@ versions follow [semantic versioning](https://semver.org/).
   the panel is a sheet and the two lists become one row of tabs.
 - `MAX_STAGED_FILES` in `shared/imagine-chat.ts`: the composer's ceiling and
   the number of runs one written line may queue, from one number.
+- **Faster image-to-video: the pi-H3 DWD 2-step recipe.** `createVideo` and
+  `recreateVideo` run the pi-H3 2-step adapter (`Load LakonLab Adapter`), the
+  `pi-Flow Scheduler` at 2 steps (`euler`) and `DWD Decode` for the pixels
+  (no VAE decode pass) on the fast recipe, with `BlockSparseAttention`
+  (spark-attn, 20%) and the Comfy Kitchen dense backend. The quality recipe
+  keeps the Pika full LoRA, `lcm` and the 6-step `pika:sigmas` list, and adds
+  Spark. Measured on an RTX 3060 12 GB, 73 frames at 0.9 MP: 149 s to 72 s.
+- **Spark attention across the H3 graphs.** `loopVideo`, `extendVideo` and
+  `videoOnSong` add the Spark pair (`BlockSparseAttention` and
+  `ModelAttentionBackend`, Comfy Kitchen) after the Pika LoRA; the five
+  object-swap and two character-swap graphs add it before their low-VRAM
+  chain; the three chained graphs (`i2v_chain`, `loop_chain`, `extend_chain`)
+  add it after the Pika LoRA.
+- **LC Speed Boost on Krea 2.** `generateImage`, `recreateFrame` and
+  `editImage` sample with the LC123 pack's `LCSpeedBoostKSampler`: layout
+  steps at half size, then full size (`grow_at_step` 4). Measured at 1080x1920
+  and 8 steps: 40 s to 27 s for a still, 140 s to 46 s for the edit. The zone
+  edit keeps its sampler: LC Speed Boost switches itself off on inpaint masks.
+- **Qwen-Image 2.1 compose in 6 steps.** `composeRefs` runs the viggle turbo
+  LoRA (`Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128`) at 6 steps and
+  cfg 1 (measured at 0.9 MP: 99 s to 17 s).
+- **RelayVSR upscaling.** `upscaleImage` uses RelayVSR x4 (input scaled to
+  0.6 MP, output about 9.6 MP) and `upscaleVideo` uses RelayVSR x2 (short side
+  scaled to 540, output 1080). SeedVR2 stays for long videos
+  (`upscaleVideoLong`) and as an alternative graph.
+- **The comfyui-imagine manifest ships the new packs and weights**: the LC123
+  and pi-Flow node packs (GitHub commits pinned with tree hashes), the pi-H3
+  2-step DWD adapter, the viggle Qwen turbo LoRA, the RelayVSR x4/x2 models
+  and Flash VAEs, and the 2D MiniMax H3 latent upscaler, now used by
+  `regenerateDetail` instead of the 3D convolution.
+- **A demo in motion, issue forms and Discussions.** `docs/assets/demo.webp`
+  shows six recipes in motion under the README hero, with "When it is not for
+  you" and "Requests, ideas and help" sections; three issue forms (bug, idea,
+  model or workflow) route questions to Discussions; the ComfyUI pack carries
+  the metadata the Comfy Registry asks for (classifiers, icon, links,
+  `requires-comfyui`).
+- **A switch for the comment notice.** `notifyComments` (Settings → Instagram,
+  on unless turned off) silences the round-up of comments left alone (spam,
+  offensive, questions without a reply) while the pass keeps reading,
+  answering and liking.
+
+### Changed
+
+- **The swap graphs fit 32 GB of RAM and 12 GB at 1080p.** They unload the 8B
+  describer and SAM 3 before H3 conditioning and free the 32B text encoder
+  before sampling (`VRAM_Debug`, `H3FreeTextEncoder`), and route the model
+  through `MiniMaxChunkFeedForward` (4 chunks) and `MiniMaxLowVRAMAttention`
+  (4 head chunks). The detail regeneration graph frees the H3 text encoder
+  before sampling; the long-video SeedVR2 upscale lowers its block from 241 to
+  81 frames (a 690-frame 1080p clip was OOM-killed on 32 GB RAM at 241, and a
+  121-frame block peaked at 23.5 GB RAM and 11.3 GB VRAM), and clips up to 5 s
+  use the one-pass upscale instead of 10 s.
+- **The chat keeps the user's own adjectives.** Rule 12 of the agent
+  instruction, and a binding line on every clip prompt instruction (video,
+  extend, loop, chain), keep words such as «erotico», «sensuale» and «sexy» in
+  the prompt and turn them into concrete body motion instead of neutral
+  movements; «più X» pushes X further than the last attempt. The guard against
+  unrequested nudity is unchanged.
+- **A still asked as a resolution lands on that frame.** The custom image
+  workflow's ResolutionSelector budget is sent in mebipixels
+  (`selectorMegapixels`) instead of decimal megapixels, so a 9:16 1440p still
+  comes back 1440x2560 rather than 1472x2624.
+
+### Fixed
+
+- **The media panel's tiles stayed square with hundreds of files.** The grid
+  rows were sized by `align-items: stretch`, so as soon as the tiles outgrew
+  the panel every row came out as tall as the gap and the pictures were
+  "squashed" strips; the rows now follow each tile's own height, and the grid
+  scrolls inside the panel, whose height stays inside the window. The list is
+  drawn a page at a time (60 tiles, grown by the scroll or by "Show more")
+  instead of laying out the whole gallery before the first tile is seen.
+- **The song workflow runs with Motion Context again.** Its inputs carry
+  `hold`, `geiru_drop` and `sound_release` and read the reference conditioning
+  directly; the audio-only `MiniMaxH3AddGuide` the H3 payload cannot carry
+  with reference audio is gone.
 
 ## 0.4.1 — 2026-11-21
 
