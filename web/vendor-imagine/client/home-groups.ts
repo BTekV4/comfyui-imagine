@@ -152,6 +152,20 @@ export function filterHome(entries: readonly HomeEntry[], filter: HomeFilter): H
   return filter === 'all' ? [...entries] : entries.filter(entry => entry.group === filter)
 }
 
+/**
+ * The home's grid in two blocks: the studio's fixed cards (workflows and
+ * ready-made models) and the user's own workflows, which sit under a line of
+ * their own. Each block keeps the order of {@link filterHome}.
+ * @param entries - the cards of the grid ({@link filterHome}).
+ * @returns `fixed` (flows and models) and `own` (uploaded workflows).
+ */
+export function splitHome(entries: readonly HomeEntry[]): { readonly fixed: HomeEntry[]; readonly own: HomeEntry[] } {
+  const fixed: HomeEntry[] = []
+  const own: HomeEntry[] = []
+  for (const entry of entries) (entry.kind === 'custom' ? own : fixed).push(entry)
+  return { fixed, own }
+}
+
 /** Whether a stored value is a chip. */
 export function isHomeFilter(value: unknown): value is HomeFilter {
   return value === 'all' || HOME_GROUPS.includes(value as HomeGroupId)

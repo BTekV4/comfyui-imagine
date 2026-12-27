@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { TEMPLATES } from '../shared/imagine-templates.ts'
 import { JOB_CARDS } from '../web/vendor-imagine/client/job-cards.ts'
 import {
-  FILTER_LABEL, FLOW_GROUP, HOME_GROUPS, MODEL_GROUP, filterHome, homeOrder, isHomeFilter,
+  FILTER_LABEL, FLOW_GROUP, HOME_GROUPS, MODEL_GROUP, filterHome, homeOrder, isHomeFilter, splitHome,
 } from '../web/vendor-imagine/client/home-groups.ts'
 
 test('every flow card and every model has a group, and nothing else does', () => {
@@ -56,4 +56,20 @@ test('only a chip is a stored filter', () => {
   assert.ok(isHomeFilter('graphics'))
   assert.ok(!isHomeFilter('models'))
   assert.ok(!isHomeFilter(null))
+})
+
+test('the fixed cards and the user workflows are two blocks, the second one only the custom ones', () => {
+  const custom = [{ id: 'a', output: 'image' as const }, { id: 'b', output: 'video' as const }]
+  const split = splitHome(filterHome(homeOrder(custom), 'all'))
+  const own = split.own
+  const fixed = split.fixed
+  assert.deepEqual(own.map(entry => `${entry.kind}:${entry.id}`), ['custom:a', 'custom:b'])
+  assert.ok(fixed.length > 0)
+  assert.ok(fixed.every(entry => entry.kind !== 'custom'))
+  // What is not custom is fixed: nothing falls between the two blocks.
+  assert.equal(fixed.length + own.length, homeOrder(custom).length)
+  // Under a chip the same split applies, with only the cards of that group.
+  const photo = splitHome(filterHome(homeOrder(custom), 'photo'))
+  assert.deepEqual(photo.own.map(entry => `${entry.kind}:${entry.id}`), ['custom:a'])
+  assert.ok(photo.fixed.every(entry => entry.kind !== 'custom' && entry.group === 'photo'))
 })
