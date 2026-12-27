@@ -74,13 +74,10 @@ export const MESSAGES = {
   'llm.noVisionModel': { it: 'nessun modello di visione configurato', en: 'no vision model is configured' },
   'llm.visionSilent': { it: 'la visione non ha risposto', en: 'the vision model did not answer' },
   'llm.unknownProvider': { it: 'provider LLM sconosciuto: {name}', en: 'unknown LLM provider: {name}' },
-  'cover.invalidKey': { it: 'chiave della copertina non valida', en: 'invalid cover key' },
-  'cover.empty': { it: 'il file è vuoto', en: 'the file is empty' },
   'cover.notMedia': {
     it: 'il file non è un’immagine né un video: ammessi webp, png, jpg, mp4 e webm',
     en: 'the file is neither an image nor a video: webp, png, jpg, mp4 and webm are accepted',
   },
-  'cover.tooLarge': { it: 'la copertina supera il limite di {max} MB', en: 'the cover is over the {max} MB limit' },
   'locale.packObject': { it: '{file} deve essere un oggetto di chiavi e testi', en: '{file} must be an object of keys and texts' },
   'locale.packMissing': { it: 'nessun pack {code}: {reason}', en: 'no {code} language pack: {reason}' },
   'gateway.unreachable': { it: 'il gateway non risponde: {reason}', en: 'the gateway is not answering: {reason}' },

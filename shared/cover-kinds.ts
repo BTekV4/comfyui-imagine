@@ -1,17 +1,17 @@
 /**
- * Action covers: which types are allowed, and how they are recognised.
+ * Covers: which types are allowed for a workflow's cover, and how they are
+ * recognised.
  *
- * A personal cover lives in `<data>/covers/<key>.<extension>` and wins over
- * the repo's one, which has the same name but the image's extension.
+ * A custom workflow's cover lives in `<data>/custom-workflows/<id>/cover.bin`.
  * Since 4-11-2026 it can also be a short video — grok.com/imagine animates
  * them — so the type is decided by the CONTENT (the file's first bytes), not
  * by the extension the browser declares: an `.mp4` renamed `.webp`, or a
- * `.webp` sent as `image/*` when it is really a PNG, must still land on disk
- * with the right name and type.
+ * `.webp` sent as `image/*` when it is really a PNG, must still be stored and
+ * drawn with the right type.
  *
  * The module is shared because both sides read it: the server to recognise
- * and serve, the client to know what the user uploaded (not every file is a
- * cover: the rest is refused with a reason).
+ * and serve a cover, the client to know what the user uploaded (not every file
+ * is a cover: the rest is refused with a reason).
  * @module cover-kinds
  */
 
@@ -27,36 +27,9 @@ export interface CoverType {
   readonly mime: string
 }
 
-/**
- * The allowed types, in the order a key prefers them: when a key has more
- * than one file (a leftover from before the upload cleaned up after itself)
- * the first in the list wins.
- */
+/** The allowed types: still images and short clips. */
 export const COVER_TYPES: readonly CoverType[] = (['webp', 'png', 'jpg', 'mp4', 'webm'] as const)
   .map(ext => ({ ext: `.${ext}`, kind: MEDIA_TYPES[ext].kind, mime: MEDIA_TYPES[ext].mime }))
-
-/**
- * The upload cap: an animated cover is a short clip, not a film that fits in
- * a card. Twenty megabytes is already a lot for a silent loop.
- */
-export const COVER_MAX_BYTES = 20 * 1024 * 1024
-
-/** The type of an extension (with or without the dot), case-insensitive. */
-function coverTypeByExt(ext: string): CoverType | undefined {
-  const lower = ext.toLowerCase()
-  const dotted = lower.startsWith('.') ? lower : `.${lower}`
-  return COVER_TYPES.find(type => type.ext === dotted)
-}
-
-/**
- * The file's type, if its name has an allowed extension.
- * @param name - a file name such as `video.webp`.
- * @returns the type, or undefined for a name that is not a cover.
- */
-export function coverTypeOfName(name: string): CoverType | undefined {
-  const dot = name.lastIndexOf('.')
-  return dot <= 0 ? undefined : coverTypeByExt(name.slice(dot))
-}
 
 /**
  * The cover type of these bytes.

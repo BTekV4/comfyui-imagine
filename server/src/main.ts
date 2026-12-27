@@ -26,17 +26,15 @@ import { createMediaSearchRoute } from './media-search.ts'
 import * as toolComfy from '../vendor/tool-comfy/index.ts'
 import { setImagineModels } from '../vendor/tool-comfy/imagine-models.ts'
 import { AGENT_LIMITS_DEFAULT, type AgentChatMode } from '../../shared/agent-chat.ts'
-import { COVER_MAX_BYTES } from '../../shared/cover-kinds.ts'
 import { createAuth } from './auth.ts'
 import { applySecurityHeaders, stateChangeAllowed } from './security.ts'
 import { absoluteFrom, anchoredToolComfy, programAsset } from './config-paths.ts'
 import { listenHost, listenPort, listensBeyondLoopback, programDirFrom } from './boot-env.ts'
 import { parentPidFrom, watchParent } from './parent-watch.ts'
-import { coverIndex, coverKeyOf, coversDir, storeCover } from './covers.ts'
 import { createLlm, type ProviderConfig } from './llm.ts'
 import { createPlugins, createPluginsRoute } from './plugins.ts'
 import { message, withLanguage } from './messages.ts'
-import { allowOnly, HttpError, languageOf, methods, readBody, readObject, restOf, sendJson } from './route-kit.ts'
+import { HttpError, languageOf, methods, readObject, sendJson } from './route-kit.ts'
 import { createLocalePacks, createLocalePacksRoutes } from './locales.ts'
 import { createHostSettings, providerOfGateway } from './settings.ts'
 import { loraCatalog } from '../vendor/tool-comfy/lora-catalog.ts'
@@ -370,63 +368,6 @@ await plugins.start()
 
 /* ------------------------------------------------------------- host routes */
 
-
-/**
- * Receive an action's cover and put it where the file service finds it before
- * the repo's one.
- *
- * The body is the file's bytes, not a form: the client sends what it read from
- * disk, so there is nothing to parse. The TYPE is decided by the content
- * (magic bytes), not by the declared extension: since 4-11-2026 a cover can be
- * a short video, and an `.mp4` must land on disk as `covers/<key>.mp4` — not
- * as a `.webp` that no browser plays.
- *
- * The old file with the same key goes away before the write: a key has a
- * single cover, and a video replaces the image (or vice versa) instead of
- * leaving two files competing for the name.
- * @param req - `POST /comfy-cover/<key>` with the file in the body.
- * @param res - 200 with extension and type, 400 if it is neither image nor
- *   video, 413 if it is over the cap.
- */
-async function coverUploadRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!allowOnly(req, res, 'POST')) return
-  const rest = restOf(req, res, '/comfy-cover')
-  if (rest === undefined) return
-  const key = coverKeyOf(rest)
-  if (key === undefined) {
-    sendJson(res, 400, { error: message('cover.invalidKey') })
-    return
-  }
-  /*
-   * The cap is checked while the bytes arrive, and reading goes on past it
-   * (`readBody`): stopping the iteration destroys the socket, and the browser
-   * reads "Failed to fetch" instead of the reason.
-   */
-  let body: Buffer
-  try {
-    body = await readBody(req, COVER_MAX_BYTES)
-  } catch (error: unknown) {
-    if (!(error instanceof HttpError) || error.status !== 413) throw error
-    const max = String(COVER_MAX_BYTES / (1024 * 1024))
-    sendJson(res, 413, { error: message('cover.tooLarge', { max }) })
-    return
-  }
-  const stored = await storeCover(coversDir(), key, body)
-  if (!stored.ok) {
-    sendJson(res, stored.status, { error: stored.error })
-    return
-  }
-  sendJson(res, 200, {
-    ok: true,
-    key,
-    ext: stored.type.ext,
-    kind: stored.type.kind,
-    mime: stored.type.mime,
-    bytes: stored.bytes,
-  })
-}
-
-
 const exposedToNetwork = listensBeyondLoopback(listenOn.host)
 
 const auth = createAuth({
@@ -543,21 +484,6 @@ const own: WebRoute[] = [
    */
   ...createLocalePacksRoutes(localePacks),
 
-  /*
-   * The cover the user chose for an action. The file goes to
-   * `<data>/covers/<key>.<extension>` and from there the file service prefers
-   * it to the repo's one: replacing a cover needs no commit. The list tells the
-   * client whether to draw `<img>` or `<video>`, so it does not try the video
-   * in vain on every card.
-   */
-  { kind: 'prefix', path: '/comfy-cover', handler: coverUploadRoute },
-  {
-    kind: 'exact',
-    path: '/comfy-cover-info',
-    handler: async (_req, res) => {
-      sendJson(res, 200, { covers: await coverIndex(coversDir()) })
-    },
-  },
   /*
    * What a first run is missing: ComfyUI, ffmpeg, a model, a writable output
    * folder, this Node. The page draws one row per check, and each row says

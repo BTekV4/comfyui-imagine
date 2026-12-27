@@ -1,16 +1,17 @@
 /**
  * An action's cover, drawn the same way everywhere.
  *
- * Home and the action panel mount THIS component: the precedence lives in
- * `coverChoiceOf` (`cover-plan.ts`), and as long as both surfaces go through
- * here they can no longer show two different covers for the same action
- * (4-11-2026: card with the repo's clip, panel with the user's image).
+ * Home and the action panel mount THIS component: the choice between the
+ * still and the repo's clip lives in `coverChoiceOf` (`cover-plan.ts`), and
+ * as long as both surfaces go through here they can no longer show two
+ * different covers for the same action (4-11-2026: card with the repo's clip,
+ * panel with the user's image). Fixed actions draw the repository's cover; a
+ * custom workflow's own cover is passed as `direct` and drawn as is.
  * @module cover-media
  */
 
 import { prefersReducedMotion } from './imagine-bits.tsx'
 import { coverChoiceOf } from './cover-plan.ts'
-import { useCoverInfos } from './cover-kind.ts'
 
 /** Set by Vite at build time (`vite.config.ts`); absent outside a build. */
 declare const __COVER_VERSION__: string | undefined
@@ -54,20 +55,11 @@ export interface CoverMediaProps {
  * @returns the element to draw.
  */
 export function CoverMedia({ cover, motion, direct, className }: CoverMediaProps) {
-  const { covers, ready } = useCoverInfos()
   if (direct === 'image') return <img className={className} src={cover} alt="" />
   if (direct === 'video') {
     return <video className={className} src={cover} autoPlay={!prefersReducedMotion()} muted loop playsInline aria-hidden="true" tabIndex={-1} />
   }
-  /*
-   * No choice is made before the list of custom covers arrives: mounting the
-   * repo's clip and replacing it afterwards downloaded the wrong clip and
-   * flashed one of its frames for an instant (4-11-2026, with the user's
-   * animated covers: two conflicting requests for the same key). The slot
-   * stays reserved by the CSS, empty while a request is in flight.
-   */
-  if (!ready) return <span className={className} aria-hidden="true" />
-  const choice = coverChoiceOf(covers, cover, motion, prefersReducedMotion())
+  const choice = coverChoiceOf(cover, motion, prefersReducedMotion())
   if (choice.kind === 'image') return <img className={className} src={versioned(choice.src)} alt="" />
   if (choice.sources !== undefined) {
     return (
