@@ -123,7 +123,7 @@
  "307": {
   "inputs": {
    "model": [
-    "612",
+    "kitchen",
     0
    ],
    "positive": [
@@ -337,6 +337,16 @@
     "303",
     0
    ]
+  }
+ },
+ "kitchen": {
+  "class_type": "ModelAttentionBackend",
+  "inputs": {
+   "model": [
+    "612",
+    0
+   ],
+   "attention": "comfy kitchen attention"
   }
  }
 }
