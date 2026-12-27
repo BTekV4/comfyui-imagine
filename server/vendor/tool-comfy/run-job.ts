@@ -630,7 +630,7 @@ async function readInputs(
    * for its last frame: the region graph pins it on its mask loader (below).
    * An edit's reference photo (Grok's «+») is Krea 2's second image.
    */
-  const [inputImage, imagePixels, lastSourceImage, refImage] = await Promise.all([
+  const [inputImage, imagePixels, lastSourceImage, refImage, composeImage] = await Promise.all([
     imagePath === undefined ? undefined : resolveInputImage({ path: imagePath }, outputDir),
     imagePath === undefined ? undefined : pixelsOf(imagePath, 'image').catch(() => undefined),
     job.lastSource === undefined
@@ -639,11 +639,16 @@ async function readInputs(
     (job.action === 'remix' || job.action === 'generate') && job.reference !== undefined
       ? resolveInputImage({ path: join(outputDir, job.reference) }, outputDir)
       : undefined,
+    // «Compose with references»: the second photo goes into the graph's second
+    // LoadImage (`lastImageNodeId`), the same slot a clip's last frame uses.
+    job.action === 'compose' && job.reference !== undefined
+      ? resolveInputImage({ path: join(outputDir, job.reference) }, outputDir)
+      : undefined,
   ])
   const imageRatio = imagePixels === undefined || !('width' in imagePixels)
     ? undefined
     : ratioOf(imagePixels.width, imagePixels.height)
-  let lastImage: RunInputs['lastImage'] = lastSourceImage
+  let lastImage: RunInputs['lastImage'] = lastSourceImage ?? composeImage
   let regionEdges: RegionEdges | undefined
   if (job.action === 'remix' && (job.region !== undefined || job.painted === true) && job.source !== undefined) {
     const pixels = await pixelsOf(join(outputDir, job.source), 'image')

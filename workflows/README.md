@@ -24,27 +24,36 @@ A **personal** graph does not belong here: it lives in
 or it keeps using the copy in memory.
 
 Graphs that use community nodes say so in their row: the Krea 2 generation
-graph needs the LC123 node pack (`LCSpeedBoostKSampler`,
+and edit graphs use the 3-step distillation LoRA
+([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA)),
+and their `_quality_` graphs (the `pathHigh` teacher recipes) need the LC123
+node pack (`LCSpeedBoostKSampler`,
 [ComfyUI_LC123_nodes](https://github.com/lonecatone23/ComfyUI_LC123_nodes)); the
-image-to-video Pika graph needs the LakonLab pi-Flow nodes
+image-to-video graph needs the LakonLab pi-Flow nodes
 ([ComfyUI-piFlow](https://github.com/Lakonik/ComfyUI-piFlow): `Load LakonLab
-Adapter`, `pi-Flow Scheduler`, `DWD Decode`) and the adapter
-`pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors`
+Adapter`, `pi-Flow Scheduler`, `DWD Decode`) and the adapters
+`pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors` (fast) and
+`pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors` (quality)
 ([Lakonik/pi-H3](https://huggingface.co/Lakonik/pi-H3)); the Qwen compose graph
 needs the viggle turbo LoRA
-([Viggle/Qwen-Image-2.1-viggle-turbo](https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo)).
-Spark (`BlockSparseAttention`) and `ModelAttentionBackend` are core nodes of
-recent ComfyUI.
+([Viggle/Qwen-Image-2.1-viggle-turbo](https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo)),
+uses its 6-step sigma schedule and the core `QwenImage21Cache` node. Spark
+(`BlockSparseAttention`), `ModelAttentionBackend`, `QwenImage21Cache` and
+`ForecastCache` (the relight graph) are core nodes of recent ComfyUI (0.50 for
+`ForecastCache`).
 
 ## Images
 
 | File | Config key(s) | What it does |
 |---|---|---|
-| `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2), with the LC Speed Boost KSampler (LC123 node pack): half-size layout steps, then full size. |
-| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo, with the LC Speed Boost KSampler (LC123 node pack). |
-| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone; the rest of the photo keeps its own pixels. |
-| `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) in 6 steps: a person plus a reference (outfit, setting), with the viggle turbo LoRA. |
-| `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein) with the chosen lighting look; identity, pose and framing stay. |
+| `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2 Turbo) with the 3-step distillation LoRA: 3 steps, cfg 1, euler/simple. |
+| `comfyui_generazione_krea2_quality_API.json` | `generateImage`, `recreateFrame` (`pathHigh`) | The 8-step Krea 2 Turbo teacher with the LC Speed Boost KSampler (LC123 node pack): half-size layout steps, then full size. |
+| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps). |
+| `comfyui_edit_krea2_quality_API.json` | `editImage` (`pathHigh`) | The same edit on the 8-step teacher with the LC Speed Boost KSampler. |
+| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone, in 3 steps; the rest of the photo keeps its own pixels. |
+| `comfyui_edit_krea2_region_quality_API.json` | `editImageRegion` (`pathHigh`) | The masked edit on the 8-step teacher (plain euler/simple, 8 steps). |
+| `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) with the viggle turbo LoRA, its 6-step shifted sigma schedule (euler, BasicGuider) and the `QwenImage21Cache` int8 prefix cache. |
+| `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein, 16 steps) with the chosen lighting look; `ForecastCache` skips steps without changing the setup. |
 | `RelayVSR_4K_image_upscale.json` | `upscaleImage` (default) | Image upscale to 4K: RelayVSR x4 (input scaled to 0.6 MP, output about 9.6 MP / 4096 long side). |
 | `SeedVR2_4K_image_upscale.json` | (alternative) | Image upscale to 4K with SeedVR2; kept as an alternative. |
 | `utility_birefnet_remove_background.json` | `removeBackground` (default) | Background removal (BiRefNet), transparent WebP out. |
@@ -65,15 +74,17 @@ The clip graphs are MiniMax H3. Each Pika graph carries two recipes:
   The object and character swap graphs and the three chained graphs
   (`i2v_chain`, `loop_chain`, `extend_chain`) also carry the Spark pair
   (`BlockSparseAttention` and `ModelAttentionBackend`) after their LoRA.
-- **Quality** — base H3 weights plus the full Pika LoRA, 6 steps from the
-  sigma list of the `pika:sigmas` node (`ManualSigmas`), `lcm`, and Spark on
-  every Pika graph. Used for "Quality: high" / "Speed: slow": the
-  entry's `highInputs` in `config.example.yaml` lists the inputs it writes
-  over the graph (the LoRA, the sampler, the sigmas, the model chain back to
-  `pika:lora`, and the VAE decode for the pixels). The continuation graph reads
-  its LoRA chain without the fast recipe's `pika:shift`. The nodes a recipe
-  leaves unread are dropped before the graph is sent, so each run submits
-  exactly the graph of its recipe.
+- **Quality** — for `createVideo` / `recreateVideo` it is the pi-H3 DWD
+  4-step recipe: the same graph with the `pi_h3_1_5_4step_dwd_adapter_int8_convrot`
+  adapter and `pi-Flow Scheduler` at 4 steps (the two `highInputs` overrides in
+  `config.example.yaml`), still no VAE decoder pass. The loop, extend and
+  videoOnSong graphs use the full Pika LoRA, 6 steps from the sigma list of the
+  `pika:sigmas` node (`ManualSigmas`) with `lcm`, and Spark; the
+  entry's `highInputs` lists the inputs it writes over the graph (the LoRA, the
+  sampler, the sigmas, the model chain back to `pika:lora`, and the VAE decode
+  for the pixels). The continuation graph reads its LoRA chain without the fast
+  recipe's `pika:shift`. The nodes a recipe leaves unread are dropped before
+  the graph is sent, so each run submits exactly the graph of its recipe.
 
 Until 2026-11-15 the two recipes were two files per action (`…_pika_fast_API.json`
 as `path`, `…_pika_quality_API.json` as `pathHigh`). `pathHigh` is still
@@ -82,7 +93,7 @@ inputs.
 
 | File | Config key(s) | What it does |
 |---|---|---|
-| `comfyui_video_i2v_pika_API.json` | `createVideo`, `recreateVideo` (default) | Image to video, with an optional end frame. Fast recipe: pi-H3 DWD 2-step + Spark (no VAE pass); quality recipe: Pika full LoRA 6-step lcm + Spark. |
+| `comfyui_video_i2v_pika_API.json` | `createVideo`, `recreateVideo` (default) | Image to video, with an optional end frame. Fast recipe: pi-H3 DWD 2-step + Spark (no VAE pass); quality recipe: pi-H3 DWD 4-step + Spark (no VAE pass). |
 | `comfyui_video_loop_pika_API.json` | `loopVideo` (default) | Animated loop: the latent's end wraps onto its start (`MiniMaxH3Loop`), the photo is a reference. Spark attention on both recipes. |
 | `comfyui_video_extend_pika_API.json` | `extendVideo` (default) | Continues an existing clip from its tail. Spark attention on both recipes. |
 | `comfyui_video_song_pika_API.json` | `videoOnSong` (default) | A clip that sings a given track: the song slice is anchored at a frame, so the mouth follows it; shots chain into each other. Spark attention on both recipes. |
@@ -91,7 +102,7 @@ inputs.
 | `comfyui_video_object_swap_background_API.json` | `objectSwapBackground` (default) | Mode *background*: the mask is inverted, the surroundings are redrawn and the subject stays. No photo. |
 | `comfyui_video_object_swap_add_API.json` | `objectSwapAdd` (default) | Mode *add*, from a description: the object is drawn inside the box the user placed. |
 | `comfyui_video_object_swap_add_photo_API.json` | `objectSwapAddPhoto` (default) | Mode *add* from a photo of the object; chosen when the request carries a photo. |
-| `comfyui_video_regenerate_detail_API.json` | `regenerateDetail` (default) | "Regenerate detail" (Open-H3 refiner): lifts the clip's latent with the 2D latent upscaler (sharpness 1, chunked) and redraws it in a few steps. |
+| `comfyui_video_regenerate_detail_API.json` | `regenerateDetail` (default) | "Regenerate detail" (Open-H3 refiner): lifts the clip's latent with the 3D latent upscaler and redraws it in 3 steps; the pixels are decoded by the fast non-causal Sol-H3-VAE (`minimax_h3_sol_vae_int8_convrot`). |
 | `RelayVSR_HD_video_upscale.json` | `upscaleVideo` (default) | Video upscale to HD: short side scaled to 540, RelayVSR x2 gives 1080. |
 | `SeedVR2_HD_video_upscale_native.json` | (alternative) | Video upscale to HD with SeedVR2; kept as an alternative. |
 | `SeedVR2_HD_video_upscale_native_batched.json` | `upscaleVideoLong` (default) | Long clips with SeedVR2, as a VHS meta-batch chain ComfyUI requeues per block. |

@@ -54,20 +54,6 @@
    "title": "Realism LoRA (people)"
   }
  },
- "105:143": {
-  "class_type": "MiniMaxH3SigmaShift",
-  "inputs": {
-   "shift_video": 12,
-   "shift_audio": 3,
-   "model": [
-    "1682:200",
-    0
-   ]
-  },
-  "_meta": {
-   "title": "ModelSamplingMiniMaxH3"
-  }
- },
  "105:13": {
   "class_type": "CLIPLoader",
   "inputs": {
@@ -218,22 +204,6 @@
    "title": "SamplerCustomAdvanced"
   }
  },
- "105:10": {
-  "class_type": "VAEDecode",
-  "inputs": {
-   "samples": [
-    "105:14",
-    0
-   ],
-   "vae": [
-    "105:11",
-    0
-   ]
-  },
-  "_meta": {
-   "title": "VAE decode"
-  }
- },
  "105:23": {
   "class_type": "VAEDecodeAudio",
   "inputs": {
@@ -284,23 +254,6 @@
   },
   "_meta": {
    "title": "Save video"
-  }
- },
- "pika:lora": {
-  "class_type": "LoraLoaderModelOnly",
-  "inputs": {
-   "model": [
-    "105:143",
-    0
-   ],
-   "lora_name": "pika_h3_flex_turbo_4step_fl2va.safetensors",
-   "strength_model": 1.0
-  }
- },
- "pika:sigmas": {
-  "class_type": "ManualSigmas",
-  "inputs": {
-   "sigmas": "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
   }
  },
  "spark": {

@@ -139,7 +139,7 @@
     0
    ],
    "seed": 123456789,
-   "steps": 8,
+   "steps": 3,
    "cfg": 1.0,
    "sampler_name": "euler",
    "scheduler": "simple",
@@ -242,7 +242,7 @@
   "class_type": "DifferentialDiffusion",
   "inputs": {
    "model": [
-    "303",
+    "krea_distill",
     0
    ],
    "strength": 1.0
@@ -326,6 +326,17 @@
   "class_type": "VAEEncode",
   "_meta": {
    "title": "Encode reference"
+  }
+ },
+ "krea_distill": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "lora_name": "krea2/krea2_turbo_3step_rank_64_lora_comfyui.safetensors",
+   "strength_model": 1.0,
+   "model": [
+    "303",
+    0
+   ]
   }
  }
 }

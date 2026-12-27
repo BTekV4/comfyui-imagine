@@ -121,11 +121,8 @@ export function applyHighInputs(graph: ComfyGraph, inputs: readonly HighInput[] 
 
 /** The quality overrides of each merged Pika graph, as config.example.yaml writes them. */
 const I2V_HIGH: readonly HighInput[] = [
-  { nodeId: 'pika:lora', field: 'lora_name', value: 'pika_h3_flex_fl2va_v1_bf16.safetensors' },
-  { nodeId: '105:17', field: 'sampler_name', value: 'lcm' },
-  { nodeId: '105:14', field: 'sigmas', value: ['pika:sigmas', 0] },
-  { nodeId: 'spark', field: 'model', value: ['pika:lora', 0] },
-  { nodeId: '105:91', field: 'images', value: ['105:10', 0] },
+  { nodeId: 'dwd:adapter', field: 'adapter_name', value: 'pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors' },
+  { nodeId: 'dwd:sched', field: 'steps', value: 4 },
 ]
 
 /**
