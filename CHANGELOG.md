@@ -24,8 +24,8 @@ no UI or model-weight changes; the 0.5.1 installation updates in place.
 ### Changed
 
 - `README.md` and `workflows/README.md` document the Kitchen attention on the
-  Krea 2 graphs. The release page now includes this Changelog section so the
-  update is described next to the downloads.
+  Krea 2 graphs. The release page now shows this Changelog section, with no
+  extra download or setup instructions.
 
 ## 0.5.1 — 2026-12-27
 

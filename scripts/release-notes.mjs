@@ -1,7 +1,7 @@
 /**
- * Build the GitHub release body: the version's CHANGELOG section first, then
- * the download instructions. A release without its CHANGELOG section fails
- * here, before the release is published.
+ * Build the GitHub release body from the version's CHANGELOG section: what was
+ * added or changed, with no extra instructions. A release without its section
+ * fails here, before the release is published.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -19,6 +19,4 @@ let end = changelog.length
 for (let i = start + 1; i < changelog.length; i++) {
   if (changelog[i].startsWith('## ')) { end = i; break }
 }
-const notes = changelog.slice(start, end).join('\n').trim()
-const template = readFileSync(join(root, 'scripts', 'release-notes-template.md'), 'utf8')
-process.stdout.write(`${notes}\n\n---\n\n${template.replaceAll('{{VERSION}}', version)}`)
+process.stdout.write(changelog.slice(start, end).join('\n').trim() + '\n')
