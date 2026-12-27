@@ -25,7 +25,7 @@ import { TemplatePanel } from './TemplatePanel.tsx'
 import { SetupStatusCard } from './SetupStatusCard.tsx'
 import { templateById, type Template } from '../../../shared/imagine-templates.ts'
 import {
-  FILTER_LABEL, HOME_GROUPS, filterHome, homeOrder, storeHomeFilter, storedHomeFilter,
+  FILTER_LABEL, HOME_GROUPS, filterHome, homeOrder, splitHome, storeHomeFilter, storedHomeFilter,
   type HomeEntry, type HomeFilter,
 } from './home-groups.ts'
 import type { ComfyLocaleKey } from './locales.ts'
@@ -161,10 +161,68 @@ function HomeCard({ entry, tall, order, custom, actions }: {
   )
 }
 
+/** The three masonry columns of one block of the grid: `order` is the card's place in the block. */
+function columnsOf(block: readonly HomeEntry[]): { entry: HomeEntry; order: number }[][] {
+  const columns: { entry: HomeEntry; order: number }[][] = Array.from({ length: CARD_COLUMNS }, () => [])
+  block.forEach((entry, order) => { columns[order % CARD_COLUMNS]?.push({ entry, order }) })
+  return columns
+}
+
+/** One block of the home grid: the studio's cards, or the user's own workflows. */
+function HomeBlock({ entries, custom, actions, tall, onAdd }: {
+  entries: readonly HomeEntry[]
+  custom: ReadonlyMap<string, CustomWorkflow>
+  actions: HomeCardActions
+  /** Whether the second card is the tall one (the top of the middle column). */
+  tall: boolean
+  /** The way to add an uploaded workflow, shown at the end of the personal block. */
+  onAdd?: () => void
+}) {
+  const columns = columnsOf(entries)
+  return (
+    <div className={css.actions}>
+      {columns.map((column, gi) => (
+        <div className={css.column} key={gi}>
+          {column.map(({ entry, order }) => (
+            <HomeCard
+              key={`${entry.kind}:${entry.id}`}
+              entry={entry}
+              // The tall one: the top of the middle column.
+              tall={tall && order === 1}
+              order={order}
+              custom={custom}
+              actions={actions}
+            />
+          ))}
+          {/*
+            * Adding a workflow is one more card, not a strip under the
+            * grid: the user's workflows are cards of their own block here,
+            * so the way to make one belongs with them. Only under «All» —
+            * a chip is a filter, and «Add» is not a photo or a clip.
+            */}
+          {onAdd !== undefined && gi === CARD_COLUMNS - 1 && (
+            <button
+              type="button"
+              className={css.addTile}
+              // The cards carry their place as `order`; without one of its
+              // own the tile would sort first, above the block's first card.
+              style={{ order: entries.length }}
+              onClick={onAdd}
+            >
+              <span className={css.addGlyph} aria-hidden="true">+</span>
+              {translate('imagine.custom.add')}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
- * The home's one grid: the workflow cards, the ready-made models and the
- * user's uploaded workflows together (as on Grok Imagine, one set of tools),
- * with a row of chips that keeps one group. The chip is remembered per viewer.
+ * The home's grid: the workflow cards and the ready-made models above, the
+ * user's uploaded workflows under a line of their own, and a row of chips
+ * that keeps one group. The chip is remembered per viewer.
  */
 const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
   custom: readonly CustomWorkflow[]
@@ -175,8 +233,8 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
   const [filter, setFilter] = useState<HomeFilter>(storedHomeFilter)
   const byId = useMemo(() => new Map(custom.map(workflow => [workflow.id, workflow])), [custom])
   const entries = useMemo(() => filterHome(homeOrder(custom), filter), [custom, filter])
-  const columns: { entry: HomeEntry; order: number }[][] = Array.from({ length: CARD_COLUMNS }, () => [])
-  entries.forEach((entry, order) => { columns[order % CARD_COLUMNS]?.push({ entry, order }) })
+  const { fixed, own } = useMemo(() => splitHome(entries), [entries])
+  const showOwn = own.length > 0 || filter === 'all'
   const pick = (next: HomeFilter): void => {
     setFilter(next)
     storeHomeFilter(next)
@@ -197,42 +255,18 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
           </button>
         ))}
       </div>
-      <div className={css.actions}>
-        {columns.map((column, gi) => (
-          <div className={css.column} key={gi}>
-            {column.map(({ entry, order }) => (
-              <HomeCard
-                key={`${entry.kind}:${entry.id}`}
-                entry={entry}
-                // The tall one: the top of the middle column.
-                tall={order === 1}
-                order={order}
-                custom={byId}
-                actions={actions}
-              />
-            ))}
-            {/*
-              * Adding a workflow is one more card, not a strip under the
-              * grid: the user's workflows are cards of this same grid, so
-              * the way to make one belongs here too. Only under «All» —
-              * a chip is a filter, and «Add» is not a photo or a clip.
-              */}
-            {filter === 'all' && gi === CARD_COLUMNS - 1 && (
-              <button
-                type="button"
-                className={css.addTile}
-                // The cards carry their place as `order`; without one of its
-                // own the tile would sort first, above the grid's first card.
-                style={{ order: entries.length }}
-                onClick={onAdd}
-              >
-                <span className={css.addGlyph} aria-hidden="true">+</span>
-                {translate('imagine.custom.add')}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <HomeBlock entries={fixed} custom={byId} actions={actions} tall />
+      {showOwn && (
+        <>
+          {/*
+            * The line between the studio's cards (flows and models) and the
+            * user's own workflows: two blocks of the same grid, one above the
+            * line and one below it.
+            */}
+          <div className={css.ownDivider} role="separator" aria-hidden="true" />
+          <HomeBlock entries={own} custom={byId} actions={actions} tall={false} onAdd={filter === 'all' ? onAdd : undefined} />
+        </>
+      )}
     </>
   )
 })
