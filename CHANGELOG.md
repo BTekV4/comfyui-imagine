@@ -4,6 +4,68 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.1 — 2026-12-27
+
+The follow-up to 0.5.0: the home page now separates the studio's fixed cards
+from the user's own workflows, the fixed cards draw only the shipped covers,
+and the graphs get faster recipes measured on a 12 GB card.
+
+### Added
+
+- **Krea 2 3-step distillation.** Generation, first-frame redraw, photo edit
+  and zone edit run the 3-step LoRA (`krea2_turbo_3step_rank_64_lora_comfyui`,
+  from `lvladikov/Krea2-Turbo-Distill-3step-LoRA`) at 3 steps, cfg 1 and
+  euler/simple. Measured at 1080x1920 on an RTX 3060 12 GB: generate 35.3 s
+  to 26.4 s, edit 70.1 s to 36.5 s, zone edit 71.4 s to 23.5 s. The 8-step
+  teacher with LC Speed Boost stays as the `pathHigh` quality graph
+  (`comfyui_generazione_krea2_quality_API.json`, `comfyui_edit_krea2_quality_API.json`,
+  `comfyui_edit_krea2_region_quality_API.json`).
+- **MiniMax H3 image-to-video quality recipe on pi-H3 1.5 4-step DWD.** The
+  quality graph now runs the 4-step DWD adapter instead of the Pika full
+  6-step LoRA: 80 s against 128-134 s at 864x480 for 5 s, with frames close
+  to the teacher and audio kept. The fast recipe stays pi-H3 2-step; loop,
+  extend and song keep their Pika recipes. `config.example.yaml` writes the
+  two overrides (`dwd:adapter` adapter name and `dwd:sched` steps) in
+  `highInputs`, and the merged i2v graph no longer carries the unused Pika
+  branch.
+- **Regenerate detail: 3D latent upscaler and Sol-H3-VAE.** The refiner
+  lifts the latent with the 3D latent upscaler and decodes with the
+  non-causal `minimax_h3_sol_vae_int8_convrot`: 468 s to 314 s at 1088x1920,
+  peak 11.6 GB VRAM.
+- **Relight runs ForecastCache.** The FLUX.3 Klein graph adds ComfyUI's
+  `ForecastCache` on its 16-step schedule: 98 s to 50.5 s, visually
+  unchanged.
+- **Compose uses the viggle sigma schedule and QwenImage21Cache.** The graph
+  runs the 6-step shifted sigma schedule with `euler` and `BasicGuider`
+  instead of a plain KSampler scheduler, and caches the text/reference prefix
+  with `QwenImage21Cache` at int8: 15.2 s to 13.1 s warm. The entry now pins
+  the seed node (`noise.noise_seed`).
+- **Manifest weights.** The comfyui-imagine manifest adds the Krea 3-step
+  LoRA, the pi-H3 1.5 4-step DWD adapter and the Sol-H3-VAE int8.
+- **README refresh.** The README reflects 0.5.0 and thanks OpenCode and
+  Hermes; `workflows/README.md` documents the new recipes and the ComfyUI
+  0.50 requirement (`ForecastCache`, beyond 0.48 for RelayVSR and Spark).
+
+### Changed
+
+- **The home page separates fixed cards and personal workflows.** On «Nuova
+  generazione» the studio's flow cards and ready-made models are one block
+  and the user's workflows another, with a 1 px hairline between them
+  (`splitHome` in `home-groups.ts`). Chip filters keep their own two blocks
+  and the line is absent when no personal card matches.
+- **Fixed cards draw only repository covers.** The personal cover override
+  for fixed cards is gone: Settings → Workflows no longer has the cover
+  picker, the `/comfy-cover` and `/comfy-cover-info` routes and the
+  `<data>/covers` override in the static file service are removed, and the
+  README section on home covers is dropped. Custom workflows keep their own
+  covers (`/comfy-custom-cover`).
+
+### Fixed
+
+- **Compose with references uploads its second photo.** The reference image
+  now reaches the graph's second `LoadImage` (`lastImageNodeId`); it stayed
+  at the placeholder `2.png` and failed ComfyUI validation.
+
 ## 0.5.0 — 2026-12-27
 
 The release where the studio's graphs fit a 12 GB card and 32 GB of RAM and
