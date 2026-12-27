@@ -11,17 +11,17 @@
   },
   "3": {
     "inputs": {
-      "input": [
+      "image": [
         "16",
         0
       ],
-      "resize_type": "scale longer dimension",
-      "resize_type.longer_size": 1024,
-      "scale_method": "lanczos"
+      "upscale_method": "lanczos",
+      "megapixels": 0.6,
+      "resolution_steps": 16
     },
-    "class_type": "ResizeImageMaskNode",
+    "class_type": "ImageScaleToTotalPixels",
     "_meta": {
-      "title": "Target size: long side 1024 (RelayVSR x4 gives 4096)"
+      "title": "Target size: 0.6 MP (RelayVSR x4 gives about 9.6 MP)"
     }
   },
   "5": {

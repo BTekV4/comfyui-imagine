@@ -45,7 +45,7 @@ recent ComfyUI.
 | `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone; the rest of the photo keeps its own pixels. |
 | `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) in 6 steps: a person plus a reference (outfit, setting), with the viggle turbo LoRA. |
 | `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein) with the chosen lighting look; identity, pose and framing stay. |
-| `RelayVSR_4K_image_upscale.json` | `upscaleImage` (default) | Image upscale to 4K: RelayVSR x4 (long side scaled to 1024, output 4096). |
+| `RelayVSR_4K_image_upscale.json` | `upscaleImage` (default) | Image upscale to 4K: RelayVSR x4 (input scaled to 0.6 MP, output about 9.6 MP / 4096 long side). |
 | `SeedVR2_4K_image_upscale.json` | (alternative) | Image upscale to 4K with SeedVR2; kept as an alternative. |
 | `utility_birefnet_remove_background.json` | `removeBackground` (default) | Background removal (BiRefNet), transparent WebP out. |
 
