@@ -934,6 +934,24 @@
       "url": "https://huggingface.co/Comfy-Org/RelayVSR/resolve/main/vae/relayvsr_flash_vae_x2_fp32.safetensors",
       "size": 127759464,
       "sha256": "b5bb0339acb5b52545911ea29a51b4c5b805776a779222b5a14591571f42e21c"
+    },
+    "krea2/krea2_turbo_3step_rank_64_lora_comfyui.safetensors": {
+      "folder": "loras",
+      "url": "https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA/resolve/main/krea2_turbo_3step_rank_64_lora_comfyui.safetensors",
+      "size": 438141072,
+      "sha256": "3631128d2155baea39820be5b3c8d3713b1a4396ccacc2d11272d3c50c57b0c9"
+    },
+    "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors": {
+      "folder": "loras",
+      "url": "https://huggingface.co/Lakonik/pi-H3/resolve/main/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors",
+      "size": 2192176240,
+      "sha256": "107f17aa1b6e4e228f0fdfd7620090546c6b23fdc6a90d515a33dcfff7b7f3a6"
+    },
+    "minimax_h3_sol_vae_int8_convrot.safetensors": {
+      "folder": "vae",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_sol_vae_int8_convrot.safetensors",
+      "size": 1988306504,
+      "sha256": "a742069ba173bc3aba64cf8d8289d073e0818f2753f2fc2768f0342645089682"
     }
   }
 }

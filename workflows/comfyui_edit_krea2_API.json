@@ -81,7 +81,7 @@
  "303": {
   "inputs": {
    "model": [
-    "302",
+    "krea_distill",
     0
    ],
    "source_latent": [
@@ -173,21 +173,14 @@
     "306",
     0
    ],
-   "speed_boost": true,
-   "grow_at_step": 4,
-   "_gap1": "",
    "seed": 123456789,
-   "steps": 8,
+   "steps": 3,
    "cfg": 1.0,
    "sampler_name": "euler",
    "scheduler": "simple",
-   "denoise": 1.0,
-   "_gap2": "",
-   "start_at_step": 0,
-   "end_at_step": 10000,
-   "return_with_leftover_noise": false
+   "denoise": 1.0
   },
-  "class_type": "LCSpeedBoostKSampler",
+  "class_type": "KSampler",
   "_meta": {
    "title": "KSampler"
   }
@@ -245,6 +238,17 @@
   "class_type": "VAEEncode",
   "_meta": {
    "title": "Encode reference"
+  }
+ },
+ "krea_distill": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "lora_name": "krea2/krea2_turbo_3step_rank_64_lora_comfyui.safetensors",
+   "strength_model": 1.0,
+   "model": [
+    "302",
+    0
+   ]
   }
  }
 }

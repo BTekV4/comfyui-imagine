@@ -89,10 +89,12 @@ toolComfy:
   workflows:
     # ---------------------------------------------------------------- images
 
-    # Text to image (Krea 2). Prompt, seed and canvas pins; `steps.high` is the
-    # sampler step count used for "Quality: high" (the graph is saved at 8).
+    # Text to image (Krea 2). Prompt, seed and canvas pins. The default graph
+    # runs the 3-step distillation LoRA in 3 steps; `pathHigh` runs the 8-step
+    # teacher with LC Speed Boost for "Quality: high".
     generateImage:
       path: ./workflows/comfyui_generazione_krea2_API.json
+      pathHigh: ./workflows/comfyui_generazione_krea2_quality_API.json
       description: "When to use it: draw a new photo from a sentence."
       outputExt: png
       promptNodeId: "73"
@@ -101,12 +103,13 @@ toolComfy:
       steps:
         nodeId: "53"
         field: steps
-        high: 16
+        high: 8
 
     # The opening frame a "recreate" redraws from the reference clip's
     # description. Any text-to-image graph works; here the same Krea 2 graph.
     recreateFrame:
       path: ./workflows/comfyui_generazione_krea2_API.json
+      pathHigh: ./workflows/comfyui_generazione_krea2_quality_API.json
       description: "When to use it: the opening frame a “recreate video” redraws before it shoots the scene again."
       outputExt: png
       promptNodeId: "73"
@@ -115,11 +118,12 @@ toolComfy:
       steps:
         nodeId: "53"
         field: steps
-        high: 16
+        high: 8
 
     # Image to image (the "remix" action): an anchored Krea 2 edit.
     editImage:
       path: ./workflows/comfyui_edit_krea2_API.json
+      pathHigh: ./workflows/comfyui_edit_krea2_quality_API.json
       description: "When to use it: change a photo from an instruction; the whole picture is redrawn."
       # The «+» reference photo: a second image Krea 2 reads; without one these two nodes are taken out.
       refImageNodeId: "77"
@@ -129,12 +133,13 @@ toolComfy:
       steps:
         nodeId: "307"
         field: steps
-        high: 16
+        high: 8
 
     # The same edit confined to a zone the user marked: the mask goes into the
     # `lastImageNodeId` node, and pixels outside it stay the source's own.
     editImageRegion:
       path: ./workflows/comfyui_edit_krea2_region_API.json
+      pathHigh: ./workflows/comfyui_edit_krea2_region_quality_API.json
       description: "When to use it: change only a marked zone of a photo and leave the rest untouched."
       # The «+» reference photo: a second image Krea 2 reads; without one these two nodes are taken out.
       refImageNodeId: "77"
@@ -147,11 +152,13 @@ toolComfy:
       steps:
         nodeId: "307"
         field: steps
-        high: 16
+        high: 8
 
     # "Compose with references" (Qwen-Image 2.1): two photos, the person and a
     # reference (outfit, setting), into one. The prompt node is the encoder.
-    # The graph runs the viggle turbo LoRA in 6 steps at cfg 1.
+    # The graph runs the viggle turbo LoRA on its 6-step shifted sigma schedule
+    # (euler, BasicGuider) and caches the text/reference prefix with
+    # QwenImage21Cache (int8).
     composeRefs:
       path: ./workflows/qwen_compose_refs_API.json
       description: "When to use it: put a person or an object into another photo’s outfit, pose or setting."
@@ -159,6 +166,8 @@ toolComfy:
       promptNodeId: "6"
       imageNodeId: "4"
       lastImageNodeId: "5"
+      seedNodeId: "noise"
+      seedField: noise_seed
 
     # "Relight the photo" (FLUX.3 Klein): the text is the chosen lighting look.
     # The graph derives its canvas from the photo, so there is no sizeNodeId.
@@ -198,11 +207,13 @@ toolComfy:
     # The image-to-video pair (createVideo, recreateVideo) is faster on its
     # fast recipe: pi-H3 DWD 2-step (the adapter Load LakonLab Adapter, the
     # pi-Flow scheduler, DWD Decode instead of the VAE) plus Spark attention.
-    # Its quality recipe is the Pika full LoRA, lcm and the 6-step sigma list,
-    # with Spark as well. The loop, extend and videoOnSong graphs stay on the
-    # Pika turbo 4-step recipe and add Spark. The swap graphs keep their
-    # low-VRAM chain and add Spark before their Comfy Kitchen backend; the
-    # chained graphs (i2v, loop, extend) add the same Spark pair after the LoRA.
+    # Its quality recipe is the pi-H3 1.5 4-step DWD adapter on the same graph
+    # (the two highInputs below: adapter_name and steps), still without a VAE
+    # pass. The loop, extend and videoOnSong graphs stay on the Pika turbo
+    # 4-step recipe (quality: full Pika LoRA, 6 steps) and add Spark. The swap
+    # graphs keep their low-VRAM chain and add Spark before their Comfy Kitchen
+    # backend; the chained graphs (i2v, loop, extend) add the same Spark pair
+    # after the LoRA.
     # `realism` is the optional realism LoRA node: its strength and trigger
     # word are applied when a job asks for it.
 
@@ -212,11 +223,8 @@ toolComfy:
       path: ./workflows/comfyui_video_i2v_pika_API.json
       description: "When to use it: animate one photo as a single take of a few seconds."
       highInputs:
-        - { nodeId: "pika:lora", field: lora_name, value: pika_h3_flex_fl2va_v1_bf16.safetensors }
-        - { nodeId: "105:17", field: sampler_name, value: lcm }
-        - { nodeId: "105:14", field: sigmas, value: ["pika:sigmas", 0] }
-        - { nodeId: "spark", field: model, value: ["pika:lora", 0] }
-        - { nodeId: "105:91", field: images, value: ["105:10", 0] }
+        - { nodeId: "dwd:adapter", field: adapter_name, value: pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors }
+        - { nodeId: "dwd:sched", field: steps, value: 4 }
       outputExt: mp4
       promptNodeId: "105:104"
       promptField: prompt
@@ -272,11 +280,8 @@ toolComfy:
       path: ./workflows/comfyui_video_i2v_pika_API.json
       description: "When to use it: shoot an existing clip again from a redrawn first frame."
       highInputs:
-        - { nodeId: "pika:lora", field: lora_name, value: pika_h3_flex_fl2va_v1_bf16.safetensors }
-        - { nodeId: "105:17", field: sampler_name, value: lcm }
-        - { nodeId: "105:14", field: sigmas, value: ["pika:sigmas", 0] }
-        - { nodeId: "spark", field: model, value: ["pika:lora", 0] }
-        - { nodeId: "105:91", field: images, value: ["105:10", 0] }
+        - { nodeId: "dwd:adapter", field: adapter_name, value: pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors }
+        - { nodeId: "dwd:sched", field: steps, value: 4 }
       outputExt: mp4
       promptNodeId: "105:104"
       promptField: prompt

@@ -34,20 +34,18 @@
   }
  },
  "5": {
-  "class_type": "MinimaxH3LatentUpscalerNode2D",
+  "class_type": "MinimaxH3LatentUpscaler3D",
   "inputs": {
    "latent": [
     "4",
     0
    ],
-   "model_name": "minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors",
+   "model_name": "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
    "mode": "target dimensions",
    "mode.width": 1088,
    "mode.height": 1920,
-   "sharpness": 1,
    "align": 32,
-   "temporal_chunking": "chunked",
-   "temporal_chunking.chunk_frames": 32,
+   "enable_temporal_chunking": true,
    "force_unload": true,
    "device": "cuda",
    "precision": "bf16"
@@ -221,7 +219,7 @@
     0
    ],
    "vae": [
-    "3",
+    "vae_sol",
     0
    ]
   }
@@ -266,6 +264,12 @@
   },
   "_meta": {
    "title": "Free 32B text encoder before sampling"
+  }
+ },
+ "vae_sol": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "minimax_h3_sol_vae_int8_convrot.safetensors"
   }
  }
 }
