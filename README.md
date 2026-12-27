@@ -161,8 +161,8 @@ point at another graph — see [The workflows](#the-workflows).
 
 | Action | Model family | Weights the graph loads |
 |---|---|---|
-| Generate image, redraw a video's first frame | **Krea 2 Turbo** + 3-step distillation LoRA ([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA)) | `krea2_turbo_int8_convrot` (or `krea2_turbo_nvfp4` on an RTX 50), text encoder `qwen3vl_4b_int8_convrot`, VAE `qwen_image_vae`, the 3-step LoRA `krea2_turbo_3step_rank_64_lora_comfyui` (3 steps, euler/simple); the quality graph is the 8-step teacher with the LC123 LC Speed Boost KSampler (`pathHigh`) |
-| Edit photo, precise edit (brush), reference image | **Krea 2 Turbo** + identity-edit LoRA + 3-step distillation LoRA | the three above + `krea2_identity_edit_v1_2` (LoRA) and `krea2_turbo_3step_rank_64_lora_comfyui` (3 steps); the quality graph uses the 8-step teacher with the LC Speed Boost KSampler (LC123 node pack) |
+| Generate image, redraw a video's first frame | **Krea 2 Turbo** + 3-step distillation LoRA ([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA)) | `krea2_turbo_int8_convrot` (or `krea2_turbo_nvfp4` on an RTX 50), text encoder `qwen3vl_4b_int8_convrot`, VAE `qwen_image_vae`, the 3-step LoRA `krea2_turbo_3step_rank_64_lora_comfyui` (3 steps, euler/simple, with Kitchen int8 attention); the quality graph is the 8-step teacher with the LC123 LC Speed Boost KSampler (`pathHigh`) |
+| Edit photo, precise edit (brush), reference image | **Krea 2 Turbo** + identity-edit LoRA + 3-step distillation LoRA | the three above + `krea2_identity_edit_v1_2` (LoRA) and `krea2_turbo_3step_rank_64_lora_comfyui` (3 steps, with Kitchen int8 attention); the quality graph uses the 8-step teacher with the LC Speed Boost KSampler (LC123 node pack) |
 | Compose a person with a reference (costume, setting) | **Qwen-Image 2.1** | `qwen_image_2.1_int8_convrot`, `qwen3vl_8b_int8_convrot`, `qwen_image_2.1_vae_bf16`, the viggle turbo LoRA `Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128` (6 steps on the viggle sigma schedule; `QwenImage21Cache` int8 prefix cache) |
 | Relight a photo | **FLUX.3 Klein** | `flux3-image-klein-int8-convrot` ([black-forest-labs](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), gated), `qwen3vl_4b_int8_convrot` (the Krea 2 text encoder), `flux2-vae`, with ComfyUI's `ForecastCache` on the 16-step schedule |
 | Make video, loop, extend, video on a song, recreate video (chained scenes past 6 s) | **MiniMax H3** + pi-H3 DWD adapters (image-to-video) + Pika H3 Flex LoRAs | `minimax_h3_fl2va` / `minimax_h3_ref2va` (int8), text encoder `qwen3vl_32b_minimax_h3_nvfp4_awq`, video and audio VAEs; image-to-video uses `pi_h3_1_5_2step_dwd_adapter_int8_convrot` for the fast recipe and `pi_h3_1_5_4step_dwd_adapter_int8_convrot` for quality (both with Spark attention); loop, extend and video-on-song use `pika_h3_flex_turbo_4step_{fl2va,ref2va}` (fast, 4 steps) and `pika_h3_flex_{fl2va,ref2va}_v1_bf16` (quality, 6 steps) |
@@ -187,8 +187,9 @@ character swaps and the three chains) also uses Spark
 (`BlockSparseAttention`, `ModelAttentionBackend`), and the regenerate-detail
 graph decodes with the Sol-H3-VAE and lifts the latent with the 3D upscaler.
 The Krea 2 graphs run the 3-step distillation LoRA
-([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA));
-their quality graphs use the LC123 node pack's LC Speed Boost KSampler
+([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA))
+and the core Kitchen int8 attention (`ModelAttentionBackend`); their quality
+graphs use the LC123 node pack's LC Speed Boost KSampler
 ([ComfyUI_LC123_nodes](https://github.com/lonecatone23/ComfyUI_LC123_nodes)).
 The relight graph uses ComfyUI's `ForecastCache`, and the compose graph caches
 the Qwen-Image 2.1 text/reference prefix with `QwenImage21Cache`.

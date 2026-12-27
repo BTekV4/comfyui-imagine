@@ -25,9 +25,10 @@ or it keeps using the copy in memory.
 
 Graphs that use community nodes say so in their row: the Krea 2 generation
 and edit graphs use the 3-step distillation LoRA
-([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA)),
-and their `_quality_` graphs (the `pathHigh` teacher recipes) need the LC123
-node pack (`LCSpeedBoostKSampler`,
+([lvladikov/Krea2-Turbo-Distill-3step-LoRA](https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA))
+and the core Kitchen int8 attention (`ModelAttentionBackend`), and their
+`_quality_` graphs (the `pathHigh` teacher recipes) need the LC123 node pack
+(`LCSpeedBoostKSampler`,
 [ComfyUI_LC123_nodes](https://github.com/lonecatone23/ComfyUI_LC123_nodes)); the
 image-to-video graph needs the LakonLab pi-Flow nodes
 ([ComfyUI-piFlow](https://github.com/Lakonik/ComfyUI-piFlow): `Load LakonLab
@@ -46,11 +47,11 @@ uses its 6-step sigma schedule and the core `QwenImage21Cache` node. Spark
 
 | File | Config key(s) | What it does |
 |---|---|---|
-| `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2 Turbo) with the 3-step distillation LoRA: 3 steps, cfg 1, euler/simple. |
-| `comfyui_generazione_krea2_quality_API.json` | `generateImage`, `recreateFrame` (`pathHigh`) | The 8-step Krea 2 Turbo teacher with the LC Speed Boost KSampler (LC123 node pack): half-size layout steps, then full size. |
-| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps). |
+| `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2 Turbo) with the 3-step distillation LoRA (3 steps, cfg 1, euler/simple) and Kitchen int8 attention (`ModelAttentionBackend`). |
+| `comfyui_generazione_krea2_quality_API.json` | `generateImage`, `recreateFrame` (`pathHigh`) | The 8-step Krea 2 Turbo teacher with the LC Speed Boost KSampler (LC123 node pack) and Kitchen int8 attention: half-size layout steps, then full size. |
+| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps) and Kitchen int8 attention. |
 | `comfyui_edit_krea2_quality_API.json` | `editImage` (`pathHigh`) | The same edit on the 8-step teacher with the LC Speed Boost KSampler. |
-| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone, in 3 steps; the rest of the photo keeps its own pixels. |
+| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone, in 3 steps with Kitchen int8 attention; the rest of the photo keeps its own pixels. |
 | `comfyui_edit_krea2_region_quality_API.json` | `editImageRegion` (`pathHigh`) | The masked edit on the 8-step teacher (plain euler/simple, 8 steps). |
 | `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) with the viggle turbo LoRA, its 6-step shifted sigma schedule (euler, BasicGuider) and the `QwenImage21Cache` int8 prefix cache. |
 | `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein, 16 steps) with the chosen lighting look; `ForecastCache` skips steps without changing the setup. |
