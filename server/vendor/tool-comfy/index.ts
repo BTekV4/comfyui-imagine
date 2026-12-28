@@ -38,7 +38,10 @@ import { GUIDE_FRAMES } from './extend-video.ts'
 import { FPS } from './media-tools.ts'
 import { loadImagineOverrides, mergeWorkflowMaps, type WorkflowMap } from './imagine-settings.ts'
 import { loadPersona, setPersona } from './persona.ts'
-import { customGraphFile, customKey, listCustomWorkflowsSync, loadCustomWorkflow, loadCustomWorkflowsSync } from './custom-workflows.ts'
+import {
+  customGraphFile, customKey, listCustomWorkflowsSync, loadCustomHighWorkflow, loadCustomHighWorkflowsSync,
+  loadCustomWorkflow, loadCustomWorkflowsSync,
+} from './custom-workflows.ts'
 import type { CustomWorkflowMeta } from '../../../shared/custom-workflows.ts'
 import { imagineHandler, type ImagineSettingsSurface } from './imagine-routes.ts'
 import { parseSize } from './snap-size.ts'
@@ -1352,7 +1355,10 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
    * is mutable on purpose: a workflow saved from the page has to run without a
    * restart, and the runner holds this very object.
    */
-  const imagineWorkflows: WorkflowGraphs = { ...configuredWorkflows } as WorkflowGraphs
+  const imagineWorkflows = {
+    ...configuredWorkflows,
+    high: { ...((configuredWorkflows as WorkflowGraphs).high ?? {}) },
+  } as WorkflowGraphs & { high: Record<string, LoadedWorkflow> }
   const refreshCustomWorkflows = async (id: string): Promise<LoadedWorkflow | undefined> => {
     /*
      * Read first, swap after, with no await in between: the old keys used to
@@ -1365,9 +1371,13 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
     const key = customKey(id)
     if (fresh === undefined) delete live[key]
     else live[key] = fresh
+    const freshHigh = await loadCustomHighWorkflow(id)
+    if (freshHigh === undefined) delete imagineWorkflows.high[key]
+    else imagineWorkflows.high[key] = freshHigh
     return fresh
   }
   Object.assign(imagineWorkflows as Record<string, unknown>, loadCustomWorkflowsSync())
+  Object.assign(imagineWorkflows.high, loadCustomHighWorkflowsSync())
   const { videoOnSong } = imagineWorkflows
   /*
    * Every loaded copy of a graph, found by its file when an edit lands: the

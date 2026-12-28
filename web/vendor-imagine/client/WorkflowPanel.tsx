@@ -28,7 +28,8 @@ import type { ComfyLocaleKey } from './locales.ts'
 import { locale, translate } from './locale-store.ts'
 import { kindsLabel } from './labels.ts'
 import {
-  DEFAULT_OBJECT_PLACEMENT, IMAGINE_OBJECT_MODES, type ImagineObjectMode, type ImaginePlacement, type MediaKind,
+  DEFAULT_OBJECT_PLACEMENT, IMAGINE_OBJECT_MODES, type ImagineObjectMode, type ImaginePlacement,
+  type ImagineQuality, type MediaKind,
 } from '../../../shared/imagine-types.ts'
 import { PlacementPicker } from './PlacementPicker.tsx'
 import type { ModelRoute } from '../../../shared/imagine-types.ts'
@@ -59,6 +60,9 @@ export interface WorkflowPanelProps {
   readonly prompt: string
   readonly aspect: ImagineAspect
   readonly resolution: ImagineResolution
+  /** The two step recipes of a Krea 2 card, when it has a quality graph. */
+  readonly quality?: ImagineQuality
+  readonly qualitySteps?: { readonly fast: number; readonly high: number }
   /** "Recreate video": how many candidate opening frames the scan draws. */
   readonly references?: number
   /** "Object swap": what to do with the object tracked in the clip. */
@@ -81,6 +85,7 @@ export interface WorkflowPanelProps {
   readonly onPrompt: (value: string) => void
   readonly onAspect: (value: ImagineAspect) => void
   readonly onResolution: (value: ImagineResolution) => void
+  readonly onQuality?: (value: ImagineQuality) => void
   readonly onReferences?: (value: number) => void
   readonly onObjectMode?: (value: ImagineObjectMode) => void
   readonly onPlacement?: (value: ImaginePlacement) => void
@@ -588,6 +593,20 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
                   <ImagineModelSelect label={translate('imagine.model')} onPick={props.onModel} />
                 </div>
               )}
+            </div>
+          )}
+
+          {props.quality !== undefined && props.qualitySteps !== undefined && (
+            <div className={css.block}>
+              <h3 className={css.blockTitle}>{translate('imagine.recipe')}</h3>
+              <Pills
+                label={translate('imagine.recipe')}
+                values={['standard', 'high'] as const}
+                value={props.quality}
+                onPick={(value) => { props.onQuality?.(value) }}
+                format={(value) => `${translate(value === 'high' ? 'imagine.quality' : 'imagine.speed')} · ${String(value === 'high' ? props.qualitySteps?.high : props.qualitySteps?.fast)} step`}
+                classes={PILLS}
+              />
             </div>
           )}
 

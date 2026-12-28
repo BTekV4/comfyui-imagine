@@ -626,7 +626,12 @@ export function useRunner(ctx: RunnerContext) {
    */
   const runCustomBatch = async (
     workflow: Pick<CustomWorkflowMeta, 'id' | 'title' | 'inputs' | 'batchControl'>,
-    base: { readonly prompt: string; readonly customFields: Readonly<Record<string, unknown>>; readonly customFiles: Readonly<Record<string, string>> },
+    base: {
+      readonly prompt: string
+      readonly customFields: Readonly<Record<string, unknown>>
+      readonly customFiles: Readonly<Record<string, string>>
+      readonly quality?: ImagineQuality
+    },
     batch: { readonly field: { readonly node: string; readonly field: string }; readonly values: readonly string[] },
   ): Promise<void> => {
     if (busy !== undefined || batch.values.length === 0) return
@@ -649,6 +654,7 @@ export function useRunner(ctx: RunnerContext) {
           customWorkflowId: workflow.id,
           customFields: { ...base.customFields, [`${batch.field.node}.${batch.field.field}`]: value },
           ...Object.keys(base.customFiles).length === 0 ? {} : { customFiles: base.customFiles },
+          ...base.quality === undefined ? {} : { quality: base.quality },
           batchId,
         }
         project = (await queueJob(project, 'custom', text, undefined, extras, undefined)).project

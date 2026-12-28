@@ -21,7 +21,7 @@ import { IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, type ImagineAspect, type ImagineRes
 import { sizeFor } from './imagine-settings.ts'
 import { selectorMegapixels } from '../../../shared/imagine-sizing.ts'
 import type {
-  GalleryItem, MediaKind,
+  GalleryItem, ImagineQuality, MediaKind,
 } from '../../../shared/imagine-types.ts'
 import type { CustomWorkflow } from './custom-workflows-view.tsx'
 import own from './CustomWorkflows.module.css'
@@ -40,6 +40,8 @@ export interface CustomRunRequest {
   readonly prompt: string
   readonly customFields: Readonly<Record<string, unknown>>
   readonly customFiles: Readonly<Record<string, string>>
+  /** The recipe picked in the card, when it offers Fast and Quality. */
+  readonly quality?: ImagineQuality
 }
 
 /** A batch: the field with N values and the chosen values, in order. */
@@ -83,6 +85,7 @@ export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRu
   const [aspect, setAspect] = useState<ImagineAspect>('9:16')
   const [resolution, setResolution] = useState<ImagineResolution>('1080p')
   const [seconds, setSeconds] = useState(5)
+  const [quality, setQuality] = useState<ImagineQuality>('standard')
   /** The values of the derived dropdowns (`<node>.<field>`). */
   const [controls, setControls] = useState<Record<string, string>>({})
   /** The values of the card's exposed inputs, by `<node>.<field>`. */
@@ -298,7 +301,10 @@ export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRu
       const item = staged[slot.key]
       if (item !== undefined) files[slot.node] = item.name
     }
-    return { prompt, customFields: fields, customFiles: files }
+    return {
+      prompt, customFields: fields, customFiles: files,
+      ...workflow.quality === undefined ? {} : { quality },
+    }
   }
 
   const run = (): void => { onRun(request()) }
@@ -402,6 +408,8 @@ export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRu
       aspect={aspect}
       resolution={resolution}
       seconds={seconds}
+      {...workflow.quality === undefined ? {} : { quality, qualitySteps: workflow.quality }}
+      onQuality={setQuality}
       busy={busy}
       note={error}
       onBack={onBack}

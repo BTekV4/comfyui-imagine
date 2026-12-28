@@ -224,3 +224,29 @@ test('the card list sees a meta changed on disk, and both loaders skip a card wi
   const { loadCustomWorkflowsSync } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
   assert.equal(loadCustomWorkflowsSync()[`custom:${ID}`], undefined)
 })
+
+test('a card with graph_quality.json exposes its Fast and Quality recipes', async () => {
+  const ID = '33333333-4444-4555-8666-777777777777'
+  await store(ID, {
+    title: 'Due ricette', description: '', output: 'image', outputExt: 'webp',
+    quality: { fast: 3, high: 8 }, hasCover: false,
+  }, {
+    '53': { class_type: 'KSampler', inputs: { steps: 3, seed: 1 } },
+  })
+  await writeFile(join(dataDir, 'custom-workflows', ID, 'graph_quality.json'), JSON.stringify({
+    '53': { class_type: 'KSampler', inputs: { steps: 8, seed: 1 } },
+  }))
+  const meta = (await listCustomWorkflows()).find(entry => entry.id === ID)
+  assert.deepEqual(meta?.quality, { fast: 3, high: 8 })
+  const { loadCustomHighWorkflow, loadCustomHighWorkflowsSync } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
+  const loaded = await loadCustomHighWorkflow(ID)
+  assert.equal((loaded?.graph as unknown as Record<string, { inputs: { steps: number } }>)['53']?.inputs.steps, 8)
+  const sync = loadCustomHighWorkflowsSync()[`custom:${ID}`]
+  assert.equal((sync?.graph as unknown as Record<string, { inputs: { steps: number } }>)['53']?.inputs.steps, 8)
+  // A save that re-uploads the main graph keeps the declared recipes.
+  const saved = await saveCustomWorkflow({
+    title: 'Due ricette', description: '', output: 'image', outputExt: 'webp',
+    graph: { '53': { class_type: 'KSampler', inputs: { steps: 3, seed: 1 } } },
+  })
+  assert.deepEqual(saved.quality, { fast: 3, high: 8 })
+})

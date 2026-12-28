@@ -819,6 +819,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     void runner.run('custom', undefined, {
       prompt: request.prompt,
       line: customRunSummary(workflow, request.customFields),
+      ...request.quality === undefined ? {} : { quality: request.quality },
       customWorkflowId: workflow.id,
       ...Object.keys(request.customFields).length === 0 ? {} : { customFields: request.customFields },
       ...Object.keys(request.customFiles).length === 0 ? {} : { customFiles: request.customFiles },
