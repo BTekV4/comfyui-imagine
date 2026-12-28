@@ -19,6 +19,7 @@ import type { MediaFileRef } from '../../../shared/imagine-types.ts'
 import { sightInMemory } from './imagine-sight.ts'
 import { recallNotes, type ImagineFileNote } from './imagine-notes.ts'
 import type { WorkflowCard } from './imagine-chat.ts'
+import { cardPromptLines, originCardText } from './card-prompt.ts'
 import { loraLines, type LoraCard } from './lora-catalog.ts'
 import { RELIGHT_LOOKS } from '../../../shared/relight-looks.ts'
 
@@ -62,7 +63,8 @@ const DIGEST_CHARS = 220
  */
 export async function agentInstruction(input: AgentPromptInput): Promise<string> {
   const language = languageName(input.language)
-  const files = await digest(input.known)
+  const cards = input.cards ?? []
+  const files = await digest(input.known, cards)
   const staged = new Set((input.request.staged ?? []).map(file => file.name))
   // The owner's catalog is the only source of truth about a LoRA: an empty
   // list is said as nothing, never as "this studio has no LoRA".
@@ -73,12 +75,7 @@ export async function agentInstruction(input: AgentPromptInput): Promise<string>
   const eraser = input.eraseTool
     ? 'The eraser (`erase`) is mounted: use it for a logo, a watermark or a mark printed on the photo.'
     : 'The eraser (`erase`) is NOT mounted on this studio: do not offer it. A thing that has to disappear can wait for a local edit, but say the eraser is off.'
-  const cards = (input.cards ?? []).map((card) => {
-    const inputs = card.inputs.length === 0
-      ? ''
-      : `; inputs: ${card.inputs.map(entry => `${entry.label} = ${entry.node}.${entry.field} (${entry.kind})`).join(', ')}`
-    return `- ${card.id}: ${card.title}${card.description.trim().length === 0 ? '' : ` — ${card.description}`}${inputs}`
-  }).join('\n')
+  const cardLines = cardPromptLines(cards)
   return [
     'You are the agent of Imagine, a studio that draws pictures and renders videos with ComfyUI. You do the work with the tools, look at what they produced, and then write one short reply. Do not describe tools you did not call.',
     '',
@@ -119,7 +116,7 @@ export async function agentInstruction(input: AgentPromptInput): Promise<string>
     '- A line that asks for "più X" or "molto più X" (X is a quality the line names, like "erotico" or "sensuale") is an instruction to push X further in the new prompt with concrete actions: keep X and intensify what the body or scene does to show it, never answer with the same neutral motion the last result had.',
     '- A call that takes a `count` may queue several runs at once: the result says how many (`count` and the list of ids). When it is more than one, the reply says the number — "dieci foto in coda", not one sentence per picture — and never claims more were queued than the result lists.',
     '- Once the work is done, write the final reply as plain text. Do not call a tool just to confirm that you are finished.',
-    `- This turn may call the model at most ${String(input.maxSteps)} times and queue at most ${String(input.maxJobs)} runs. A run still going when the turn ends stays queued: the result appears in the chat by itself, so say it is running instead of waiting forever.`,
+    `- This turn may call the model at most ${String(input.maxSteps)} times and queue at most ${String(input.maxJobs)} runs; \`run_card\` with \`batchAll: true\` queues one run for every value of the card's batch control (up to the studio's ceiling) on top of that. A run still going when the turn ends stays queued: the result appears in the chat by itself, so say it is running instead of waiting forever.`,
     '',
     'THE OTHER STUDIO ACTIONS',
     '`run_action` runs any other studio action with the studio\'s own fields: objectSwap (objectMode change, remove, background or add; a photo in `reference` replaces the object), swapPerson (a video and the photo of the new person), recreate (a video shot again, `keepAudio` when the original soundtrack stays), relight (a photo and a look id), compose (a person and a reference photo), bg, redo, resume, scanFrame, regenerate and custom. Use a dedicated tool whenever one exists; never invent an action name.',
@@ -130,7 +127,9 @@ export async function agentInstruction(input: AgentPromptInput): Promise<string>
     '',
     eraser,
     '',
-    cards.length === 0 ? '' : `PERSONAL CARDS (run one with \`run_card\`, its id copied exactly):\n${cards}`,
+    cardLines.length === 0
+      ? ''
+      : `PERSONAL CARDS (run one with \`run_card\`, its id copied exactly; a control's "in the graph now" is the graph default, NOT the user's choice; "values" is a closed list to copy EXACTLY; a control with values that neither the user nor the project's previous files give must be asked about, not defaulted; for every value of a batch control — "all the poses", "tutte le pose", "rigenera tutte le pose" — call \`run_card\` ONCE with \`batchAll: true\` and the other controls copied from the project's previous files made with that card):\n${cardLines}`,
     '',
     (input.graphs ?? []).length === 0
       ? ''
@@ -157,7 +156,7 @@ export async function agentInstruction(input: AgentPromptInput): Promise<string>
  * @param known - the files the page offered, newest first.
  * @returns one line per file, at most {@link DIGEST_FILES}.
  */
-async function digest(known: readonly MediaFileRef[]): Promise<string> {
+async function digest(known: readonly MediaFileRef[], cards?: readonly WorkflowCard[]): Promise<string> {
   if (known.length === 0) return ''
   const shown = known.slice(0, DIGEST_FILES)
   const notes = await recallNotes(shown.map(file => file.name)).catch(() => new Map<string, ImagineFileNote>())
@@ -168,7 +167,13 @@ async function digest(known: readonly MediaFileRef[]): Promise<string> {
     const parts = [file.name]
     if (origin !== undefined) {
       const prompt = origin.prompt.replace(/\s+/g, ' ').trim()
-      parts.push(`made with ${origin.action}${prompt.length === 0 ? '' : ` «${clip(prompt, 90)}»`}${origin.source === undefined ? '' : ` from ${origin.source}`}${origin.seconds === undefined ? '' : `, ${String(origin.seconds)} s`}`)
+      const tail = `${origin.source === undefined ? '' : ` from ${origin.source}`}${origin.seconds === undefined ? '' : `, ${String(origin.seconds)} s`}`
+      if (origin.action === 'custom') {
+        const card = originCardText(origin, cards)
+        parts.push(`${card ?? 'made with custom'}${prompt.length === 0 ? '' : ` — prompt «${clip(prompt, 90)}»`}${tail}`)
+      } else {
+        parts.push(`made with ${origin.action}${prompt.length === 0 ? '' : ` «${clip(prompt, 90)}»`}${tail}`)
+      }
     }
     if (seen !== undefined) parts.push(`seen: ${clip(seen.replace(/\s+/g, ' ').trim(), DIGEST_CHARS)}`)
     return `- ${parts.join(' — ')} (${file.kind})`

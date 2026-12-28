@@ -27,6 +27,18 @@ export interface ImagineFileOrigin {
   /** The prompt the run was given. */
   readonly prompt: string
   /**
+   * `custom` only: the personal card that made it, by id and title, and the
+   * controls it ran with (`<node>.<field>` → value).
+   *
+   * The chat has to know what a card's run was given: "rigenera tutte le pose"
+   * after a Lookbook batch is meaningless without the look title the batch
+   * used, and the graph's own default is a different look. The job map is
+   * pruned half an hour after a run, so the note is where those values live.
+   */
+  readonly customWorkflowId?: string
+  readonly card?: string
+  readonly customFields?: Readonly<Record<string, string | number | boolean>>
+  /**
    * @deprecated Legacy lookbook: no run writes it any more. Still read from
    * older notes on disk, which media search and «Details» show.
    */
@@ -225,9 +237,20 @@ function originOf(value: unknown): ImagineFileOrigin | undefined {
     const value = record[key]
     return typeof value === 'string' ? value : undefined
   }
+  const fields = (): Readonly<Record<string, string | number | boolean>> | undefined => {
+    if (typeof record.customFields !== 'object' || record.customFields === null || Array.isArray(record.customFields)) return undefined
+    const kept: Record<string, string | number | boolean> = {}
+    for (const [key, entry] of Object.entries(record.customFields as Record<string, unknown>)) {
+      if (typeof entry === 'string' || typeof entry === 'number' || typeof entry === 'boolean') kept[key] = entry
+    }
+    return Object.keys(kept).length === 0 ? undefined : kept
+  }
   return {
     action: record.action as ImagineAction | HostEdit,
     prompt: record.prompt,
+    ...text('customWorkflowId') === undefined ? {} : { customWorkflowId: text('customWorkflowId') as string },
+    ...text('card') === undefined || text('card')?.length === 0 ? {} : { card: text('card') },
+    ...fields() === undefined ? {} : { customFields: fields() },
     ...text('pose') === undefined ? {} : { pose: text('pose') as string },
     ...text('aspect') === undefined ? {} : { aspect: text('aspect') as string },
     ...text('resolution') === undefined ? {} : { resolution: text('resolution') as string },

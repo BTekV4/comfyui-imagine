@@ -41,6 +41,15 @@ export type ChatHostAction = typeof CHAT_HOST_ACTIONS[number]
  */
 export const MAX_STAGED_FILES = 24
 
+/**
+ * Most runs one card control may queue in one batch («tutte le pose»).
+ *
+ * A card's batch control is a closed list the card itself declares: asking
+ * for all of it is one explicit command, not a sentence that guessed a
+ * number. The ceiling still bounds what one turn can put on the GPU.
+ */
+export const MAX_CARD_BATCH = 64
+
 /** Everything one written line may queue or ask the host to do. */
 export type ImagineChatAction = ImagineAction | ChatHostAction
 
@@ -245,6 +254,12 @@ export interface ImagineChatIntent {
   readonly customWorkflowId?: string
   /** Custom only: the card's exposed inputs, keyed `<node>.<field>`. */
   readonly customFields?: Readonly<Record<string, string | number | boolean>>
+  /**
+   * Custom only: run every value of the card's batch control, one run each
+   * («all the poses»). Classic lane: the server expands it into one intent
+   * per value before the page starts them.
+   */
+  readonly batchAll?: boolean
 }
 
 /** One run of the project still going, as the page's job list shows it. */
@@ -273,7 +288,7 @@ export interface ImagineChatWorking {
 export interface ImagineChatAsk {
   /** The line the user wrote. */
   readonly text: string
-  /** The conversation so far, oldest first, already trimmed by the client. */
+  /** The whole conversation so far, oldest first; the server fits it to its budget. */
   readonly history?: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
   /** Files staged in the composer: the sentence's "questa foto". */
   readonly staged?: readonly MediaFileRef[]

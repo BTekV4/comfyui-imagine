@@ -454,6 +454,8 @@ export async function startImagineJob(
     customFields?: Readonly<Record<string, unknown>>
     /** `custom` only: the card's file slots, keyed by node id (gallery names). */
     customFiles?: Readonly<Record<string, string>>
+    /** `custom` only: groups the runs of one «all values» batch. */
+    batchId?: string
     /** `scanFrame` only: how many candidate opening frames to draw (1-20). */
     candidates?: number
     song?: string

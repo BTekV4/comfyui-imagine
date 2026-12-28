@@ -11,6 +11,7 @@
  * Types only, read by both sides.
  */
 
+import { MAX_CARD_BATCH } from './imagine-chat.ts'
 import type { ImagineChatAsk, ImagineChatIntent, WorkflowProposal } from './imagine-chat.ts'
 import type { MediaFileRef } from './imagine-types.ts'
 
@@ -56,7 +57,7 @@ export interface AgentLimits {
  * the budget follows the request instead of refusing a number the user named;
  * this is the ceiling that keeps one sentence from filling a GPU for a day.
  */
-export const AGENT_JOBS_CEILING = 24
+export const AGENT_JOBS_CEILING = MAX_CARD_BATCH
 
 /** The confirmed limits: a normal user never has to touch them. */
 export const AGENT_LIMITS_DEFAULT: AgentLimits = {

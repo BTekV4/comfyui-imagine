@@ -78,6 +78,12 @@ export interface JobBody {
   /** `custom` only: the card's file slots, keyed by node id. */
   customFiles?: Record<string, string>
   /**
+   * Groups the runs of one request when the page queues them one call at a
+   * time (a card's «all poses»): the same batch id lets the column speak once
+   * for the whole series.
+   */
+  batchId?: string
+  /**
    * A recreation's opening frame, already in the gallery: one of the
    * candidates a `scanFrame` drew, or a frame of an earlier run. Handed in,
    * the run draws nothing and renders from that picture.
@@ -186,6 +192,9 @@ export async function startFromBody(routes: JobStartContext, body: JobBody): Pro
       : {},
     ...isPlainObject(body.customFields) ? { customFields: body.customFields } : {},
     ...customFiles === undefined ? {} : { customFiles },
+    ...typeof body.batchId === 'string' && body.batchId.length > 0 && body.batchId.length <= 80
+      ? { batchId: body.batchId }
+      : {},
     ...typeof body.region === 'object' && body.region !== null ? { region: body.region as ImagineRegion } : {},
     // One photo per shot: a montage instead of a single take. Filtered to
     // strings here so a malformed body cannot reach the queue as a name.

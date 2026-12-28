@@ -741,9 +741,12 @@ function parameterize(
   }
   /*
    * The card's own controls, written before anything else parameterizes the
-   * graph: a value the user set must win over the file's, and the prompt and
-   * the seed are written by the studio below.
+   * graph: a value the user set must win over the file's. The prompt is
+   * written first so a control that is the prompt field (the Lookbook title)
+   * keeps the value the user chose instead of being overwritten by the
+   * sentence's prompt; the seed is written after, as the studio generates it.
    */
+  if (opts.prompt !== undefined) writeWorkflowPrompt(graph, workflow, opts.prompt)
   for (const [key, value] of Object.entries(opts.fields ?? {})) {
     const dot = key.indexOf('.')
     if (dot < 0) throw new ComfyError(message('graph.fieldWithoutNode', { field: key }), 'COMFY_GRAPH_REJECTED')
@@ -846,7 +849,6 @@ function parameterize(
     }
   }
 
-  if (opts.prompt !== undefined) writeWorkflowPrompt(graph, workflow, opts.prompt)
   writeWorkflowSeed(graph, workflow, opts.seed)
 
   /*

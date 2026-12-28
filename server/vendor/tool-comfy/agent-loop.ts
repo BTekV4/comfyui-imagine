@@ -24,7 +24,9 @@ import type {
 } from '../../../shared/agent-chat.ts'
 import type { ImagineChatEvent } from '../../../shared/imagine-chat.ts'
 import type { ImagineJobView, MediaFileRef, ModelRoute } from '../../../shared/imagine-types.ts'
-import { readImagineChat, type ImagineChatRequest, type WorkflowInventory } from './imagine-chat.ts'
+import {
+  fitHistory, historyDroppedNote, readImagineChat, type ImagineChatRequest, type WorkflowInventory,
+} from './imagine-chat.ts'
 import { textRoutes } from './imagine-models.ts'
 import { whenJobsSettle, type ImagineJob } from './job-queue.ts'
 import type { JobBody } from './job-start.ts'
@@ -352,7 +354,10 @@ function toolDepsOf(deps: AgentTurnDeps, state: TurnState): AgentToolDeps {
     adoptFiles: deps.adoptFiles,
     cancelJob: deps.cancelJob,
     known: state.known,
-    canQueue: () => Math.max(0, jobBudgetFor(deps.surface.limits(), state.asked, previousUserLine(deps.request.history)) - state.jobs.length),
+    canQueue: (needed = 0) => Math.max(0, Math.min(
+      AGENT_JOBS_CEILING,
+      Math.max(jobBudgetFor(deps.surface.limits(), state.asked, previousUserLine(deps.request.history)), needed),
+    ) - state.jobs.length),
     say: deps.say,
   }
 }
@@ -423,6 +428,10 @@ function forModel(
 async function runAgentTurn(deps: AgentTurnDeps, route: ModelRoute): Promise<AgentChatAnswer> {
   const limits = deps.surface.limits()
   const known = [...deps.request.staged ?? [], ...deps.request.recent ?? []]
+  const cards = deps.inventory?.cardsDetailed === undefined
+    ? deps.inventory?.cards
+    : await deps.inventory.cardsDetailed().catch(() => deps.inventory?.cards)
+  const fitted = fitHistory(deps.request.history)
   const instruction = await agentInstruction({
     request: deps.request,
     known,
@@ -431,18 +440,21 @@ async function runAgentTurn(deps: AgentTurnDeps, route: ModelRoute): Promise<Age
     ...deps.language === undefined ? {} : { language: deps.language },
     maxSteps: limits.maxSteps,
     maxJobs: jobBudgetFor(limits, deps.request.text, previousUserLine(deps.request.history)),
-    ...deps.inventory?.cards === undefined ? {} : { cards: deps.inventory.cards },
+    ...cards === undefined ? {} : { cards },
     ...deps.request.voices === undefined ? {} : { voices: deps.request.voices },
     graphs: await graphNotes({ ...deps.inventory === undefined ? {} : { inventory: deps.inventory } }).catch(() => []),
     editNotes: await editStateNotes(known.map(file => file.name)).catch(() => []),
     ...surfaceLoras(deps.surface) === undefined ? {} : { loraCatalog: surfaceLoras(deps.surface) as readonly LoraCard[] },
-  })
+  }) + (() => {
+    const note = historyDroppedNote(fitted)
+    return note.length === 0 ? '' : `\n\n${note}`
+  })()
   deps.say({ kind: 'step', step: 'route', detail: `${route.provider}/${route.model}` })
   const state: TurnState = {
     route,
     messages: [
       { role: 'system', content: instruction },
-      ...(deps.request.history ?? []).map(entry => ({ role: entry.role, content: entry.text })),
+      ...fitted.entries.map(entry => ({ role: entry.role, content: entry.text })),
       { role: 'user', content: deps.request.text },
     ],
     jobs: [],

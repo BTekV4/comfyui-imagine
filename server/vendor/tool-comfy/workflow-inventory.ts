@@ -14,7 +14,7 @@ import { message } from '../../src/messages.ts'
 import type { ComfyGraph } from '../comfyui/index.ts'
 import { isPlainObject } from './guards.ts'
 import { isComfyLink } from './high-inputs.ts'
-import { isCustomPath } from './custom-workflows.ts'
+import { isCustomPath, readCustomGraph } from './custom-workflows.ts'
 import type { WorkflowCard, WorkflowInventory, WorkflowSummary } from './imagine-chat.ts'
 import type { LoadedWorkflow } from './index.ts'
 import { insertLora, listLoras, removeLora, setLoraStrength, type LoraInGraph, type LoraRequest } from './lora.ts'
@@ -337,8 +337,36 @@ export function workflowInventory(
       // from the chat without a restart.
       return cards().map((card): WorkflowCard => ({
         id: card.id, title: card.title, description: card.description, inputs: card.inputs,
+        ...card.promptNodeId === undefined ? {} : { promptNodeId: card.promptNodeId },
+        ...card.promptField === undefined ? {} : { promptField: card.promptField },
+        ...card.batchControl === undefined ? {} : { batchControl: card.batchControl },
       }))
     },
+    cardsDetailed: async () => await Promise.all(cards().map(async (card): Promise<WorkflowCard> => {
+      const graph = await readCustomGraph(card.id).catch(() => undefined)
+      const values: Record<string, string | number | boolean> = {}
+      const options: Record<string, readonly string[]> = {}
+      if (graph !== undefined) {
+        for (const input of card.inputs) {
+          const node = graph[input.node] as { class_type?: unknown; inputs?: Record<string, unknown> } | undefined
+          const value = node?.inputs?.[input.field]
+          const key = `${input.node}.${input.field}`
+          if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') values[key] = value
+          if (input.kind === 'combo' && typeof node?.class_type === 'string') {
+            const list = await ctx.comfy.nodeOptions(node.class_type, input.field).catch(() => undefined)
+            if (list !== undefined) options[key] = list
+          }
+        }
+      }
+      return {
+        id: card.id, title: card.title, description: card.description, inputs: card.inputs,
+        ...card.promptNodeId === undefined ? {} : { promptNodeId: card.promptNodeId },
+        ...card.promptField === undefined ? {} : { promptField: card.promptField },
+        ...card.batchControl === undefined ? {} : { batchControl: card.batchControl },
+        ...Object.keys(values).length === 0 ? {} : { values },
+        ...Object.keys(options).length === 0 ? {} : { options },
+      }
+    })),
     summarise: (key) => {
       const entry = workflowOfKey(key)
       return entry === undefined ? undefined : summariseWorkflow(entry.loaded.graph)
