@@ -62,3 +62,17 @@ test('a new picture takes a style reference only when its graph has that input',
   } as never, dir, { action: 'generate', prompt: 'un faro in stile fumetto', reference: 'ref.png' })
   assert.equal(plan.reference, 'ref.png')
 })
+
+test('a card with a quality graph runs it only for the high recipe', async () => {
+  const fast = { graph: { fast: { class_type: 'KSampler', inputs: {} } }, outputExt: 'webp' }
+  const high = { graph: { high: { class_type: 'KSampler', inputs: {} } }, outputExt: 'webp' }
+  const workflows = { 'custom:card-1': fast, high: { 'custom:card-1': high } } as never
+  const standard = await readJobRequest(workflows, '/tmp', {
+    action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {},
+  })
+  assert.deepEqual((standard.workflow as { graph: unknown }).graph, fast.graph)
+  const quality = await readJobRequest(workflows, '/tmp', {
+    action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {}, quality: 'high',
+  })
+  assert.deepEqual((quality.workflow as { graph: unknown }).graph, high.graph)
+})

@@ -72,6 +72,12 @@ export interface CustomWorkflowMeta {
    * on (2026-11-05).
    */
   readonly steps?: { readonly nodeId: string; readonly field: string; readonly high: number }
+  /**
+   * The two step recipes of a card that ships both (`graph_quality.json`
+   * beside its graph): Fast runs the main graph as saved, Quality runs the
+   * second graph. The numbers are what the panel shows beside each choice.
+   */
+  readonly quality?: { readonly fast: number; readonly high: number }
   /** The node the seed is written into; absent, the graph's own seed is used. */
   readonly seedNodeId?: string
   /** The input key of the seed node; absent, `seed`. */

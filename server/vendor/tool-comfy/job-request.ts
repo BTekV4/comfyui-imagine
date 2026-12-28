@@ -1118,13 +1118,19 @@ async function workflowOf(
    */
   const isCustom = action === 'custom'
   const runs = isCustom ? undefined : ACTION_RUNS[action]
+  const wantHigh = request.quality === 'high' || request.speed === 'slow'
   const workflow = action === 'remix'
-    ? edit.region === undefined && edit.painted === undefined ? workflows.edit : workflows.editRegion
+    ? edit.region === undefined && edit.painted === undefined
+      ? wantHigh ? workflows.high?.edit ?? workflows.edit : workflows.edit
+      : wantHigh ? workflows.high?.editRegion ?? workflows.editRegion : workflows.editRegion
     : action === 'upscale'
       ? sourceKind === 'video'
         ? upscaleWorkflowFor(workflows, await clipSeconds(pixelsOf, sourcePath), workflows.upscaleVideo)
         : workflows.upscaleImage
-      : isCustom ? customGraph(workflows, request.customWorkflowId)
+      : isCustom
+        ? (wantHigh
+          ? customGraph(workflows.high as unknown as WorkflowGraphs, request.customWorkflowId)
+          : undefined) ?? customGraph(workflows, request.customWorkflowId)
       /*
        * «Speed: Fast» and «Quality: High» pick the GRAPH, when the entry
        * declares a second one (`pathHigh`, or `highInputs` on the same graph),
@@ -1148,8 +1154,7 @@ async function workflowOf(
         ? workflows.extendChain
       : action === 'loop' && (request.seconds ?? 5) > CHAIN_SCENE_SECONDS && workflows.loopChain !== undefined
         ? workflows.loopChain
-      : (request.quality === 'high' || request.speed === 'slow')
-        && workflows.high?.[runs.workflow] !== undefined
+      : wantHigh && workflows.high?.[runs.workflow] !== undefined
         ? workflows.high[runs.workflow]
         : workflows[runs.workflow]
         // A recreation is image-to-video: without a graph of its own it renders

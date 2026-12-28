@@ -111,6 +111,17 @@ function stepsOf(raw: Partial<CustomWorkflowMeta>): CustomWorkflowMeta['steps'] 
   return { nodeId, field, high: Math.round(high) }
 }
 
+/** The two step counts a card's recipe selector shows, when it has a quality graph. */
+function qualityOf(raw: Partial<CustomWorkflowMeta>): CustomWorkflowMeta['quality'] {
+  const quality = raw.quality
+  if (!isPlainObject(quality)) return undefined
+  const { fast, high } = quality as { fast?: unknown; high?: unknown }
+  return typeof fast === 'number' && Number.isInteger(fast) && fast >= 1
+    && typeof high === 'number' && Number.isInteger(high) && high >= 1
+    ? { fast, high }
+    : undefined
+}
+
 /**
  * A card's steps, kept only if the graph really has that node with a numeric
  * field: a pin pointing at nothing would make the save a silent no-op, and
@@ -263,6 +274,7 @@ function metaOf(id: string, parsed: unknown): CustomWorkflowMeta | undefined {
   const raw = parsed as Partial<CustomWorkflowMeta>
   if (typeof raw.title !== 'string' || raw.title.length === 0) return undefined
   const steps = stepsOf(raw)
+  const quality = qualityOf(raw)
   const either = eitherOf(raw.either)
   const batchControl = batchControlOf(raw.batchControl)
   return {
@@ -281,6 +293,7 @@ function metaOf(id: string, parsed: unknown): CustomWorkflowMeta | undefined {
     inputs: Array.isArray(raw.inputs) ? raw.inputs.filter((entry): entry is CustomInput => typeof entry === 'object' && entry !== null && typeof (entry as CustomInput).node === 'string' && typeof (entry as CustomInput).field === 'string') : [],
     hasCover: raw.hasCover === true,
     ...steps === undefined ? {} : { steps },
+    ...quality === undefined ? {} : { quality },
     ...raw.coverKind === 'image' || raw.coverKind === 'video' ? { coverKind: raw.coverKind } : {},
   }
 }
@@ -415,6 +428,59 @@ export async function loadCustomWorkflow(id: string): Promise<LoadedWorkflow | u
     CARD.failed(id, error, 'graph')
     return undefined
   }
+}
+
+/**
+ * One card's quality graph (`graph_quality.json`), with the same pins as its
+ * main graph. Absent for cards that ship one recipe only.
+ * @param id - the card id.
+ * @returns the loaded quality graph, or undefined.
+ */
+export async function loadCustomHighWorkflow(id: string): Promise<LoadedWorkflow | undefined> {
+  if (!isCustomId(id)) return undefined
+  const dir = customDir(id)
+  let meta: CustomWorkflowMeta | undefined
+  try {
+    meta = CARD.meta(id, await readFile(join(dir, 'meta.json'), 'utf8'))
+  } catch (error: unknown) {
+    CARD.failed(id, error, 'meta')
+  }
+  if (meta === undefined) return undefined
+  try {
+    return CARD.graph(meta, await readFile(join(dir, 'graph_quality.json'), 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Every card's quality graph on disk, read synchronously for the boot.
+ * @returns the loaded graphs by {@link customKey}.
+ */
+export function loadCustomHighWorkflowsSync(): Record<string, LoadedWorkflow> {
+  let ids: string[]
+  try {
+    ids = readdirSync(dataPath('custom-workflows'))
+  } catch {
+    return {}
+  }
+  const out: Record<string, LoadedWorkflow> = {}
+  for (const id of ids.filter(isCustomId)) {
+    const dir = customDir(id)
+    let meta: CustomWorkflowMeta | undefined
+    try {
+      meta = CARD.meta(id, readFileSync(join(dir, 'meta.json'), 'utf8'))
+    } catch (error: unknown) {
+      CARD.failed(id, error, 'meta')
+    }
+    if (meta === undefined) continue
+    try {
+      out[customKey(id)] = CARD.graph(meta, readFileSync(join(dir, 'graph_quality.json'), 'utf8'))
+    } catch {
+      // No quality graph on this card.
+    }
+  }
+  return out
 }
 
 /** How many values a batch field has, asked of ComfyUI by the caller. */
@@ -556,6 +622,7 @@ export async function saveCustomWorkflow(input: CustomWorkflowInput, options: Cu
      * «Quality» went back to doing nothing, silently.
      */
     const steps = validSteps(nodes, existing?.steps)
+    const quality = existing?.quality
     const id = existing?.id ?? randomUUID()
     const dir = customDir(id)
     return serialized(dir, async () => {
@@ -603,6 +670,7 @@ export async function saveCustomWorkflow(input: CustomWorkflowInput, options: Cu
         ...input.batchControl === undefined ? {} : { batchControl: input.batchControl },
         ...either === undefined ? {} : { either },
         ...steps === undefined ? {} : { steps },
+        ...quality === undefined ? {} : { quality },
         inputs: input.inputs ?? [],
         hasCover,
         ...coverKind === undefined ? {} : { coverKind },
