@@ -12,7 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  readImagineChat, type ImagineChatRequest, type WorkflowCard, type WorkflowInventory, type WorkflowSummary,
+  fitHistory, readImagineChat, type ImagineChatRequest, type WorkflowCard, type WorkflowInventory, type WorkflowSummary,
 } from '../server/vendor/tool-comfy/imagine-chat.ts'
 import { planWorkflowPatch } from '../server/vendor/tool-comfy/workflow-edit.ts'
 import { MUSIC_MAX_SECONDS, MUSIC_MIN_SECONDS } from '../server/vendor/tool-comfy/music-prompt.ts'
@@ -487,4 +487,146 @@ test('a zone the user marked is still erased when the thing cannot be grounded b
   assert.equal(answer.intents[0]?.action, 'erase')
   assert.deepEqual(answer.intents[0]?.region, { x: 0.7, y: 0.1, w: 0.2, h: 0.15 })
   assert.doesNotMatch(answer.reply, /Non ho trovato/)
+})
+
+test('the whole conversation reaches the reading, not only its last eight messages', async () => {
+  const history = Array.from({ length: 14 }, (_value, index) => ({
+    role: index % 2 === 0 ? 'user' as const : 'assistant' as const,
+    text: `turno numero ${String(index)}`,
+  }))
+  const host = hostSaying(JSON.stringify({ reply: 'ok', intents: [] }))
+  await readImagineChat(host, ask('e adesso?', { history }), inventoryOf())
+  const instruction = host.prompts[0] ?? ''
+  assert.ok(instruction.includes('turno numero 0'), 'the oldest message was dropped')
+  assert.ok(instruction.includes('turno numero 13'), 'the newest message was dropped')
+  assert.doesNotMatch(instruction, /left out/)
+  const fitted = fitHistory(Array.from({ length: 20 }, () => ({
+    role: 'user' as const, text: 'x'.repeat(20_000),
+  })))
+  assert.ok(fitted.dropped > 0, 'a conversation over the budget kept everything')
+})
+
+/** A card with a look title and a pose batch, as the Lookbook is built. */
+const LOOKBOOK: WorkflowCard = {
+  id: 'lookbook-card',
+  title: 'Lookbook',
+  description: 'Le foto del lookbook: titolo e posa dal catalogo.',
+  promptNodeId: '276',
+  promptField: 'title',
+  inputs: [
+    { node: '276', field: 'title', label: 'Titolo look', kind: 'combo', value: 'CARABINIERA' },
+    { node: '276', field: 'pose', label: 'Posa', kind: 'combo' },
+  ],
+  batchControl: { node: '276', field: 'pose' },
+  values: { '276.title': 'CARABINIERA', '276.pose': '(nessuna posa)' },
+  options: {
+    '276.title': ['2B NIER CON VISOR MASCHERA', 'CARABINIERA'],
+    '276.pose': ['(nessuna posa)', 'A - IN PIEDI', 'B - SDRAIATA'],
+  },
+}
+
+test('all the poses of a card reuse the look title the project already made', async () => {
+  const host = hostSaying(JSON.stringify({
+    reply: 'Rigenero tutte le pose.',
+    intents: [{ action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, batchAll: true }],
+  }))
+  const answer = await readImagineChat(host, ask('rigenera tutte le pose', {
+    recent: [{
+      name: 'pose-a.png',
+      kind: 'image',
+      made: {
+        action: 'custom',
+        prompt: '',
+        customWorkflowId: LOOKBOOK.id,
+        card: 'Lookbook',
+        customFields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A - IN PIEDI' },
+      },
+    }],
+  }), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.equal(answer.intents.length, 2)
+  assert.deepEqual(answer.intents.map(intent => intent.customFields), [
+    { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A - IN PIEDI' },
+    { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'B - SDRAIATA' },
+  ])
+  assert.ok(answer.intents.every(intent => intent.batchAll === undefined))
+})
+
+test('a model that lists only a few poses for "all the poses" still gets every pose once', async () => {
+  const host = hostSaying(JSON.stringify({
+    reply: 'Tutte le pose.',
+    intents: [
+      { action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, customFields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A - IN PIEDI' } },
+      { action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, customFields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'B - SDRAIATA' } },
+    ],
+  }))
+  const answer = await readImagineChat(host, ask('rigenera tutte le pose'), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.deepEqual(answer.intents.map(intent => intent.customFields?.['276.pose']), ['A - IN PIEDI', 'B - SDRAIATA'])
+  assert.ok(answer.intents.every(intent => intent.customFields?.['276.title'] === '2B NIER CON VISOR MASCHERA'))
+})
+
+test('one wrong newest file does not change the look inherited for all the poses', async () => {
+  const host = hostSaying(JSON.stringify({
+    reply: 'Rigenero tutte le pose.',
+    intents: [{ action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, batchAll: true }],
+  }))
+  const made = (name: string, title: string, pose: string) => ({
+    name,
+    kind: 'image' as const,
+    made: {
+      action: 'custom' as const,
+      prompt: '',
+      customWorkflowId: LOOKBOOK.id,
+      card: 'Lookbook',
+      customFields: { '276.title': title, '276.pose': pose },
+    },
+  })
+  const answer = await readImagineChat(host, ask('rigenera tutte le pose', {
+    recent: [
+      made('wrong-newest.png', 'CARABINIERA', '(nessuna posa)'),
+      made('pose-a.png', '2B NIER CON VISOR MASCHERA', 'A - IN PIEDI'),
+      made('pose-b.png', '2B NIER CON VISOR MASCHERA', 'B - SDRAIATA'),
+    ],
+  }), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.equal(answer.intents.length, 2)
+  assert.ok(answer.intents.every(intent => intent.customFields?.['276.title'] === '2B NIER CON VISOR MASCHERA'))
+  assert.ok(answer.intents.every(intent => intent.prompt === ''), 'the sentence prompt must not overwrite the look title')
+})
+
+test('a card value is copied from its list: missing or invented ones are refused, never defaulted', async () => {
+  const missing = hostSaying(JSON.stringify({
+    reply: 'Fatto.',
+    intents: [{ action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, batchAll: true }],
+  }))
+  const refused = await readImagineChat(missing, ask('rigenera tutte le pose'), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.equal(refused.intents.length, 0)
+  assert.match(refused.reply, /Titolo look/)
+  const invented = hostSaying(JSON.stringify({
+    reply: 'Fatto.',
+    intents: [{
+      action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id,
+      customFields: { '276.title': 'INVENTATO', '276.pose': 'A - IN PIEDI' },
+    }],
+  }))
+  const answer = await readImagineChat(invented, ask('genera una posa inventata'), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.equal(answer.intents.length, 0)
+  assert.match(answer.reply, /INVENTATO/)
+})
+
+test('the reading sees a card\'s closed values, its graph default and its batch control', async () => {
+  const host = hostSaying(JSON.stringify({ reply: 'ok', intents: [] }))
+  await readImagineChat(host, ask('ciao'), inventoryOf({ cards: [LOOKBOOK] }))
+  const instruction = host.prompts[0] ?? ''
+  assert.ok(instruction.includes('2B NIER CON VISOR MASCHERA'))
+  assert.ok(instruction.includes('in the graph now: "CARABINIERA"'))
+  assert.ok(instruction.includes('batch control'))
+  assert.ok(instruction.includes('"batchAll": true'))
+})
+
+test('a reading that queues runs without prose still leaves a sentence in the chat', async () => {
+  const host = hostSaying(JSON.stringify({
+    reply: '',
+    intents: [{ action: 'generate', prompt: 'un faro al tramonto' }],
+  }))
+  const answer = await readImagineChat(host, ask('un faro al tramonto'), inventoryOf())
+  assert.ok(answer.reply.trim().length > 0)
 })

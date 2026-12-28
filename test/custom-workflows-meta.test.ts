@@ -20,7 +20,8 @@ await mkdir(join(dataDir, 'custom-workflows'), { recursive: true })
 // a variable in the environment can never send the test to real data.
 process.env.IMAGINE_HOME = dataDir
 const { listCustomWorkflows, loadCustomWorkflows, saveCustomWorkflow } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
-const { writeWorkflowPrompt, writeWorkflowSeed } = await import('../server/vendor/tool-comfy/index.ts')
+const { runWorkflow, writeWorkflowPrompt, writeWorkflowSeed } = await import('../server/vendor/tool-comfy/index.ts')
+const { configureComfySetup } = await import('../server/vendor/tool-comfy/comfy-setup.ts')
 
 after(async () => { await rm(root, { recursive: true, force: true }) })
 
@@ -85,6 +86,43 @@ test('the seed goes to the declared field, or to `seed`', () => {
   const sampler = { '53': { class_type: 'KSampler', inputs: { seed: 0, steps: 10 } } }
   writeWorkflowSeed(sampler as never, { graph: sampler } as never, 7)
   assert.equal(sampler['53'].inputs.seed, 7)
+})
+
+test('a card control that is the prompt field wins over the sentence prompt', async () => {
+  const graph = {
+    '276': { class_type: 'PromptSelector', inputs: { title: '', pose: 'standing' } },
+    '305': { class_type: 'PrimitiveInt', inputs: { value: 1 } },
+  }
+  const workflow = {
+    graph,
+    promptNodeId: '276',
+    promptField: 'title',
+    seedNodeId: '305',
+    seedField: 'value',
+  } as never
+  configureComfySetup(() => ({ hfToken: '', autoSetup: false }), 5)
+  let submitted: unknown
+  const host = {
+    comfy: {
+      setupCall: async () => ({ ready: true, packs: [], models: [], bytes: 0, unknownClasses: [], unknownFiles: [], substitutions: {} }),
+      run: async (cloned: unknown) => {
+        submitted = cloned
+        return { promptId: 'p', media: [] }
+      },
+    },
+  }
+  const outputDir = await mkdtemp(join(tmpdir(), 'imagine-card-fields-'))
+  await runWorkflow(host as never, workflow, outputDir, {
+    prompt: 'rigenera tutte le pose',
+    seed: 9,
+    fields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A - IN PIEDI' },
+  }, {})
+  const sent = submitted as Record<string, { inputs: Record<string, unknown> }>
+  assert.equal(sent['276']?.inputs.title, '2B NIER CON VISOR MASCHERA')
+  assert.equal(sent['276']?.inputs.pose, 'A - IN PIEDI')
+  assert.equal(sent['305']?.inputs.value, 9)
+  // The card's own graph was not mutated by the run.
+  assert.equal(graph['276'].inputs.title, '')
 })
 
 test('an upload with a valid promptField is saved and read back', async () => {

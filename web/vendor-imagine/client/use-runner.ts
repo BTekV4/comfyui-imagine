@@ -14,6 +14,7 @@ import type { ImagineChatIntent, WorkflowProposal } from '../../../shared/imagin
 import { answerStartedWork, type AgentPending } from '../../../shared/agent-chat.ts'
 import { aspectFor, upscaleBlocked, type ImagineAspect, type ImagineResolution } from '../../../shared/imagine-media.ts'
 import type { ImagineProject } from '../../../shared/imagine-projects.ts'
+import type { CustomWorkflowMeta } from '../../../shared/custom-workflows.ts'
 import {
   type GalleryItem, type ImagineAction, type ImagineJobView as ImagineJob, type ImagineObjectMode,
   type ImaginePlacement, type ImagineQuality, type ImagineRegion, type ImagineSpeed,
@@ -42,6 +43,7 @@ import type { ProjectNaming } from './use-project-naming.ts'
 import type { WorkflowSpec } from './workflow-specs.ts'
 import { translate } from './locale-store.ts'
 import { ACTION_TRAITS, inputKindOf } from './action-traits.ts'
+import { customRunSummary } from './custom-run-line.ts'
 
 /**
  * What a run takes instead of the composer's state.
@@ -623,7 +625,7 @@ export function useRunner(ctx: RunnerContext) {
    * @param batch - the field with N values, and the values, in order.
    */
   const runCustomBatch = async (
-    workflow: { readonly id: string; readonly title: string },
+    workflow: Pick<CustomWorkflowMeta, 'id' | 'title' | 'inputs' | 'batchControl'>,
     base: { readonly prompt: string; readonly customFields: Readonly<Record<string, unknown>>; readonly customFiles: Readonly<Record<string, string>> },
     batch: { readonly field: { readonly node: string; readonly field: string }; readonly values: readonly string[] },
   ): Promise<void> => {
@@ -633,15 +635,36 @@ export function useRunner(ctx: RunnerContext) {
     const text = base.prompt
     let project = openOrCreate(titleFromPrompt(text) ?? workflow.title)
     if (naming.isNamingCandidate(project)) naming.titleIfNeeded(project, workflow.title)
+    const batchId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `card-batch-${crypto.randomUUID()}`
+      : `card-batch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    const summary = customRunSummary(workflow, base.customFields, {
+      node: batch.field.node,
+      field: batch.field.field,
+      count: batch.values.length,
+    })
     try {
       for (const value of batch.values) {
         const extras = {
           customWorkflowId: workflow.id,
           customFields: { ...base.customFields, [`${batch.field.node}.${batch.field.field}`]: value },
           ...Object.keys(base.customFiles).length === 0 ? {} : { customFiles: base.customFiles },
+          batchId,
         }
-        project = (await queueJob(project, 'custom', text, undefined, extras, { text: workflow.title })).project
+        project = (await queueJob(project, 'custom', text, undefined, extras, undefined)).project
       }
+      /*
+       * One line for the whole series: the card title and the controls it
+       * ran with, instead of the bare title repeated once per pose. The
+       * results land together under it through the shared `batchId`.
+       */
+      project = appendMessage(project, {
+        id: `m-${batchId}`,
+        role: 'status',
+        text: summary,
+        createdAt: Date.now(),
+      })
+      patch(project)
       if (projectId !== project.id) actions.openProject(project.id)
       composer.set({ prompt: '' })
     } catch (error: unknown) {
@@ -972,7 +995,6 @@ export function useRunner(ctx: RunnerContext) {
         projectId: project.id,
         history: project.messages
           .filter(message => message.role === 'user' || message.role === 'assistant')
-          .slice(-8)
           .map(message => ({
             role: message.role === 'user' ? 'user' as const : 'assistant' as const,
             // The files a line was sent with are part of what it said: a
@@ -988,7 +1010,7 @@ export function useRunner(ctx: RunnerContext) {
         // What the studio last reported, which is not part of the
         // conversation and is the only thing that can answer "why did it
         // fail?": the failure never passed through the chat at all.
-        events: project.messages.filter(message => message.role === 'status' && !isSeedMessage(message)).slice(-6).map(message => message.text),
+        events: project.messages.filter(message => message.role === 'status' && !isSeedMessage(message)).slice(-20).map(message => message.text),
         ...state.chatModel === undefined ? {} : { model: state.chatModel },
         /*
          * «Remove object» is a plugin, and the page is the only side that

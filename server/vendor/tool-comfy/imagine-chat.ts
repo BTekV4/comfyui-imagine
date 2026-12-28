@@ -22,9 +22,12 @@ import {
   IMAGINE_OBJECT_MODES, IMAGINE_QUALITIES, IMAGINE_SPEEDS,
   type ImagineAction, type ImagineObjectMode, type ImagineQuality, type ImagineRegion, type ImagineSpeed,
 } from '../../../shared/imagine-types.ts'
-import { CHAT_ACTIONS, isChatHostAction, type ImagineChatAction } from '../../../shared/imagine-chat.ts'
+import { CHAT_ACTIONS, MAX_CARD_BATCH, isChatHostAction, type ImagineChatAction } from '../../../shared/imagine-chat.ts'
 import { grownRegion, wantsAudioMerge, wantsTextRemoval } from '../../../shared/imagine-grounding.ts'
 import { groundTarget } from './grounding.ts'
+import {
+  asksAllCardValues, cardInputKey, cardPromptInFields, cardPromptLines, originCardText,
+} from './card-prompt.ts'
 import { RELIGHT_LOOKS, relightLookOf } from '../../../shared/relight-looks.ts'
 import {
   IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, MAX_STORY_SECONDS, UPSCALE_IMAGE_STEPS, UPSCALE_VIDEO_STEPS,
@@ -71,6 +74,66 @@ const MAX_INTENTS_PER_FILE = MAX_STAGED_FILES
 const MAX_CHANGES = 8
 
 /**
+ * How much of the conversation the reading is sent, in characters.
+ *
+ * The whole conversation is the memory: the old `-8` cut left "rigenera tutte
+ * le pose" with eight identical "Lookbook" lines and no look title in front of
+ * it (measured 2026-12-28). This budget only bounds a conversation that grew
+ * past any model's context; older turns are dropped first and the instruction
+ * says how many were left out.
+ */
+export const HISTORY_BUDGET = 160_000
+
+/** The most recent studio outcomes shown beside the conversation. */
+const EVENTS_SHOWN = 20
+
+/** What fits of a conversation, and how many of the oldest messages did not. */
+export interface FittedHistory {
+  readonly entries: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly dropped: number
+  /** True when even the newest message alone was longer than the budget. */
+  readonly truncated: boolean
+}
+
+/**
+ * Fit a conversation into the prompt budget, keeping the newest turns.
+ * @param history - the conversation, oldest first.
+ * @param budget - the character budget.
+ * @returns the kept turns and what was left out.
+ */
+export function fitHistory(
+  history: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[] | undefined,
+  budget: number = HISTORY_BUDGET,
+): FittedHistory {
+  const list = history ?? []
+  if (list.length === 0) return { entries: [], dropped: 0, truncated: false }
+  let used = 0
+  let start = list.length
+  while (start > 0) {
+    const entry = list[start - 1] as { readonly text: string }
+    const size = entry.text.length + 16
+    if (used + size > budget) break
+    used += size
+    start -= 1
+  }
+  if (start === list.length) {
+    const last = list[list.length - 1] as { readonly role: 'user' | 'assistant'; readonly text: string }
+    return {
+      entries: [{ ...last, text: last.text.slice(-Math.max(0, budget - 64)) }],
+      dropped: list.length - 1,
+      truncated: true,
+    }
+  }
+  return { entries: list.slice(start), dropped: start, truncated: false }
+}
+
+/** The note the instruction carries when older turns were left out. */
+export function historyDroppedNote(fitted: FittedHistory): string {
+  if (fitted.dropped === 0 && !fitted.truncated) return ''
+  return `Note: the conversation is longer than the context: the oldest ${String(fitted.dropped)} message(s) were left out${fitted.truncated ? ' and the newest one is cut at its start' : ''}. The newest turns below are the complete recent conversation.`
+}
+
+/**
  * How many values of a closed list the second pass is shown.
  *
  * A checkpoint or LoRA folder can hold hundreds of names, and printing all of
@@ -97,7 +160,7 @@ const INVENTORY_LIMITS: Readonly<Record<ImagineChatFile['kind'], number>> = { im
  * @param files - what the board is showing, newest first.
  * @returns the lines for the instruction, or empty when there is nothing.
  */
-function projectInventory(files: readonly ImagineChatFile[]): string {
+function projectInventory(files: readonly ImagineChatFile[], cards?: readonly WorkflowCard[]): string {
   const groups: [ImagineChatFile['kind'], string][] = [['image', 'Images'], ['audio', 'Audio'], ['video', 'Video']]
   const lines: string[] = []
   for (const [kind, label] of groups) {
@@ -109,7 +172,7 @@ function projectInventory(files: readonly ImagineChatFile[]): string {
     const shown = mine.slice(0, INVENTORY_LIMITS[kind])
     const more = mine.length - shown.length
     lines.push(`${label}${more > 0 ? ` (the ${String(shown.length)} most recent of ${String(mine.length)})` : ''}:`)
-    for (const file of shown) lines.push(`- ${fileLine(file)}`)
+    for (const file of shown) lines.push(`- ${fileLine(file, BOARD_SIGHT_CHARS, cards)}`)
   }
   return lines.join('\n')
 }
@@ -129,9 +192,13 @@ const BOARD_SIGHT_CHARS = 220
  * @param sightChars - how much of the description to show.
  * @returns the line, without its bullet.
  */
-function fileLine(file: ImagineChatFile, sightChars = BOARD_SIGHT_CHARS): string {
+function fileLine(
+  file: ImagineChatFile,
+  sightChars = BOARD_SIGHT_CHARS,
+  cards?: readonly WorkflowCard[],
+): string {
   const parts = [file.name]
-  const made = file.made === undefined ? undefined : originLine(file.made)
+  const made = file.made === undefined ? undefined : originLine(file.made, cards)
   if (made !== undefined) parts.push(made)
   if (file.seen !== undefined) {
     const text = file.seen.replace(/\s+/g, ' ').trim()
@@ -141,11 +208,18 @@ function fileLine(file: ImagineChatFile, sightChars = BOARD_SIGHT_CHARS): string
 }
 
 /** How a file was made, in the fields a run would take to make it again. */
-function originLine(origin: ImagineFileOrigin): string {
+function originLine(origin: ImagineFileOrigin, cards?: readonly WorkflowCard[]): string {
   const bits: string[] = []
   const prompt = origin.prompt.replace(/\s+/g, ' ').trim()
   const short = prompt.length > 90 ? `${prompt.slice(0, 89)}…` : prompt
-  bits.push(`made with ${origin.action}${short.length === 0 ? '' : ` «${short}»`}`)
+  if (origin.action === 'custom') {
+    const card = originCardText(origin, cards)
+    bits.push(card === undefined
+      ? `made with custom${short.length === 0 ? '' : ` «${short}»`}`
+      : `${card}${short.length === 0 ? '' : ` — prompt «${short}»`}`)
+  } else {
+    bits.push(`made with ${origin.action}${short.length === 0 ? '' : ` «${short}»`}`)
+  }
   if (origin.source !== undefined) bits.push(`from ${origin.source}`)
   if (origin.aspect !== undefined) bits.push(origin.aspect)
   if (origin.resolution !== undefined) bits.push(origin.resolution)
@@ -320,6 +394,15 @@ export interface WorkflowCard {
   readonly description: string
   /** The inputs the card exposes, so a sentence can fill them by name. */
   readonly inputs: readonly CustomInput[]
+  /** The node that carries the prompt, and its field when the meta pinned it. */
+  readonly promptNodeId?: string
+  readonly promptField?: string
+  /** The control whose values are one run each («all the poses»), when the card has one. */
+  readonly batchControl?: { readonly node: string; readonly field: string }
+  /** The value each exposed input holds in the graph now, keyed `<node>.<field>`. */
+  readonly values?: Readonly<Record<string, string | number | boolean>>
+  /** The values each combo input accepts, keyed `<node>.<field>`. */
+  readonly options?: Readonly<Record<string, readonly string[]>>
 }
 
 /**
@@ -337,6 +420,12 @@ export interface WorkflowInventory {
    * points at, so a sentence can run one as `action: custom` with its id.
    */
   readonly cards?: readonly WorkflowCard[]
+  /**
+   * The same cards with the facts of their graph read live: the current
+   * value of each exposed input and the closed list each combo accepts.
+   * Absent lists mean ComfyUI did not answer, not that the control is free.
+   */
+  readonly cardsDetailed?: () => Promise<readonly WorkflowCard[]>
   /**
    * One workflow's editable inputs, node by node.
    * @param key - the workflow's key.
@@ -451,6 +540,7 @@ function imagineChatInstruction(
   request: ImagineChatRequest,
   inventory?: WorkflowInventory,
   eyes?: ImagineChatEyes,
+  cardsInput: readonly WorkflowCard[] = inventory?.cards ?? [],
 ): string {
   /*
    * A card says who it is by its title and what it is for by its description:
@@ -469,12 +559,7 @@ function imagineChatInstruction(
    * one as `action: custom` exactly as the MCP's `custom` action does, and the
    * id is the only way to name it.
    */
-  const cards = (inventory?.cards ?? []).map(card => {
-    const inputs = card.inputs.length === 0
-      ? ''
-      : `; inputs: ${card.inputs.map(input => `${input.label} = ${input.node}.${input.field} (${input.kind})`).join(', ')}`
-    return `- ${card.id}: ${card.title}${card.description.trim().length === 0 ? '' : ` — ${card.description}`}${inputs}`
-  }).join('\n')
+  const cards = cardPromptLines(cardsInput)
   /*
    * A staged file carries what was already seen in it — a clip's description
    * is only ever this one, since the look below reads stills — unless the look
@@ -486,7 +571,7 @@ function imagineChatInstruction(
     kind: file.kind,
     ...file.made === undefined ? {} : { made: file.made },
     ...file.seen === undefined || sighted.has(file.name) ? {} : { seen: file.seen },
-  })} (${file.kind}, in chat)`).join('\n')
+  }, BOARD_SIGHT_CHARS, cardsInput)} (${file.kind}, in chat)`).join('\n')
   /*
    * What the staged stills actually show. Without this the reading is told a
    * name and a kind and describes the picture anyway: asked the colour of a
@@ -497,10 +582,12 @@ function imagineChatInstruction(
    */
   const sights = (eyes?.sights ?? [])
     .map(sight => `- ${sight.name}: ${sight.description}`).join('\n')
-  const recent = projectInventory(request.recent ?? [])
-  const history = (request.history ?? []).slice(-8)
+  const recent = projectInventory(request.recent ?? [], cardsInput)
+  const fitted = fitHistory(request.history)
+  const history = fitted.entries
     .map(line => `${line.role === 'user' ? 'User' : 'Studio'}: ${line.text}`).join('\n')
-  const events = (request.events ?? []).slice(-6).map(line => `- ${line}`).join('\n')
+  const historyNote = historyDroppedNote(fitted)
+  const events = (request.events ?? []).slice(-EVENTS_SHOWN).map(line => `- ${line}`).join('\n')
   const voices = (request.voices ?? []).join(' | ')
   const working = (request.working ?? []).map(run =>
     `- ${run.action}: ${run.status === 'queued' ? 'waiting for its turn on the GPU' : 'running'}`
@@ -564,7 +651,7 @@ Actions you can queue:
 - swapPerson: REPLACES THE MAIN PERSON of a video with the person in a PHOTO, keeping the clip's motion, framing, setting and soundtrack. It needs TWO files: "source" = the VIDEO, "reference" = the PHOTO of the new character. The studio describes the photo and writes the shots by itself, so "prompt" is optional (a note at most). It is the right action for "put the man in this photo in place of the woman in the clip", "swap the person in this video with her", "make him play this scene". It is NOT objectSwap (that edits an object, a garment or the setting) and it is NOT recreate.
 - relight: LIGHTS a photo that is already there with one of the seventeen light looks of the studio (a club in magenta, red and blue gels, firelight, a phone screen in a dark room, venetian blinds, a camera flash…). It needs ONE file: "source" is the PHOTO. "light" is the look, copied EXACTLY as an id from the list below (or omitted: the studio uses the first look). It is the right action for "illuminate it like in a club", "put a red and blue light on it", "make it look like firelight", "change the light of this photo", "relight this photo". "prompt" is not needed: the light IS the instruction. It is NOT "remix" (that changes what is in the photo) and NOT "video" (that animates it).${relightList}
 - compose: COMPOSES TWO PHOTOS INTO ONE — a person (or object) and a reference that says how they should look or where they should be: "put her in this dress", "make him pose like this", "this person in this setting", "compose these two photos". It needs TWO images: "source" = the person/object that stays, "reference" = the costume, pose or setting to take. "prompt" is optional and says what to take from the reference when it is not obvious. It is NOT "remix" (that edits one photo and needs no second one) and NOT "swapPerson" (that replaces the person in a VIDEO).
-- custom: runs ONE of the personal workflows of this installation (the cards below). It needs "customWorkflowId", copied EXACTLY from that list, and the card's own inputs in "customFields" when the user names values for them. "prompt" is what to draw, as in generate. Use it when the user asks for a card by its title or by what it does and no built-in action fits; if none of the cards does what they ask, queue NOTHING and say so.
+- custom: runs ONE of the personal workflows of this installation (the cards below). It needs "customWorkflowId", copied EXACTLY from that list, and the card's own inputs in "customFields": each value copied EXACTLY from the card's "values" list (or the user's words for a text control). The controls are part of the request: when a control has a list of values and neither the user nor the project's previous files made with that card give it a value, do NOT use the graph's default (it is a different look/choice): ask which value in "reply" and queue nothing. When the user asks to redo EVERY value of the card's batch control ("tutte le pose", "rigenera tutte le pose", "all the poses", "tutte le varianti"), write ONE intent with the card id, the other controls already set (copy them from the project's previous files or the conversation, never from the graph's default) and "batchAll": true: the studio queues one run for every value, even when there are more than the four intents above. Never write one intent per value and never drop values to fit the four-intent ceiling. "prompt" is what to draw, as in generate. Use it when the user asks for a card by its title or by what it does and no built-in action fits; if none of the cards does what they ask, queue NOTHING and say so.
 - music: generates a separate audio track; "lyrics" is the sung text, optional. "seconds" ONLY if the user names a length (${String(MUSIC_MIN_SECONDS)}-${String(MUSIC_MAX_SECONDS)}): otherwise do NOT write it, the studio decides from the length of the text.
 - redo: redoes ONE single shot of a music video that is already edited and reassembles the whole video. The shots are in the list of videos with their number in the name: "videoclip-abc123-03of10.mp4" is the 3rd of 10. "Redo clip 3", "I don't like the third one", "regenerate 3/10" = action redo with "source" = that file (copy its name from the list). In "prompt" write ONLY what has to change in that shot if the user says it (e.g. "she turns towards the camera"), otherwise leave it empty: without it, the clip is redone with the same beat. Do NOT use story for this: it would redo the whole video. If the user says the lip sync is off, the shots to redo are the ones in the list marked "weak lipsync": one redo for each, without asking which.
 - resume: RESUMES a music video that stopped halfway (failed clips, a restart, memory ran out) without redoing the shots that are ready: it regenerates only the missing ones, discards the ones the song does not reach and reassembles the video. "Continue from where it stopped", "resume the music video", "finish the video", "don't start over" = action resume with "source" = any numbered clip of that music video taken from the list (e.g. the last one, "videoclip-abc123-10of21.mp4"), "prompt" empty. It can ALWAYS be resumed: never say the whole thing has to be redone and do NOT use story for this.
@@ -598,7 +685,8 @@ Parameters:
 - target: only for remix and erase: the ONE thing the change or the removal is about, in the words of what the photo really contains. The studio grounds it on the photo.
 - region: only for remix, when the user says WHERE in the frame and the rectangle follows from their words. Fractions of the photo: {"x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1}, x/y from the top-left corner. Leave it out for a change to the whole photo and whenever "target" says it better.
 - customWorkflowId: only for custom, copied EXACTLY from the personal cards below. Never invent one.
-- customFields: only for custom, an object with the card's own inputs, keyed "<node>.<field>" exactly as the card lists them, only the ones the user names a value for.
+- customFields: only for custom, an object with the card's own inputs, keyed "<node>.<field>" exactly as the card lists them. Copy a combo value EXACTLY from that card's "values" list; when the user did not name a value, copy the value the project's files made with that card carry (their line in the project files says: custom card «title» (Label "value")), never the graph's default. Omit a control only when it is the batch control and "batchAll": true is set.
+- batchAll: only for custom, true to run every value of that card's batch control, one run each (for "all the poses" / "tutte le pose").
 - lipSync: only for swapPerson: false when the people in the clip do NOT sing or talk along (music they only dance or move to), so the new person does not mouth the vocals. Leave it out otherwise: lip-sync is on.
 
 Videos already have audio: the video model generates music, ambience and, IF YOU ASK IT, a voice too. But by itself it adds none: if the user does not talk about singing, speech or a text to sing, the video comes out with ambience and music only, with no voices. Never say the model "sings by itself" something the user did not ask for.
@@ -625,7 +713,7 @@ ${running}
 
 ${staged.length === 0 ? 'There are no files in the chat.' : `Files the user put in the chat:\n${staged}`}${sights.length === 0 ? '' : `\n\nWhat is really visible in those files (a vision model looked at them: this counts, not what you imagine):\n${sights}`}${eyes?.blind === true ? "\n\nYou CANNOT see those files: there is no model here that looks at them. If the user asks what is inside an image, say so openly — do not describe a file you have not seen." : ''}
 ${recent.length === 0 ? '' : `\nFiles of the project, by kind (the most recent first), with how they were made and what is visible when somebody already looked at them. A file with no "seen" has not been looked at yet: do not describe it. For a music video the shots are the IMAGES of this list and the song is one of the AUDIO:\n${recent}`}
-${history.length === 0 ? '' : `\nConversation:\n${history}`}
+${history.length === 0 ? '' : `\nConversation:\n${historyNote.length === 0 ? '' : `${historyNote}\n`}${history}`}
 ${events.length === 0 ? '' : `\nRecent outcomes of the studio (the user did not write them, they are the results of the runs):\n${events}\nIf the user asks why something failed, the answer can only be here: read it and say it in your own words. If there is no error here, say so — you do not know, and the cause must not be invented.\nThey are outcomes of PAST runs, often on different files from the one the user has in the chat now: do not use them to say what a file of today does or does not contain. You do not know whether a clip has audio, which voice is inside it or what is heard — never state it, neither for nor against. When the user asks for a run, queue it: if it really cannot be done the studio refuses it, and the refusal appears here with its reason.`}
 
 The user now writes:
@@ -635,8 +723,10 @@ ${request.text}
 
 ${workflows.length === 0 && cards.length === 0 ? '' : `${workflows.length === 0 ? '' : `The ComfyUI workflows of this installation, which you may look at or change ONLY when the user explicitly asks to see or change a graph or one of its parameters:
 ${workflows}
-`}${cards.length === 0 ? '' : `Personal cards you can run with "action": "custom" (id — title — description — inputs):
+`}${cards.length === 0 ? '' : `Personal cards you can run with "action": "custom" (id — title — description — inputs; for each input its graph value and, when it is a closed list, all its values; a batch control is the list to redo with "batchAll": true):
 ${cards}
+
+A card's controls are part of the request: a value in "values" is a closed list to copy EXACTLY; the "in the graph now" value is only the graph's default, not the user's choice. Files made by a card list the values they ran with in the project files above: use them for "rigenera..." / "rifai..." requests.
 
 `}If — and only if — the user explicitly asks to SEE or CHANGE a workflow or a parameter of it (for example "show me the graph of the image generation", "change the sampler steps to 20", "quanti nodi ha il workflow della musica"), reply with {"workflow": "<key>"} AND, in the same object, the "reply" and any "intents" the sentence itself asks for. On the next turn I will give you the nodes and the facts of that workflow and you will decide there. Never write "workflow" for an ordinary request to generate something: a sentence that asks for a picture, a video or a song is not a request to change a graph.
 
@@ -1075,6 +1165,7 @@ function intentOf(
     ? undefined
     : catalog.cards?.find(entry_ => entry_.id === customWorkflowId)
   const customFields = action === 'custom' ? customFieldsOf(entry['customFields'], card) : undefined
+  const batchAll = action === 'custom' && entry['batchAll'] === true ? true : undefined
   /*
    * A host edit takes no length, no ratio and no ladder: it works on a file
    * that is already there and publishes the same file changed. Reading those
@@ -1112,6 +1203,159 @@ function intentOf(
     ...target === undefined ? {} : { target },
     ...host ? {} : customWorkflowId === undefined ? {} : { customWorkflowId },
     ...host ? {} : customFields === undefined ? {} : { customFields },
+    ...batchAll === undefined ? {} : { batchAll },
+  }
+}
+
+/** The controls a project already ran a card with, newest file first. */
+function inheritedCardFields(card: WorkflowCard, files: readonly ImagineChatFile[]): Readonly<Record<string, string | number | boolean>> {
+  const out: Record<string, string | number | boolean> = {}
+  const origins: readonly Readonly<Record<string, string | number | boolean>>[] = files.flatMap((file) => {
+    const made = file.made
+    return made?.action === 'custom' && made.customWorkflowId === card.id && made.customFields !== undefined
+      ? [made.customFields]
+      : []
+  })
+  if (origins.length === 0) return out
+  /*
+   * The mode, not the newest file alone: a single wrong run (a look that came
+   * out with the graph's default) must not turn the next "all the poses" into
+   * that look. A placeholder in parentheses (`(nessuna posa)`) loses to any
+   * real value; counts win, then the newest file breaks the tie.
+   */
+  for (const input of card.inputs) {
+    const key = cardInputKey(input)
+    const counts = new Map<string, { readonly value: string | number | boolean; count: number; first: number }>()
+    let index = 0
+    for (const fields of origins) {
+      const value = fields[key]
+      if (value === undefined) continue
+      const id = `${typeof value}:${String(value)}`
+      const seen = counts.get(id)
+      if (seen === undefined) counts.set(id, { value, count: 1, first: index })
+      else seen.count += 1
+      index += 1
+    }
+    let best: { readonly value: string | number | boolean; count: number; first: number } | undefined
+    for (const entry of counts.values()) {
+      const placeholder = typeof entry.value === 'string' && entry.value.trim().startsWith('(')
+      const bestPlaceholder = best !== undefined && typeof best.value === 'string' && best.value.trim().startsWith('(')
+      const better = best === undefined
+        || (bestPlaceholder && !placeholder)
+        || (bestPlaceholder === placeholder && (entry.count > best.count || (entry.count === best.count && entry.first < best.first)))
+      if (better) best = entry
+    }
+    if (best !== undefined) out[key] = best.value
+  }
+  return out
+}
+
+/**
+ * Turn the card intents into the runs they really are.
+ *
+ * A card's combo controls are a closed list: a missing or invented value would
+ * silently fall back to the graph's default, which is another look (measured
+ * 2026-12-28: "rigenera tutte le pose" came back with the graph's
+ * CARABINIERA instead of the look the project's 26 poses had). The values the
+ * project's own files were made with fill what the sentence left out;
+ * anything still missing or outside the list is refused with a sentence, not
+ * queued. A `batchAll` intent becomes one intent per non-empty value of the
+ * card's batch control, keeping the other controls.
+ * @param answer - the reading, already parsed.
+ * @param request - the line and its project files, notes attached.
+ * @param cards - the personal cards, with their values and options.
+ * @returns the answer with the card intents filled, expanded or refused.
+ */
+function prepareCustomAnswer(
+  answer: ImagineChatReply,
+  request: ImagineChatRequest,
+  cards: readonly WorkflowCard[],
+): ImagineChatReply {
+  const files = [...request.recent ?? [], ...request.staged ?? []]
+  const out: ImagineChatIntent[] = []
+  const notes: string[] = []
+  const wantsAll = asksAllCardValues(request.text)
+  const expandedCards = new Set<string>()
+  for (const intent of answer.intents) {
+    if (intent.action !== 'custom') {
+      out.push(intent)
+      continue
+    }
+    const card = intent.customWorkflowId === undefined
+      ? undefined
+      : cards.find(entry => entry.id === intent.customWorkflowId)
+    if (card === undefined) {
+      // The missingCard refusal of `availableIntents` owns this case.
+      out.push(intent)
+      continue
+    }
+    const batchKey = card.batchControl === undefined ? undefined : cardInputKey(card.batchControl)
+    const requestedBatch = intent.batchAll === true || wantsAll
+    const isBatch = requestedBatch && batchKey !== undefined
+    const merged: Record<string, string | number | boolean> = {
+      ...inheritedCardFields(card, files),
+      ...intent.customFields ?? {},
+    }
+    let refused: string | undefined
+    for (const input of card.inputs) {
+      const key = cardInputKey(input)
+      if (isBatch && key === batchKey) continue
+      const value = merged[key]
+      const options = card.options?.[key]
+      if (value === undefined) {
+        if (options !== undefined && input.kind === 'combo') {
+          refused = message('chat.cardNeedsValue', {
+            card: card.title, label: input.label, values: options.join(', '),
+          })
+          break
+        }
+        continue
+      }
+      if (options !== undefined && (typeof value !== 'string' || !options.includes(value))) {
+        refused = message('chat.cardValueNotValid', {
+          card: card.title, label: input.label, value: String(value), values: options.join(', '),
+        })
+        break
+      }
+    }
+    if (refused !== undefined) {
+      notes.push(refused)
+      continue
+    }
+    const fields: Record<string, string | number | boolean> = {}
+    for (const input of card.inputs) {
+      const key = cardInputKey(input)
+      const value = merged[key]
+      if (value !== undefined) fields[key] = value
+    }
+    const { batchAll: _batchAll, customFields: _customFields, ...base } = intent
+    const cleanBase = cardPromptInFields(card) ? { ...base, prompt: '' } : base
+    if (requestedBatch) {
+      if (expandedCards.has(card.id)) continue
+      expandedCards.add(card.id)
+      const raw = batchKey === undefined ? undefined : card.options?.[batchKey]
+      const values = raw?.filter(value => !value.trim().startsWith('('))
+      if (batchKey === undefined || values === undefined || values.length < 2) {
+        notes.push(message('chat.cardBatchUnavailable', { card: card.title }))
+        continue
+      }
+      if (values.length > MAX_CARD_BATCH) {
+        notes.push(message('chat.cardBatchTooMany', {
+          card: card.title, count: String(values.length), max: String(MAX_CARD_BATCH),
+        }))
+        continue
+      }
+      for (const value of values) {
+        out.push({ ...cleanBase, customFields: { ...fields, [batchKey]: value } })
+      }
+      continue
+    }
+    out.push(Object.keys(fields).length === 0 ? cleanBase : { ...cleanBase, customFields: fields })
+  }
+  return {
+    ...answer,
+    intents: out,
+    reply: [answer.reply, ...notes].filter(line => line.trim().length > 0).join(' '),
   }
 }
 
@@ -1134,7 +1378,10 @@ function parseImagineChat(
     .filter((pair): pair is { readonly entry: unknown; readonly intent: ImagineChatIntent } => pair.intent !== undefined)
     .slice(0, catalog.ceiling ?? MAX_INTENTS)
   const intents = paired.map(pair => pair.intent)
-  const reply = textField(object, 'reply')
+  const written = textField(object, 'reply')
+  const reply = written === undefined || written.trim().length === 0
+    ? intents.length === 0 ? undefined : message('chat.queuedNoWords')
+    : written
   // A reply with neither a line nor a run is not an answer, and running the
   // fallback on the sentence is better than showing an empty bubble.
   if (reply === undefined && intents.length === 0) return undefined
@@ -1176,18 +1423,25 @@ function realLengths(pairs: readonly { readonly entry: unknown; readonly intent:
  * @param asked - the line the user actually wrote.
  * @returns the same answer, with every empty prompt filled in.
  */
-function withAskedLine(answer: ImagineChatReply, asked: string): ImagineChatReply {
+function withAskedLine(answer: ImagineChatReply, asked: string, cards?: readonly WorkflowCard[]): ImagineChatReply {
   const line = asked.trim()
   if (line.length === 0) return answer
   return {
     ...answer,
-    intents: answer.intents.map(intent => (
+    intents: answer.intents.map((intent) => {
+      const card = intent.action === 'custom' && intent.customWorkflowId !== undefined
+        ? cards?.find(entry => entry.id === intent.customWorkflowId)
+        : undefined
+      // A card whose prompt field is one of its exposed controls (the
+      // Lookbook's title) takes the value from `customFields`: filling an
+      // empty prompt with the user's line would overwrite the look.
+      if (card !== undefined && cardPromptInFields(card)) return { ...intent, prompt: '' }
       // A redo with nothing to change is asked for with an empty prompt: the
       // shot keeps its beat. The user's line ("rifai la clip 2") is not a beat.
-      intent.action !== 'redo' && intent.action !== 'resume' && intent.prompt.trim().length === 0
+      return intent.action !== 'redo' && intent.action !== 'resume' && intent.prompt.trim().length === 0
         ? { ...intent, prompt: line }
         : intent
-    )),
+    }),
   }
 }
 
@@ -1860,7 +2114,15 @@ export async function readImagineChat(
    * the two reads.
    */
   const noted = await withNotes(shaped)
-  const instruction = imagineChatInstruction(noted, inventory, eyes)
+  /*
+   * The personal cards with their live controls: a sentence that names a
+   * card's value has to copy it from the closed list, and a "redo them all"
+   * has to know what the project's previous runs used.
+   */
+  const cards = inventory?.cardsDetailed === undefined
+    ? inventory?.cards ?? []
+    : await inventory.cardsDetailed().catch(() => inventory?.cards ?? [])
+  const instruction = imagineChatInstruction(noted, inventory, eyes, cards)
   let written: string | undefined
   // The route that answered, which the workflow pass below asks again: the
   // first route may be the one that did not.
@@ -1887,10 +2149,11 @@ export async function readImagineChat(
     ceiling: intentCeiling(request.staged ?? []),
     files: filesByName(shaped),
     ...request.voices === undefined ? {} : { voices: request.voices },
-    ...inventory?.cards === undefined ? {} : { cards: inventory.cards },
+    ...cards.length === 0 ? {} : { cards },
   }
   const read = parseImagineChat(object, known, catalog)
-  const first = read === undefined ? undefined : withTextRemoval(read, request)
+  const prepared = read === undefined ? undefined : prepareCustomAnswer(read, noted, cards)
+  const first = prepared === undefined ? undefined : withTextRemoval(prepared, request)
   /*
    * The gateway to the workflow pass, in this order: the model named a
    * configured workflow, AND the user explicitly asked to see or change a
@@ -1939,12 +2202,12 @@ export async function readImagineChat(
       ...graph,
       intents: kept?.intents ?? [],
       reply: [kept?.reply ?? '', graph.reply].filter(line => line.trim().length > 0).join(' '),
-    }, noted), request.text)
+    }, noted), request.text, cards)
     return (await groundAnswer(composed, ctx, noted, outputDir, regionGraph, say, signal)).answer
   }
   const answer = first === undefined ? undefined : availableIntents(first, inventory, eraseTool)
   if (answer !== undefined) {
-    const composed = withAskedLine(retryEditAnswer(answer, noted), request.text)
+    const composed = withAskedLine(retryEditAnswer(answer, noted), request.text, cards)
     return (await groundAnswer(composed, ctx, noted, outputDir, regionGraph, say, signal)).answer
   }
   /*

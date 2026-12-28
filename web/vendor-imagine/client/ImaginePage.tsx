@@ -49,6 +49,7 @@ import { Rail } from './Rail.tsx'
 import { HomeView } from './HomeView.tsx'
 import type { CustomWorkflow } from './custom-workflows-view.tsx'
 import type { CustomBatchRequest, CustomRunRequest } from './custom-workflow-panel.tsx'
+import { customRunSummary } from './custom-run-line.ts'
 import type { Template } from '../../../shared/imagine-templates.ts'
 import { ProjectsGrid } from './ProjectsGrid.tsx'
 import { StageHeader } from './StageHeader.tsx'
@@ -817,6 +818,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   const onRunCustomJob = useEvent((workflow: CustomWorkflow, request: CustomRunRequest) => {
     void runner.run('custom', undefined, {
       prompt: request.prompt,
+      line: customRunSummary(workflow, request.customFields),
       customWorkflowId: workflow.id,
       ...Object.keys(request.customFields).length === 0 ? {} : { customFields: request.customFields },
       ...Object.keys(request.customFiles).length === 0 ? {} : { customFiles: request.customFiles },

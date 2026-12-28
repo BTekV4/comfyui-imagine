@@ -152,6 +152,8 @@ export interface ImagineJobRequest {
    * basenames. The runner uploads each one and writes the name the node wants.
    */
   customFiles?: Readonly<Record<string, string>>
+  /** `custom` only: groups the runs of one «all values» batch. */
+  batchId?: string
   seconds?: number
   megapixels?: number
   /** Character and object swap only: the ladder step their plan renders at. */

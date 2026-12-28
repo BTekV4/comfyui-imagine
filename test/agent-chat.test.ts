@@ -18,6 +18,7 @@ import {
 } from '../server/vendor/tool-comfy/agent-loop.ts'
 import { putJob, type ImagineJob } from '../server/vendor/tool-comfy/job-queue.ts'
 import { asksOnlyForMusic, choicesInLine, numbersInLine, runAgentTool } from '../server/vendor/tool-comfy/agent-tools.ts'
+import { recallNote, rememberOrigin } from '../server/vendor/tool-comfy/imagine-notes.ts'
 import { languageOfPrompt, languageOfReply, replyNeedsRewrite, rewriteAsk } from '../server/vendor/tool-comfy/reply-language.ts'
 import type { ImagineHost } from '../server/src/host.ts'
 import type {
@@ -128,6 +129,7 @@ function turn(
     adopted?: string[]
     language?: string
     history?: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+    recent?: readonly { readonly name: string; readonly kind: 'image' | 'video' | 'audio' }[]
   } = {},
 ) {
   const model = scriptedModel(scripts)
@@ -140,7 +142,7 @@ function turn(
     text: options.text ?? 'una tazza rossa su un tavolo di legno',
     history: [...(options.history ?? [])],
     staged: [],
-    recent: [],
+    recent: [...(options.recent ?? [])],
     model: MODEL,
     projectId: 'project-1',
   }
@@ -921,7 +923,7 @@ test('a line that asks for ten pictures gets a budget of ten, not the setting', 
   const limits = { maxSteps: 8, maxJobs: 6, waitSeconds: 300, turnSeconds: 900, confirmSeconds: 15 }
   assert.equal(jobBudgetFor(limits, 'genera una foto di un faro'), 6)
   assert.equal(jobBudgetFor(limits, 'genera 10 foto di un faro, 9:16, 1080p'), 10)
-  assert.equal(jobBudgetFor(limits, 'genera 30 immagini'), AGENT_JOBS_CEILING)
+  assert.equal(jobBudgetFor(limits, 'genera 99 immagini'), AGENT_JOBS_CEILING)
   // The tool and the route agree on the batch ceiling: eight was one too few.
   assert.equal(MAX_JOB_COUNT, 10)
 })
@@ -1397,4 +1399,115 @@ test('a combination that already failed in an earlier turn is refused before the
   const refusal = JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}') as { error?: string }
   assert.match(refusal.error ?? '', /already tried/)
   assert.match(answer.reply, /Non riprovo/)
+})
+
+/** A Lookbook-like card: a closed look list and a pose batch of eight. */
+const LOOKBOOK_POSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+const LOOKBOOK_CARD = {
+  id: 'card-look',
+  title: 'Lookbook',
+  description: 'Titolo e posa dal catalogo.',
+  promptNodeId: '276',
+  promptField: 'title',
+  inputs: [
+    { node: '276', field: 'title', label: 'Titolo look', kind: 'combo' as const, value: 'CARABINIERA' },
+    { node: '276', field: 'pose', label: 'Posa', kind: 'combo' as const },
+  ],
+  batchControl: { node: '276', field: 'pose' },
+  values: { '276.title': 'CARABINIERA', '276.pose': '(nessuna posa)' },
+  options: {
+    '276.title': ['2B NIER CON VISOR MASCHERA', 'CARABINIERA'],
+    '276.pose': ['(nessuna posa)', ...LOOKBOOK_POSES],
+  },
+}
+
+test('a card batch runs every pose with the look title the project already made', async () => {
+  const inventory = {
+    list: [],
+    cards: [LOOKBOOK_CARD],
+    cardsDetailed: async () => [LOOKBOOK_CARD],
+  } as unknown as import('../server/vendor/tool-comfy/imagine-chat.ts').WorkflowInventory
+  await rememberOrigin('look-pose.png', {
+    action: 'custom',
+    prompt: '',
+    customWorkflowId: LOOKBOOK_CARD.id,
+    card: 'Lookbook',
+    customFields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A' },
+  })
+  const { deps, started, model } = turn([
+    toolCall('run_card', { customWorkflowId: LOOKBOOK_CARD.id, prompt: 'rigenera tutte le pose', batchAll: true }),
+    text('Tutte le pose in coda.'),
+  ], {
+    inventory,
+    outputDir: mediaDir,
+    recent: [{ name: 'look-pose.png', kind: 'image' }],
+    text: 'rigenera tutte le pose',
+  })
+  const first = await readAgentChat(deps)
+  assert.equal(first.pending?.tool, 'run_card')
+  assert.match(first.pending?.summary ?? '', /ogni valore|every value/)
+  assert.equal(started.length, 0)
+  const second = await readAgentChat({
+    ...deps,
+    request: { ...deps.request, confirmation: { token: first.pending?.token ?? '', accept: true } },
+  })
+  assert.equal(started.length, LOOKBOOK_POSES.length)
+  assert.ok(started.every(body => body.prompt === ''), 'the card prompt field must not be overwritten')
+  assert.deepEqual(started.map(body => body.customFields?.['276.pose']), [...LOOKBOOK_POSES])
+  assert.ok(started.every(body => body.customFields?.['276.title'] === '2B NIER CON VISOR MASCHERA'))
+  assert.equal(new Set(started.map(body => body.batchId)).size, 1)
+  assert.ok(started[0]?.batchId !== undefined)
+  assert.equal(second.jobIds.length, LOOKBOOK_POSES.length)
+  assert.equal(JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}').ok, true)
+})
+
+test('a card control missing from the sentence and the project is refused, not defaulted', async () => {
+  const inventory = {
+    list: [],
+    cards: [LOOKBOOK_CARD],
+    cardsDetailed: async () => [LOOKBOOK_CARD],
+  } as unknown as import('../server/vendor/tool-comfy/imagine-chat.ts').WorkflowInventory
+  const { deps, started, model } = turn([
+    toolCall('run_card', { customWorkflowId: LOOKBOOK_CARD.id, batchAll: true }),
+    text('Dimmi quale titolo usare.'),
+  ], { inventory, outputDir: mediaDir, text: 'rigenera tutte le pose' })
+  const first = await readAgentChat(deps)
+  await readAgentChat({
+    ...deps,
+    request: { ...deps.request, confirmation: { token: first.pending?.token ?? '', accept: true } },
+  })
+  assert.equal(started.length, 0)
+  const refusal = JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}') as { ok?: boolean; error?: string }
+  assert.equal(refusal.ok, false)
+  assert.match(refusal.error ?? '', /Titolo look/)
+})
+
+test('the agent instruction carries a card\'s values, its graph default and batch control', async () => {
+  const { agentInstruction } = await import('../server/vendor/tool-comfy/agent-prompt.ts')
+  const text = await agentInstruction({
+    request: { text: 'x', history: [], staged: [], recent: [], model: MODEL },
+    known: [],
+    eraseTool: false,
+    working: [],
+    maxSteps: 8,
+    maxJobs: 6,
+    cards: [LOOKBOOK_CARD],
+  })
+  assert.ok(text.includes('2B NIER CON VISOR MASCHERA'))
+  assert.ok(text.includes('in the graph now: "CARABINIERA"'))
+  assert.ok(text.includes('batch control'))
+})
+
+test('a custom card origin note keeps the card and the controls it ran with', async () => {
+  await rememberOrigin('handmade.png', {
+    action: 'custom',
+    prompt: '',
+    customWorkflowId: LOOKBOOK_CARD.id,
+    card: 'Lookbook',
+    customFields: { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A' },
+  })
+  const note = await recallNote('handmade.png')
+  assert.equal(note?.origin?.card, 'Lookbook')
+  assert.equal(note?.origin?.customWorkflowId, LOOKBOOK_CARD.id)
+  assert.deepEqual(note?.origin?.customFields, { '276.title': '2B NIER CON VISOR MASCHERA', '276.pose': 'A' })
 })

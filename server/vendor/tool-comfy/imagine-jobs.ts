@@ -62,7 +62,7 @@ export async function startImagineJob(
   const action = request.action
   const recreate = action === 'recreate'
   const count = Math.max(1, Math.min(MAX_JOB_COUNT, request.count ?? 1))
-  const batchId = count > 1 ? randomUUID() : undefined
+  const batchId = request.batchId ?? (count > 1 ? randomUUID() : undefined)
 
   // When batch, create all jobs upfront so the UI can track them.
   const batchJobs: ImagineJob[] = []
@@ -114,7 +114,7 @@ export async function startImagineJob(
       ...request.lyrics === undefined ? {} : { lyrics: request.lyrics },
       ...request.voice === undefined ? {} : { voice: request.voice },
       ...request.pitch === undefined ? {} : { pitch: request.pitch },
-      ...batchId === undefined ? {} : { batchId, batchIndex: i },
+      ...batchId === undefined ? {} : { batchId, ...count > 1 ? { batchIndex: i } : {} },
       ...request.model === undefined ? {} : { model: request.model },
       ...request.clipId === undefined ? {} : { clipId: request.clipId },
       ...request.singer === undefined ? {} : { singer: request.singer },

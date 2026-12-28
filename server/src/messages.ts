@@ -318,6 +318,10 @@ export const MESSAGES = {
     it: 'La card personale «{card}»: vuoi che parta?',
     en: 'The personal card “{card}”: shall I run it?',
   },
+  'agent.confirmCardBatch': {
+    it: 'La card personale «{card}»: una run per ogni valore della sua lista, vuoi che parta la serie?',
+    en: 'The personal card “{card}”: one run for every value in its list, shall I start the series?',
+  },
   'agent.confirmUpscale4k': {
     it: 'Un upscale a 4K: vuoi che parta?',
     en: 'An upscale to 4K: shall I start it?',
@@ -341,6 +345,26 @@ export const MESSAGES = {
   'chat.unreadable': {
     it: 'Non sono riuscito a leggere la frase. Riprova, o dimmi cosa generare.',
     en: 'I could not read the sentence. Try again, or tell me what to generate.',
+  },
+  'chat.queuedNoWords': {
+    it: 'Ho letto la richiesta e ho messo in coda quello che hai chiesto.',
+    en: 'I read the request and queued what you asked for.',
+  },
+  'chat.cardNeedsValue': {
+    it: 'Per la card «{card}» manca «{label}»: dimmi quale valore usare (i valori sono: {values}).',
+    en: 'The card “{card}” needs “{label}”: tell me which value to use (the values are: {values}).',
+  },
+  'chat.cardValueNotValid': {
+    it: 'Il valore «{value}» non è tra quelli di «{label}» nella card «{card}» (valori: {values}).',
+    en: 'The value “{value}” is not one of “{label}” on the card “{card}” (values: {values}).',
+  },
+  'chat.cardBatchUnavailable': {
+    it: 'La card «{card}» non ha un elenco di valori da rigenerare, o ComfyUI in questo momento non me l’ha detto.',
+    en: 'The card “{card}” has no list of values to run, or ComfyUI did not report it right now.',
+  },
+  'chat.cardBatchTooMany': {
+    it: 'La card «{card}» ha {count} valori: in un turno ne posso mettere in coda al massimo {max}.',
+    en: 'The card “{card}” has {count} values: one turn can queue at most {max}.',
   },
   'chat.realDuration': {
     it: 'Durata reale: {seconds} s (la scala dello studio).',

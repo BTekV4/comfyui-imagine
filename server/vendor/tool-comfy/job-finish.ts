@@ -17,6 +17,7 @@ import { joinAtSeam } from './extend-video.ts'
 import { finalFileName, readStoryManifest, shotOfFileName, storyLabel, updateStoryManifest, updateStoryShot } from './story-manifest.ts'
 import { rememberWrittenPrompt } from './written-prompts.ts'
 import { rememberOrigin } from './imagine-notes.ts'
+import { listCustomWorkflowsSync } from './custom-workflows.ts'
 import { lookSoon } from './imagine-sight.ts'
 import { segmentSoon } from './segments.ts'
 import { adoptJobFiles } from './imagine-store.ts'
@@ -404,9 +405,20 @@ async function writeResult(run: FinishRun, files: readonly ComfyProducedFile[]):
    */
   const startedAt = getImagineJob(job.id)?.startedAt ?? job.createdAt
   const tookMs = Math.max(0, Date.now() - startedAt)
+  const card = job.action === 'custom' && job.customWorkflowId !== undefined
+    ? listCustomWorkflowsSync().find(meta => meta.id === job.customWorkflowId)
+    : undefined
+  const cardFields = job.action === 'custom' && job.customFields !== undefined
+    ? Object.fromEntries(Object.entries(job.customFields)
+      .filter((entry): entry is [string, string | number | boolean] => (
+        typeof entry[1] === 'string' || typeof entry[1] === 'number' || typeof entry[1] === 'boolean')))
+    : undefined
   await Promise.all(producedNames.map(name => rememberOrigin(name, {
     action: job.action,
     prompt: job.prompt,
+    ...job.action !== 'custom' || job.customWorkflowId === undefined ? {} : { customWorkflowId: job.customWorkflowId },
+    ...card === undefined ? {} : { card: card.title },
+    ...cardFields === undefined || Object.keys(cardFields).length === 0 ? {} : { customFields: cardFields },
     ...job.aspectRatio === undefined ? {} : { aspect: job.aspectRatio },
     ...job.size === undefined ? {} : { resolution: job.size },
     ...job.seconds === undefined ? {} : { seconds: job.seconds },
