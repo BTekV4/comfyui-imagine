@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Still } from './Still.tsx'
 import { thumbUrlOf, THUMB_SMALL } from './gallery-api.ts'
 import type { GalleryItem } from '../../../shared/imagine-types.ts'
+import type { ImagineAspect } from '../../../shared/imagine-media.ts'
 import { IconArrowUp } from './canvas-icons.tsx'
 import css from './GenCard.module.css'
 
@@ -18,12 +19,14 @@ export interface GenCardProps {
   readonly mode: 'image' | 'video'
   /** The photos selected on the board when the card was opened. */
   readonly refs: readonly GalleryItem[]
+  /** The format the generation will have: the preview frame takes its shape. */
+  readonly aspect: ImagineAspect
   readonly zoom: number
   readonly onSubmit: (text: string) => void
   readonly onClose: () => void
 }
 
-export function GenCard({ x, y, mode, refs, zoom, onSubmit, onClose }: GenCardProps) {
+export function GenCard({ x, y, mode, refs, aspect, zoom, onSubmit, onClose }: GenCardProps) {
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { field.current?.focus() }, [])
@@ -40,7 +43,7 @@ export function GenCard({ x, y, mode, refs, zoom, onSubmit, onClose }: GenCardPr
       onPointerDown={(event) => { event.stopPropagation() }}
       onDoubleClick={(event) => { event.stopPropagation() }}
     >
-      <div className={css.frame} data-mode={mode}>
+      <div className={css.frame} data-mode={mode} style={{ aspectRatio: aspect.replace(':', ' / ') }}>
         <span className={css.frameLabel}>{mode === 'image' ? translate('imagine.newImage') : translate('imagine.newVideo')}</span>
       </div>
       <form

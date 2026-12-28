@@ -631,6 +631,8 @@ export function useRunner(ctx: RunnerContext) {
       readonly customFields: Readonly<Record<string, unknown>>
       readonly customFiles: Readonly<Record<string, string>>
       readonly quality?: ImagineQuality
+      readonly aspect?: ImagineAspect
+      readonly resolution?: ImagineResolution
     },
     batch: { readonly field: { readonly node: string; readonly field: string }; readonly values: readonly string[] },
   ): Promise<void> => {
@@ -655,6 +657,7 @@ export function useRunner(ctx: RunnerContext) {
           customFields: { ...base.customFields, [`${batch.field.node}.${batch.field.field}`]: value },
           ...Object.keys(base.customFiles).length === 0 ? {} : { customFiles: base.customFiles },
           ...base.quality === undefined ? {} : { quality: base.quality },
+          ...base.aspect === undefined || base.resolution === undefined ? {} : { size: sizeFor(base.aspect, base.resolution) },
           batchId,
         }
         project = (await queueJob(project, 'custom', text, undefined, extras, undefined)).project
