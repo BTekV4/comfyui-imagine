@@ -42,6 +42,9 @@ export interface CustomRunRequest {
   readonly customFiles: Readonly<Record<string, string>>
   /** The recipe picked in the card, when it offers Fast and Quality. */
   readonly quality?: ImagineQuality
+  /** The canvas picked in the card's ResolutionSelector, so the live tile has its shape. */
+  readonly aspect?: ImagineAspect
+  readonly resolution?: ImagineResolution
 }
 
 /** A batch: the field with N values and the chosen values, in order. */
@@ -304,6 +307,7 @@ export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRu
     return {
       prompt, customFields: fields, customFiles: files,
       ...workflow.quality === undefined ? {} : { quality },
+      ...controlsOf.aspect === undefined && controlsOf.resolution === undefined ? {} : { aspect, resolution },
     }
   }
 

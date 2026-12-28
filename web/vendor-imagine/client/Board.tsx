@@ -21,6 +21,7 @@ import {
   type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react'
 import type { CanvasNote, CanvasRect } from '../../../shared/imagine-projects.ts'
+import type { ImagineAspect } from '../../../shared/imagine-media.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import { canvasBounds, centreCamera, clampZoom, MAX_ZOOM, MIN_ZOOM, selectionBarAnchor, zoomAbout } from './canvas-layout.ts'
 import { THUMB_TILE } from './gallery-api.ts'
@@ -76,6 +77,8 @@ interface BoardProps {
   readonly suspended: boolean
   readonly upscaling: Readonly<Record<string, ImagineJob>>
   readonly canvasTool: ImagineCanvasTool
+  /** The format the composer holds: the canvas generation card previews it. */
+  readonly aspect?: ImagineAspect
   /** The floating chat column's width, kept clear when framing. */
   readonly chatWidth: number
   readonly status: 'idle' | 'loading' | 'error'
@@ -448,6 +451,7 @@ export const Board = memo(forwardRef<BoardHandle, BoardProps>(function Board(pro
             y={genCard.y}
             mode={genCard.mode}
             refs={genCard.refs}
+            aspect={props.aspect ?? '9:16'}
             zoom={zoom}
             onSubmit={submitGenCard}
             onClose={() => { setGenCard(undefined) }}

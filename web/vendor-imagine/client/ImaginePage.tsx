@@ -40,7 +40,7 @@ import { HistoryList } from './HistoryList.tsx'
 import { filterHistory, HISTORY_FILTERS_DEFAULT, type HistoryFilters } from './imagine-filters.ts'
 import { ProjectFiles } from './ProjectFiles.tsx'
 import { ComposerBox } from './Composer.tsx'
-import { createComposerStore } from './composer-store.ts'
+import { createComposerStore, useComposer } from './composer-store.ts'
 import type { MediaActionKind } from './media-actions.tsx'
 import { Viewer } from './Viewer.tsx'
 import { Board, BoardToolbar, createCanvasSession, type BoardHandle } from './Board.tsx'
@@ -144,6 +144,8 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   }, [])
   /** What the composer and the panels hold: see composer-store. */
   const [composer] = useState(createComposerStore)
+  /** The format held by the composer: the canvas generation card shows it. */
+  const composerAspect = useComposer(composer, state => state.aspect)
   /** The trace of the reading in progress: see reading-trace. */
   const [trace] = useState(createTraceStore)
   /** The board, for the page's few calls into it (focus, shortcuts, Escape). */
@@ -820,6 +822,8 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
       prompt: request.prompt,
       line: customRunSummary(workflow, request.customFields),
       ...request.quality === undefined ? {} : { quality: request.quality },
+      ...request.aspect === undefined ? {} : { aspect: request.aspect },
+      ...request.resolution === undefined ? {} : { resolution: request.resolution },
       customWorkflowId: workflow.id,
       ...Object.keys(request.customFields).length === 0 ? {} : { customFields: request.customFields },
       ...Object.keys(request.customFiles).length === 0 ? {} : { customFiles: request.customFiles },
@@ -1213,6 +1217,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
                   suspended={selected !== undefined}
                   upscaling={upscaling}
                   canvasTool={canvasTool}
+                  aspect={composerAspect}
                   chatWidth={liveChatWidth}
                   status={status}
                   dropping={ingest.dropping}
