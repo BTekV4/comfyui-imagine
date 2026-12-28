@@ -4,6 +4,42 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.3 — 2026-12-28
+
+This release makes the chat remember personal-card runs and the whole
+conversation, adds Fast and Quality recipes to the Krea 2 cards, and fixes
+canvas placeholders to show the format the run was asked for.
+
+### Added
+
+- **Whole-conversation memory and personal-card controls in the chat.** Both
+  the classic and agent lanes now receive the whole conversation up to a
+  160k-character budget instead of the last eight messages; only the oldest
+  turns are dropped, with a note in the instruction. Custom-card runs persist
+  their card id, title and controls in file notes, and the chat reads those
+  values, exposes each card's closed value lists and batch control, expands
+  all-values batches (such as "tutte le pose") server-side even when the model
+  lists only a few, inherits the look from the project's previous files by
+  mode, and refuses missing or invented combo values instead of silently
+  falling back to the graph default. The sentence prompt no longer overwrites
+  a card prompt field such as the Lookbook title, and card batches appear as
+  one meaningful chat line with their results grouped under a shared batch id.
+- **Fast and Quality recipes on Krea 2 cards.** Personal cards can ship a
+  second graph (`graph_quality.json`) and `quality: { fast, high }` metadata.
+  The card panel shows a Fast · 3 step / Quality · 8 step selector on the five
+  Krea 2 cards, and the server loads and selects the quality graph for
+  custom, edit and zone-edit runs when `quality: high` is requested.
+
+### Fixed
+
+- **Canvas placeholders follow the chosen format.** Runs started from a
+  personal card now send the panel's aspect ratio and resolution as the job
+  size, so the live canvas tile takes the requested shape (for example 16:9)
+  instead of the default 9:16. The "Generate image/video" preview frame on the
+  canvas follows the composer's aspect too.
+- The Krea 2 recipe hints now report the real Fast 3-step and Quality 8-step
+  values.
+
 ## 0.5.2 — 2026-12-27
 
 This release adds the Kitchen int8 attention to the Krea 2 graphs. There are
