@@ -51,6 +51,7 @@
   "imagine.preset.anthropic": "Ospitato. Endpoint compatibile OpenAI in beta: alcune funzioni possono mancare.",
   "imagine.preset.hosted": "Ospitato.",
   "imagine.preset.opencode": "Ospitato. Catalogo OpenCode Zen.",
+  "imagine.preset.opencodeGo": "Ospitato. Modelli dell'abbonamento OpenCode Go.",
   "imagine.preset.local": "Locale.",
   "imagine.preset.localTag": "locale",
   "imagine.resolution": "Risoluzione",

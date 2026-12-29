@@ -38,6 +38,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
   { id: 'anthropic', label: 'Anthropic', baseURL: 'https://api.anthropic.com/v1', keyEnv: 'ANTHROPIC_API_KEY', noteKey: 'imagine.preset.anthropic' },
   { id: 'deepseek', label: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', keyEnv: 'DEEPSEEK_API_KEY', noteKey: 'imagine.preset.hosted' },
   { id: 'opencode', label: 'OpenCode', baseURL: 'https://opencode.ai/zen/v1', keyEnv: 'OPENCODE_API_KEY', noteKey: 'imagine.preset.opencode' },
+  { id: 'opencode-go', label: 'OpenCode Go', baseURL: 'https://opencode.ai/zen/go/v1', keyEnv: 'OPENCODE_API_KEY', noteKey: 'imagine.preset.opencodeGo' },
   { id: 'mistral', label: 'Mistral', baseURL: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', noteKey: 'imagine.preset.hosted' },
   { id: 'lmstudio', label: 'LM Studio', local: true, baseURL: 'http://127.0.0.1:1234/v1', keyEnv: 'LMSTUDIO_API_KEY', noteKey: 'imagine.preset.localNoKey' },
   { id: 'llamacpp', label: 'llama.cpp', local: true, baseURL: 'http://127.0.0.1:8080/v1', keyEnv: 'LLAMACPP_API_KEY', noteKey: 'imagine.preset.localNoKey' },
