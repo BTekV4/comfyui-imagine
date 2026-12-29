@@ -14,7 +14,7 @@ import { formatClock } from './format.ts'
 import { AudioMark, GeneratingLabel, qualityLabelOf } from './imagine-bits.tsx'
 import { joinStage, Percent, ProgressBar, stageLineOf, useJobProgress } from './job-progress.tsx'
 import { MediaActionIcon, mediaActions, type MediaActionKind } from './media-actions.tsx'
-import { claimAudioFocus, useAudioFocus, useMediaTransport } from './media-playback.ts'
+import { claimAudioFocus, tileMuted, useAudioFocus, useMediaTransport } from './media-playback.ts'
 import { PlayToggle, SeekBar } from './transport-bar.tsx'
 import { Still } from './Still.tsx'
 import css from './Tile.module.css'
@@ -203,7 +203,9 @@ export const Tile = memo(function Tile({
   const mediaRef = transport.ref
   const heard = useAudioFocus(item.name)
   const [userMuted, setUserMuted] = useState(false)
-  const muted = userMuted || !heard
+  // Only a clip takes the audio, so only a clip goes without it: a track was
+  // muted from the start, with no sound button to turn it back on.
+  const muted = tileMuted(video, userMuted, heard)
   // What the button shows: while it plays, whether it is heard; paused, the
   // user's own choice (Grok's `$ ? D : L`).
   const shownMuted = playing ? muted : userMuted

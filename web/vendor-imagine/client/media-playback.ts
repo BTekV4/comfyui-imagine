@@ -118,3 +118,14 @@ export function useMediaTransport(initialDuration?: number, exclusive = true): M
     },
   }
 }
+
+/**
+ * Whether a board tile plays without sound.
+ * @param video - whether the tile is a clip; a track is always heard.
+ * @param userMuted - the clip's own sound button.
+ * @param heard - whether the clip has the audio (`useAudioFocus`).
+ * @returns true when the tile's player is muted.
+ */
+export function tileMuted(video: boolean, userMuted: boolean, heard: boolean): boolean {
+  return video && (userMuted || !heard)
+}
