@@ -1,7 +1,6 @@
 /**
- * "Arrange in a grid" snaps the tiles where they are now: nearest free cell,
- * the visual order the user gave, no overlaps, and pressing it twice changes
- * nothing the second time.
+ * "Arrange in a grid" packs the tiles without holes, in the visual order they
+ * have now: no overlaps, and pressing it twice changes nothing the second time.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -50,19 +49,23 @@ test('arrange keeps the visual order the user gave instead of the old creation o
   assertCleanGrid([...out.values()])
 })
 
-test('each file goes to the nearest free cell, keeping deliberate gaps', () => {
+test('the holes deleted files left are filled, in the order the files are seen', () => {
   const input: CanvasRect[] = [
     { id: 'a', x: 0, y: 0, w: COLUMN, h: COLUMN },
     { id: 'b', x: 2 * PITCH, y: 0, w: COLUMN, h: COLUMN },
     { id: 'c', x: 4 * PITCH, y: 0, w: COLUMN, h: COLUMN },
+    { id: 'd', x: PITCH, y: PITCH, w: COLUMN, h: COLUMN },
+    { id: 'e', x: 5 * PITCH, y: PITCH, w: COLUMN, h: COLUMN },
+    { id: 'f', x: 3 * PITCH, y: 3 * PITCH, w: COLUMN, h: COLUMN },
+    { id: 'g', x: 4 * PITCH, y: 3 * PITCH, w: COLUMN, h: COLUMN },
   ]
-  const out = byId(arrangeCanvas(input))
-  assert.equal(out.get('a')?.x, 0)
-  assert.equal(out.get('b')?.x, 2 * PITCH)
-  assert.equal(out.get('c')?.x, 4 * PITCH)
+  const out = arrangeCanvas(input)
+  assert.deepEqual(out.map(rect => rect.id), ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+  assert.deepEqual(out.map(rect => rect.x / PITCH), [0, 1, 2, 3, 4, 5, 0])
+  assert.deepEqual(out.map(rect => rect.y / PITCH), [0, 0, 0, 0, 0, 0, 1])
 })
 
-test('rows keep their top-to-bottom order and their row tops line up', () => {
+test('short rows join up, top row first', () => {
   const input: CanvasRect[] = [
     { id: 'r0a', x: 4, y: 12, w: COLUMN, h: COLUMN },
     { id: 'r0b', x: 280, y: 0, w: COLUMN, h: COLUMN },
@@ -72,11 +75,10 @@ test('rows keep their top-to-bottom order and their row tops line up', () => {
     { id: 'r1c', x: 548, y: 300, w: COLUMN, h: COLUMN },
   ]
   const out = byId(arrangeCanvas(input))
-  for (const [id, index] of [['r0a', 0], ['r0b', 1], ['r0c', 2], ['r1a', 0], ['r1b', 1], ['r1c', 2]] as const) {
+  for (const [id, index] of [['r0a', 0], ['r0b', 1], ['r0c', 2], ['r1a', 3], ['r1b', 4], ['r1c', 5]] as const) {
     assert.equal(out.get(id)?.x, index * PITCH)
   }
-  for (const id of ['r0a', 'r0b', 'r0c']) assert.equal(out.get(id)?.y, 0)
-  for (const id of ['r1a', 'r1b', 'r1c']) assert.equal(out.get(id)?.y, COLUMN + GAP)
+  for (const rect of out.values()) assert.equal(rect.y, 0)
 })
 
 test('pressing arrange twice changes nothing the second time', () => {
@@ -102,7 +104,8 @@ test('mixed portrait and landscape tiles align in the same row without overlappi
     { id: 'h2', x: 20, y: 320, w: COLUMN, h: 146 },
   ]
   const out = byId(arrangeCanvas(input))
-  assert.equal(out.get('h2')?.x, 0, 'a tile below the first row starts the next one')
+  assert.equal(out.get('h2')?.x, 3 * PITCH, 'a tile below the first row follows it')
+  assert.equal(out.get('h2')?.y, 0)
   assert.equal(out.get('v1')?.y, 0)
   assert.equal(out.get('v1')?.x, 0)
   assert.equal(out.get('h1')?.x, PITCH)

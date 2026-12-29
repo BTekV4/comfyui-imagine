@@ -224,99 +224,40 @@ export function layoutCanvas(
   return placed
 }
 
-/** A tile handed to `arrangeCanvas`: its live rect, with its size kept. */
-interface ArrangeEntry {
-  readonly id: string
-  readonly x: number
-  readonly y: number
-  readonly w: number
-  readonly h: number
-  readonly scale?: number
-}
-
 /**
- * Snap the tiles the user moved to the nearest free cells of the grid.
+ * Pack the board into a grid without holes, in the order the user sees now.
  *
- * The old arrangement forgot every saved position and packed the board again
- * in creation order, so pressing "Arrange in a grid" sent files back to where
- * they were before the user moved them. This reads the current visual order
- * instead: rows are sorted top to bottom (tiles whose tops sit within half a
- * row of each other share a row), columns left to right, and every tile takes
- * the closest free column in its row without crossing a row mate that sat to
- * its left. Running it on its own output changes nothing: every tile is
- * already in its nearest free cell.
+ * The order is read from the tiles' current places (rows top to bottom, then
+ * left to right), never from the creation order: a tile the user moved keeps
+ * its new turn. Tiles then fill every row from the left, so the holes deleted
+ * or moved files left behind close up. A resized tile keeps its size and takes
+ * the columns it covers. Running it on its own output changes nothing.
  * @param rects - the live rects on the board.
  * @param columns - columns on a row before wrapping (BOARD_COLUMNS by default).
- * @returns one snapped rect per input rect, in row-major order.
+ * @returns one packed rect per input rect, in row-major order.
  */
 export function arrangeCanvas(
   rects: readonly CanvasRect[],
   columns: number = BOARD_COLUMNS,
 ): readonly CanvasRect[] {
-  const cols = gridColumns(columns)
   const pitch = BOARD_COLUMN + BOARD_GAP
-  const boardRight = cols * BOARD_COLUMN + (cols - 1) * BOARD_GAP
-  const entries: ArrangeEntry[] = rects.map(rect => ({
-    id: rect.id,
-    x: rect.x,
-    y: rect.y,
-    w: rect.w,
-    h: rect.h,
-    ...rect.scale === undefined ? {} : { scale: rect.scale },
-  }))
-  /*
-   * Read the rows from the tiles' own tops, through the same grouping
-   * `layoutCanvas` uses to pick the last row new tiles continue.
-   */
-  const rows = groupRows(entries)
+  const boardRight = gridColumns(columns) * pitch - BOARD_GAP
+  const ordered = groupRows(rects)
+    .flatMap(row => [...row.entries].sort((a, b) => a.x - b.x || a.id.localeCompare(b.id)))
   const placed: CanvasRect[] = []
-  let rowTop = 0
-  for (const row of rows) {
-    const ordered = [...row.entries].sort((a, b) => a.x - b.x || a.id.localeCompare(b.id))
-    let previousRight = Number.NEGATIVE_INFINITY
-    let rowHeight = 0
-    /** The first spilled tile's x, so the rest of its wrapped row keeps order. */
-    let wrapOrigin: number | undefined
-    for (const entry of ordered) {
-      /*
-       * The nearest free column is the one closest to the tile's current left
-       * edge, never to the left of the row mate before it: the visual order
-       * survives. A resized tile keeps its width and pushes the next free
-       * column past its right edge; when a row no longer fits the board, the
-       * next tile continues in a new row below, still in visual order.
-       */
-      let minX = previousRight === Number.NEGATIVE_INFINITY ? 0 : previousRight + BOARD_GAP
-      let lowest = Math.ceil(minX / pitch)
-      let highest = Math.floor((boardRight - entry.w) / pitch)
-      if (lowest > highest && previousRight !== Number.NEGATIVE_INFINITY) {
-        // No room left in this row (more than a row's worth of tiles, or a
-        // resized tile): continue in a new row below it, keeping the order.
-        rowTop += rowHeight + BOARD_GAP
-        rowHeight = 0
-        previousRight = Number.NEGATIVE_INFINITY
-        wrapOrigin = entry.x
-        minX = 0
-        lowest = 0
-        highest = Math.floor((boardRight - entry.w) / pitch)
-      }
-      // A tile wider than the whole board still has to land somewhere: it
-      // takes the first column and the row grows to fit it.
-      if (highest < lowest) highest = lowest
-      const desiredX = entry.x - (wrapOrigin ?? 0)
-      const col = Math.min(highest, Math.max(lowest, Math.round(desiredX / pitch)))
-      const x = col * pitch
-      placed.push({
-        id: entry.id,
-        x,
-        y: rowTop,
-        w: entry.w,
-        h: entry.h,
-        ...entry.scale === undefined ? {} : { scale: entry.scale },
-      })
-      previousRight = x + entry.w
-      rowHeight = Math.max(rowHeight, entry.h)
+  let x = 0
+  let y = 0
+  let rowHeight = 0
+  for (const rect of ordered) {
+    // A tile wider than the whole board still takes a row of its own.
+    if (x > 0 && x + rect.w > boardRight) {
+      x = 0
+      y += rowHeight + BOARD_GAP
+      rowHeight = 0
     }
-    rowTop += rowHeight + BOARD_GAP
+    placed.push({ ...rect, x, y })
+    rowHeight = Math.max(rowHeight, rect.h)
+    x = Math.ceil((x + rect.w + BOARD_GAP) / pitch) * pitch
   }
   return placed
 }

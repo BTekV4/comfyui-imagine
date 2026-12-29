@@ -606,8 +606,8 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   }
 
   /**
-   * Snap the open board's files to the grid from where they are now, keeping
-   * the visual order the user gave them and saving the result. It used to drop
+   * Pack the open board's files into a grid without holes, keeping the visual
+   * order they have now and saving the result. It used to drop
    * every saved position, which packed the board again in creation order and
    * sent moved tiles back to where they were before. The whole board is
    * arranged, even with a selection active, as it always was.
