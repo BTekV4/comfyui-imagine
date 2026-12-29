@@ -390,10 +390,10 @@
   opacity: 0.4;
 }
 
-/* Stacked, the chat is a band over the top of the studio: the bar above the
-   canvas would sit on it, and the phone has Expand in the chat's own place.
-   Scoped to the head so it outranks the shared icon button it composes with. */
-.chatHead .chatHideNarrow { display: none; }
+/* Beside the canvas the button is as low as the head's text; stacked, on the
+   phone, it keeps the shared icon button's full size for a finger. Scoped to
+   the head so it outranks the shared icon button it composes with. */
+.chatHead .chatHide { width: 28px; height: 28px; }
 
 /*
  * What is running, at the top of the conversation: one row per job, with its
@@ -765,7 +765,7 @@
     border-bottom: 1px solid var(--imagine-line);
   }
 
-  .chatHead .chatHideNarrow { display: grid; }
+  .chatHead .chatHide { width: 36px; height: 36px; }
 }
 
 /* The install's question wraps: it names every file, and the user is asked to agree to it. */
