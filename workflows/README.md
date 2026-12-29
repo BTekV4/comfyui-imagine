@@ -49,7 +49,8 @@ uses its 6-step sigma schedule and the core `QwenImage21Cache` node. Spark
 |---|---|---|
 | `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2 Turbo) with the 3-step distillation LoRA (3 steps, cfg 1, euler/simple) and Kitchen int8 attention (`ModelAttentionBackend`). |
 | `comfyui_generazione_krea2_quality_API.json` | `generateImage`, `recreateFrame` (`pathHigh`) | The 8-step Krea 2 Turbo teacher with the LC Speed Boost KSampler (LC123 node pack) and Kitchen int8 attention: half-size layout steps, then full size. |
-| `comfyui_edit_krea2_API.json` | `editImage` (default) | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps) and Kitchen int8 attention. |
+| `comfyui_edit_qwen21_API.json` | `editImage` (default) | Image to image: a Qwen-Image 2.1 edit of a photo. The source goes into `images.image_1`, the prompt names it `<image1>`, 25 steps, CFG 1, euler/simple. |
+| `comfyui_edit_krea2_API.json` | `editImage` ( | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps) and Kitchen int8 attention. |
 | `comfyui_edit_krea2_quality_API.json` | `editImage` (`pathHigh`) | The same edit on the 8-step teacher with the LC Speed Boost KSampler. |
 | `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone, in 3 steps with Kitchen int8 attention; the rest of the photo keeps its own pixels. |
 | `comfyui_edit_krea2_region_quality_API.json` | `editImageRegion` (`pathHigh`) | The masked edit on the 8-step teacher (plain euler/simple, 8 steps). |

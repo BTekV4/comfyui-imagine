@@ -1018,6 +1018,14 @@ export async function fetchComfyServer(): Promise<ComfyServerStatus> {
 }
 
 /**
+ * The LoRA files ComfyUI has installed (GET /comfy-imagine/loras).
+ * @returns the file list as ComfyUI names it.
+ */
+export async function fetchComfyLoras(): Promise<{ loras: string[] }> {
+  return await getJson<{ loras: string[] }>('/comfy-imagine/loras', 'ComfyUI LoRAs')
+}
+
+/**
  * The model each active workflow draws with (GET /comfy-imagine/workflow-models).
  * @returns labels by workflow run name, and by custom workflow id.
  */

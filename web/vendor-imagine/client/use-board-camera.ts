@@ -175,7 +175,7 @@ export function useBoardCamera({ session, boardRef, projectId, rects, liveById, 
         zoomAt(from * 2 ** (-event.deltaY * step * (mac ? 10 : 1)))
         return
       }
-      if (isMouseWheel(event)) {
+      if (isMouseWheel(event, window.devicePixelRatio)) {
         zoomAt(from * 2 ** (-(event.deltaMode === 1 ? 16 * event.deltaY : event.deltaY) / 300))
         return
       }
