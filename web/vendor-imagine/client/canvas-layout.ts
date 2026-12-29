@@ -1,6 +1,6 @@
 /**
- * Free-form Imagine canvas: pack new tiles into columns, keep user-moved
- * positions, and drop a tile onto a new column/row.
+ * Free-form Imagine canvas: pack new tiles into a grid of rows, keep positions
+ * the user placed by hand, and snap the board to that grid.
  * @module canvas-layout
  */
 
@@ -12,8 +12,8 @@ export const MAX_TILE_SCALE = 3
 
 /** The board's fixed tile width and row length: it does not follow the window. */
 export const BOARD_COLUMN = 260
-const BOARD_COLUMNS = 6
-const GAP = 12
+export const BOARD_COLUMNS = 6
+export const BOARD_GAP = 12
 /** Frame used when the media's own pixel size is unknown (audio, bad header). */
 const TILE_RATIO = 16 / 9
 /**
@@ -46,27 +46,39 @@ function tileHeight(ratio?: number): number {
 }
 
 /**
+ * How many columns a row holds. The board is a world of its own: six columns
+ * of BOARD_COLUMN unless the caller explicitly asks for another grid.
+ * @param columns - the columns wanted.
+ * @returns at least one whole column.
+ */
+function gridColumns(columns: number): number {
+  if (!Number.isFinite(columns)) return BOARD_COLUMNS
+  return Math.max(1, Math.floor(columns))
+}
+
+/**
  * Merge saved positions with the current id list. Missing ids get packed
- * in level rows, in the order given; leftover saved ids are dropped. The
- * board is a world of its own: six columns of BOARD_COLUMN, whatever the window.
+ * in level rows, left to right, in the order given; leftover saved ids are
+ * dropped. Saved tiles keep their own position, and new tiles start below
+ * them so a hand-placed arrangement is never disturbed.
  * @param ids - tiles that must appear.
  * @param saved - previously moved rects.
  * @param ratios - height/width per id; an id without one gets the fallback.
- * @param groupOf - the run each id belongs to: one row per run.
+ * @param columns - columns on a row before wrapping (BOARD_COLUMNS by default).
  * @returns one rect per id.
  */
 export function layoutCanvas(
   ids: readonly string[],
   saved: Readonly<Record<string, CanvasRect>>,
   ratios: Readonly<Record<string, number>> = {},
-  groupOf: Readonly<Record<string, string>> = {},
+  columns: number = BOARD_COLUMNS,
 ): readonly CanvasRect[] {
-  const cols = BOARD_COLUMNS
+  const cols = gridColumns(columns)
   const column = BOARD_COLUMN
-  const bottoms = Array.from({ length: cols }, () => 0)
   const used = new Set<string>()
   const placed: CanvasRect[] = []
   const heightOf = (id: string): number => tileHeight(ratios[id])
+  let savedBottom = 0
 
   for (const id of ids) {
     const previous = saved[id]
@@ -91,19 +103,10 @@ export function layoutCanvas(
       const h = ownH
       // A saved rect keeps where the user put it and the factor it was
       // resized to; the base size follows the viewport and the media's shape.
-      placed.push(previous.h === h && previous.w === ownW ? previous : { ...previous, w: ownW, h })
+      const rect = previous.h === h && previous.w === ownW ? previous : { ...previous, w: ownW, h }
+      placed.push(rect)
       used.add(id)
-      // A moved tile is not snapped to the grid, so it can straddle two
-      // columns: reserve every column it really overlaps, or the next packed
-      // tile starts at y=0 in the neighbouring column and lands on top of it.
-      // Test the overlap instead of dividing: the gap between two columns
-      // belongs to neither of them.
-      for (let col = 0; col < cols; col += 1) {
-        const left = col * (column + GAP)
-        if (previous.x < left + column && previous.x + ownW > left) {
-          bottoms[col] = Math.max(bottoms[col] ?? 0, previous.y + h + GAP)
-        }
-      }
+      savedBottom = Math.max(savedBottom, rect.y + rect.h)
     }
   }
 
@@ -111,39 +114,134 @@ export function layoutCanvas(
    * Unplaced tiles go in rows, left to right, in the order given, and every
    * row starts level. The shortest-column rule packed tighter, but the moment
    * two tiles differed in height (a song beside a clip) the next tile jumped
-   * columns and the board stopped reading as a sequence: "Arrange in a grid"
-   * is asked for to see the files in the order they were made, and reading
-   * order is the point.
+   * columns and the board stopped reading as a sequence: reading order is the
+   * point. A run is not a row of its own: a single generated file used to open
+   * a new row and put every new file in a column at x = 0.
    */
   const pending = ids.filter(id => !used.has(id))
-  // Below everything the user placed by hand: rows start level, so a short
-  // tile does not pull the next row's tile up beside the row above.
-  let rowTop = Math.max(0, ...bottoms)
-  /*
-   * One row per generation, as Grok Imagine lays its canvas out (2026-10-17):
-   * a run's variants sit side by side and the next run starts a new row. A
-   * group wider than the board wraps within itself.
-   */
-  const rows: string[][] = []
-  let lastGroup: string | undefined
-  for (const id of pending) {
-    const group = groupOf[id] ?? `:${id}`
-    const row = rows[rows.length - 1]
-    if (row === undefined || row.length >= cols || group !== lastGroup) {
-      rows.push([id])
-    } else {
-      row.push(id)
-    }
-    lastGroup = group
-  }
-  for (const row of rows) {
+  // Below every tile the user placed by hand, wherever it sits: rows start
+  // level, so a short tile does not pull the next row's tile up beside the row
+  // above, and a tile moved far to the right cannot be landed on.
+  let rowTop = savedBottom > 0 ? savedBottom + BOARD_GAP : 0
+  for (let start = 0; start < pending.length; start += cols) {
+    const row = pending.slice(start, start + cols)
     let tallest = 0
     row.forEach((id, index) => {
       const h = heightOf(id)
-      placed.push({ id, x: index * (column + GAP), y: rowTop, w: column, h })
+      placed.push({ id, x: index * (column + BOARD_GAP), y: rowTop, w: column, h })
       tallest = Math.max(tallest, h)
     })
-    rowTop += tallest + GAP
+    rowTop += tallest + BOARD_GAP
+  }
+  return placed
+}
+
+/** A tile handed to `arrangeCanvas`: its live rect, with its size kept. */
+interface ArrangeEntry {
+  readonly id: string
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
+  readonly scale?: number
+}
+
+/**
+ * Snap the tiles the user moved to the nearest free cells of the grid.
+ *
+ * The old arrangement forgot every saved position and packed the board again
+ * in creation order, so pressing "Arrange in a grid" sent files back to where
+ * they were before the user moved them. This reads the current visual order
+ * instead: rows are sorted top to bottom (tiles whose tops sit within half a
+ * row of each other share a row), columns left to right, and every tile takes
+ * the closest free column in its row without crossing a row mate that sat to
+ * its left. Running it on its own output changes nothing: every tile is
+ * already in its nearest free cell.
+ * @param rects - the live rects on the board.
+ * @param columns - columns on a row before wrapping (BOARD_COLUMNS by default).
+ * @returns one snapped rect per input rect, in row-major order.
+ */
+export function arrangeCanvas(
+  rects: readonly CanvasRect[],
+  columns: number = BOARD_COLUMNS,
+): readonly CanvasRect[] {
+  const cols = gridColumns(columns)
+  const pitch = BOARD_COLUMN + BOARD_GAP
+  const boardRight = cols * BOARD_COLUMN + (cols - 1) * BOARD_GAP
+  const entries: ArrangeEntry[] = rects.map(rect => ({
+    id: rect.id,
+    x: rect.x,
+    y: rect.y,
+    w: rect.w,
+    h: rect.h,
+    ...rect.scale === undefined ? {} : { scale: rect.scale },
+  }))
+  /*
+   * Read the rows from the tiles' own tops: the first tile of a row opens it,
+   * and a tile joins while its top is no further than halfway to the next row
+   * (the row's tallest tile sets the height, as in `layoutCanvas`). Sorting
+   * by top, then left, is the visual order the user sees.
+   */
+  const sorted = [...entries].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id))
+  const rows: { entries: ArrangeEntry[]; top: number; height: number }[] = []
+  for (const entry of sorted) {
+    const row = rows[rows.length - 1]
+    const tolerance = row === undefined ? 0 : (row.height + BOARD_GAP) / 2
+    if (row !== undefined && entry.y - row.top <= tolerance) {
+      row.entries.push(entry)
+      row.height = Math.max(row.height, entry.h)
+    } else {
+      rows.push({ entries: [entry], top: entry.y, height: entry.h })
+    }
+  }
+  const placed: CanvasRect[] = []
+  let rowTop = 0
+  for (const row of rows) {
+    const ordered = [...row.entries].sort((a, b) => a.x - b.x || a.id.localeCompare(b.id))
+    let previousRight = Number.NEGATIVE_INFINITY
+    let rowHeight = 0
+    /** The first spilled tile's x, so the rest of its wrapped row keeps order. */
+    let wrapOrigin: number | undefined
+    for (const entry of ordered) {
+      /*
+       * The nearest free column is the one closest to the tile's current left
+       * edge, never to the left of the row mate before it: the visual order
+       * survives. A resized tile keeps its width and pushes the next free
+       * column past its right edge; when a row no longer fits the board, the
+       * next tile continues in a new row below, still in visual order.
+       */
+      let minX = previousRight === Number.NEGATIVE_INFINITY ? 0 : previousRight + BOARD_GAP
+      let lowest = Math.ceil(minX / pitch)
+      let highest = Math.floor((boardRight - entry.w) / pitch)
+      if (lowest > highest && previousRight !== Number.NEGATIVE_INFINITY) {
+        // No room left in this row (more than a row's worth of tiles, or a
+        // resized tile): continue in a new row below it, keeping the order.
+        rowTop += rowHeight + BOARD_GAP
+        rowHeight = 0
+        previousRight = Number.NEGATIVE_INFINITY
+        wrapOrigin = entry.x
+        minX = 0
+        lowest = 0
+        highest = Math.floor((boardRight - entry.w) / pitch)
+      }
+      // A tile wider than the whole board still has to land somewhere: it
+      // takes the first column and the row grows to fit it.
+      if (highest < lowest) highest = lowest
+      const desiredX = entry.x - (wrapOrigin ?? 0)
+      const col = Math.min(highest, Math.max(lowest, Math.round(desiredX / pitch)))
+      const x = col * pitch
+      placed.push({
+        id: entry.id,
+        x,
+        y: rowTop,
+        w: entry.w,
+        h: entry.h,
+        ...entry.scale === undefined ? {} : { scale: entry.scale },
+      })
+      previousRight = x + entry.w
+      rowHeight = Math.max(rowHeight, entry.h)
+    }
+    rowTop += rowHeight + BOARD_GAP
   }
   return placed
 }
@@ -434,8 +532,9 @@ export function selectionBarAnchor(
 /**
  * Which run each file belongs to: files of one kind made one after the other,
  * no further apart than the kind's gap, share a run — a generation's
- * variants, a lookbook's poses, a batch of uploads. The board lays a run out
- * as one row, and All media groups by it.
+ * variants, a lookbook's poses, a batch of uploads. New tiles no longer open a
+ * row per run (that put single-file runs in a column); the helper stays for
+ * the places that group files by run.
  * @param items - the files, in any order.
  * @param keyOf - the kind a file is grouped by; a change of kind starts a run.
  * @param gapOf - the longest gap within one run, by kind, in milliseconds.

@@ -7,16 +7,15 @@
  * @module use-board-model
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { CanvasRect, ImagineProject } from '../../../shared/imagine-projects.ts'
 import { HISTORY_PROJECT_ID } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
-import { canvasOrder, layoutCanvas, runGroups } from './canvas-layout.ts'
+import { canvasOrder, layoutCanvas } from './canvas-layout.ts'
 import { askToLook, boardJobs, jobIsLive, upscalesInFlight } from './gallery-api.ts'
 import { claimsTile } from './job-tiles.ts'
 import type { ImagineView } from './gallery-store.ts'
 import { filterHistory, historyKindCounts, kindCounts, type HistoryFilters } from './imagine-filters.ts'
-import { runGapOf } from './imagine-messages.ts'
 import { itemRatio, jobRatio } from './imagine-settings.ts'
 import { groupPicked } from './SelectionTools.tsx'
 
@@ -180,38 +179,12 @@ export function useBoardModel({
     return byId
     // Deliberately keyed on liveKey, so a job’s progress does not rebuild this.
   }, [visible, liveKey])
-  /** Which story each delivered shot belongs to; the same map while no story changes. */
-  const storyRef = useRef<{ key: string; byFile: ReadonlyMap<string, string> }>({ key: '', byFile: new Map() })
-  const storyByFile = useMemo(() => {
-    const byFile = new Map<string, string>()
-    for (const job of jobs) {
-      if (job.storyId === undefined) continue
-      for (const file of job.files ?? []) byFile.set(file.name, `s:${job.storyId}`)
-    }
-    const key = [...byFile].join('|')
-    if (key !== storyRef.current.key) storyRef.current = { key, byFile }
-    return storyRef.current.byFile
-  }, [jobs])
   /*
-   * Which run each tile belongs to, for the one-row-per-run layout: files of
-   * the same kind of job made one after the other (see runGapOf) share a row,
-   * and a story's shots stay together whatever the gaps. Tiles still being
-   * made share the last row.
+   * New files, and the placeholders of runs still going, fill rows left to
+   * right and wrap. Runs no longer open a row of their own: one generated
+   * file is its own run, and that put every new file in a column at x = 0.
    */
-  const groupOf = useMemo(() => {
-    const out: Record<string, string> = {}
-    for (const job of liveJobs) out[job.id] = 'live'
-    const runs = runGroups(
-      visible,
-      item => (item.name.startsWith('upload-') ? 'upload' : item.tool ?? item.kind),
-      runGapOf,
-      item => storyByFile.get(item.name),
-    )
-    for (const [name, group] of runs) out[name] = storyByFile.has(name) ? group : `r:${group}`
-    return out
-    // Deliberately keyed on liveKey, so a job’s progress does not rebuild this.
-  }, [storyByFile, liveKey, visible])
-  const rects = useMemo(() => layoutCanvas(ids, saved, ratios, groupOf), [ids, saved, ratios, groupOf])
+  const rects = useMemo(() => layoutCanvas(ids, saved, ratios), [ids, saved, ratios])
 
   // O(1) lookups: the tile loop and the batch counts ask for these once per rect.
   const itemsByName = useMemo(() => new Map(visible.map(item => [item.name, item])), [visible])
@@ -221,6 +194,6 @@ export function useBoardModel({
 
   return {
     onHistory, historyItems, historyCounts, visible, visibleNames, historyLeft, historyEmpty, historyListed,
-    ownLive, upscaling, scanChoice, ids, rects, itemsByName, liveById, pickedGroups,
+    ownLive, upscaling, scanChoice, rects, itemsByName, liveById, pickedGroups,
   }
 }
