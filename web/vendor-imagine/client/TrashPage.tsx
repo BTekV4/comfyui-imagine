@@ -11,6 +11,7 @@ import { dateStamp } from './dates.ts'
 import { sizeLabel } from './labels.ts'
 import { IconBack, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
 import { AudioMark } from './imagine-bits.tsx'
+import { storedTrashConfirm, storeTrashConfirm } from './trash-confirm.ts'
 import css from './TrashPage.module.css'
 
 export interface TrashPageProps {
@@ -26,6 +27,7 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
   const [busy, setBusy] = useState<string | undefined>(undefined)
   const [note, setNote] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
+  const [asks, setAsks] = useState(storedTrashConfirm)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
 
   const load = useCallback(async (): Promise<void> => {
@@ -143,6 +145,10 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
           <span className={css.count}>{countLabel}</span>
         </span>
         <span className={css.spacer} />
+        <label className={css.selectAll}>
+          <input type="checkbox" checked={asks} onChange={(event) => { setAsks(event.target.checked); storeTrashConfirm(event.target.checked) }} />
+          {translate('imagine.trashAsk')}
+        </label>
         {entries.length > 0 && (
           <>
             <label className={css.selectAll}>
