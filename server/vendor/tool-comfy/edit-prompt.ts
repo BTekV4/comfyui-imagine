@@ -49,7 +49,7 @@ function editPromptInstruction(intent: string): string {
    * sentence, is what keeps the rest out of the sampler's hands.
    */
   if (isLocalEdit(intent)) return localEditInstruction(intent)
-  return `Look at this image: it is the starting image of an edit.
+  return `Look at this image: it is the starting image of an edit. In the prompt it is called <image1>.
 
 The user asked for: "${intent}"
 
@@ -57,8 +57,9 @@ Write the prompt for the image editing model that delivers EXACTLY that request.
 
 Rules:
 - Reply ONLY with the prompt, in English, in a single paragraph, with no preamble and no lists.
-- Write an instruction ("Replace...", "Redraw...", "Change..."), not a description of the photo.
-- Say explicitly what changes and on which element of the image, and close by saying what stays unchanged (identity and faces, pose, composition, background, light) among the parts the request does not touch.
+- Write an instruction ("Replace...", "Redraw...", "Change..."), not a description of the photo, and refer to the image as <image1>.
+- Say explicitly what changes and on which element of the image.
+- Name concretely what has to stay (the subject, pose, light, and the background elements by what they are: "the paved road, the green trees, the metal fence"). Never write only "keep the same background": the editing model turns an unnamed background into a white cutout.
 - Carry the proper names and the quoted words of the request over unchanged: they switch the identity models on and would vanish if you rewrote them.
 - Do not add changes the user did not ask for.`
 }
