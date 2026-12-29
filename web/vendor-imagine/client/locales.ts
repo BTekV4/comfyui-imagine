@@ -64,6 +64,8 @@ export const en = {
   "imagine.preset.groq": "Hosted. Very fast on open models.",
   "imagine.preset.anthropic": "Hosted. OpenAI-compatible endpoint in beta: some features may be missing.",
   "imagine.preset.hosted": "Hosted.",
+  "imagine.preset.opencode": "Hosted. OpenCode Zen catalog.",
+  "imagine.preset.opencodeGo": "Hosted. OpenCode Go subscription models.",
   "imagine.preset.local": "Local.",
   "imagine.preset.localTag": "local",
   "imagine.resolution": "Resolution",
