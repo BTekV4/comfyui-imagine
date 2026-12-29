@@ -121,19 +121,20 @@ toolComfy:
         high: 8
 
     # Image to image (the "remix" action): an anchored Krea 2 edit.
+    # Image to image (the "remix" action): a Qwen-Image 2.1 edit. The source
+    # goes into `images.image_1` of the encoder, the prompt names it
+    # `<image1>`, and the encoder hands back the latent the sampler starts
+    # from. 25 steps, CFG 1: the edit keeps the rest of the photo by itself.
     editImage:
-      path: ./workflows/comfyui_edit_krea2_API.json
-      pathHigh: ./workflows/comfyui_edit_krea2_quality_API.json
+      path: ./workflows/comfyui_edit_qwen21_API.json
       description: "When to use it: change a photo from an instruction; the whole picture is redrawn."
-      # The «+» reference photo: a second image Krea 2 reads; without one these two nodes are taken out.
+      # The «+» reference photo: a second image Qwen 2.1 reads; without one the node 77 is taken out.
       refImageNodeId: "77"
-      refEncodeNodeId: "78"
       outputExt: png
-      promptNodeId: "500"
-      steps:
-        nodeId: "307"
-        field: steps
-        high: 8
+      promptNodeId: "6"
+      imageNodeId: "76"
+      seedNodeId: "noise"
+      seedField: noise_seed
 
     # The same edit confined to a zone the user marked: the mask goes into the
     # `lastImageNodeId` node, and pixels outside it stay the source's own.
