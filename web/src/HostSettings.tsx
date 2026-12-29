@@ -12,6 +12,7 @@ import { messageOf } from '../vendor-imagine/client/message-of.ts'
 import { translate } from '../vendor-imagine/client/locale-store.ts'
 import { useEffect, useRef, useState } from 'react'
 import { getJson, send } from '../vendor-imagine/client/http.ts'
+import { fetchComfyLoras } from '../vendor-imagine/client/gallery-api.ts'
 import { restartImagine } from '../vendor-imagine/client/imagine-restart.ts'
 import css from '../vendor-imagine/client/ImagineSettings.module.css'
 import own from './HostSettings.module.css'
@@ -21,6 +22,7 @@ import type { HostSettingsPatch as Patch, HostSettingsView as View, LoraEntry, T
 import type { HostAccessView } from '../../shared/host-access.ts'
 import type { ModelEntry, ModelRoute as Route } from '../../shared/imagine-types.ts'
 import { presetFor, PROVIDER_PRESETS } from '../../shared/provider-presets.ts'
+import { IconCloseOutlineRegular, IconRefreshOutlineRegular } from '../shims/primitives/index.ts'
 
 const keyOf = (route: Route): string => `${route.provider}\u001f${route.model}`
 const routeOf = (key: string): Route => {
@@ -127,6 +129,30 @@ export function HostSettings({ sections = 'all', onPending }: {
   }
   const addLora = (): void => {
     set({ loraCatalog: [...loras, { file: '', purpose: '' }] })
+  }
+  /** The LoRA files installed on ComfyUI, as the page shows them. */
+  const [installedLoras, setInstalledLoras] = useState<readonly string[]>()
+  const [lorasError, setLorasError] = useState<string>()
+  const [loraFilter, setLoraFilter] = useState('')
+  const [readingLoras, setReadingLoras] = useState(false)
+  const readLoras = async (): Promise<void> => {
+    setReadingLoras(true)
+    try {
+      const answer = await fetchComfyLoras()
+      setInstalledLoras(answer.loras)
+      setLorasError(undefined)
+    } catch (error: unknown) {
+      setLorasError(messageOf(error))
+    } finally {
+      setReadingLoras(false)
+    }
+  }
+  useEffect(() => {
+    if (sections !== 'social') void readLoras()
+  }, [sections])
+  const addInstalledLora = (file: string): void => {
+    if (loras.some(entry => entry.file.toLowerCase() === file.toLowerCase())) return
+    set({ loraCatalog: [...loras, { file, purpose: '' }] })
   }
   const [confirmTyped, setConfirmTyped] = useState<string>()
   const typeConfirm = (typed: string): void => {
@@ -294,10 +320,11 @@ export function HostSettings({ sections = 'all', onPending }: {
     <label className={own.toggleRow}>
       <input
         type="checkbox"
+        className={own.switch}
         checked={value(key) === true}
         onChange={(event) => { set({ [key]: event.target.checked }) }}
       />
-      <span>
+      <span className={own.toggleText}>
         <span className={own.label}>{label}</span>
         <span className={css.hint}>{hint}</span>
       </span>
@@ -363,59 +390,6 @@ export function HostSettings({ sections = 'all', onPending }: {
             onChange={(event) => { set({ apiKey: event.target.value }) }}
           />
         </label>
-      </section>
-
-      <section className={css.section}>
-        <h3 className={css.sectionTitle}>{translate('imagine.host.loraSection')}</h3>
-        <span className={css.hint}>{translate('imagine.host.loraHint')}</span>
-        {loras.map((entry, index) => (
-          <div className={own.row} key={`${entry.file}-${String(index)}`}>
-            <input
-              className={own.input}
-              aria-label={translate('imagine.host.loraFile')}
-              placeholder={translate('imagine.host.loraFile')}
-              value={entry.file}
-              onChange={(event) => { writeLora(index, { file: event.target.value }) }}
-            />
-            <input
-              className={own.input}
-              aria-label={translate('imagine.host.loraPurpose')}
-              placeholder={translate('imagine.host.loraPurpose')}
-              value={entry.purpose}
-              onChange={(event) => { writeLora(index, { purpose: event.target.value }) }}
-            />
-            <input
-              className={own.input}
-              aria-label={translate('imagine.host.loraTrigger')}
-              placeholder={translate('imagine.host.loraTrigger')}
-              value={entry.trigger ?? ''}
-              onChange={(event) => { writeLora(index, { trigger: event.target.value }) }}
-            />
-            <input
-              className={own.input}
-              type="number"
-              min="0"
-              max="2"
-              step="0.05"
-              aria-label={translate('imagine.host.loraWeight')}
-              placeholder={translate('imagine.host.loraWeight')}
-              value={entry.weight === undefined ? '' : String(entry.weight)}
-              onChange={(event) => {
-                const weight = Number(event.target.value)
-                writeLora(index, { weight: event.target.value === '' || !Number.isFinite(weight) ? undefined : weight })
-              }}
-            />
-            <button type="button" className={css.select} onClick={() => { dropLora(index) }}>
-              {translate('imagine.host.loraRemove')}
-            </button>
-          </div>
-        ))}
-        <div className={own.row}>
-          <button type="button" className={css.select} onClick={addLora}>
-            {translate('imagine.host.loraAdd')}
-          </button>
-          <span className={css.hint}>{translate('imagine.host.loraTriggerHint')}</span>
-        </div>
       </section>
 
       <section className={css.section}>
@@ -511,6 +485,137 @@ export function HostSettings({ sections = 'all', onPending }: {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      <section className={css.section}>
+        <div className={own.sectionHead}>
+          <h3 className={css.sectionTitle}>{translate('imagine.host.loraSection')}</h3>
+          {installedLoras !== undefined && (
+            <span className={own.countBadge}>
+              {translate('imagine.host.loraCount', { installed: String(installedLoras.length), known: String(loras.length) })}
+            </span>
+          )}
+        </div>
+        <span className={css.hint}>{translate('imagine.host.loraHint')}</span>
+        <datalist id="imagine-lora-files">
+          {installedLoras?.map(file => <option key={file} value={file} />)}
+        </datalist>
+        {loras.length > 0 && (
+          <div className={own.loraCards}>
+            {loras.map((entry, index) => (
+              <div className={own.loraCard} key={`${entry.file}-${String(index)}`}>
+                <div className={own.loraCardHead}>
+                  <input
+                    className={`${own.input} ${own.loraFileInput}`}
+                    list="imagine-lora-files"
+                    aria-label={translate('imagine.host.loraFile')}
+                    placeholder={translate('imagine.host.loraFile')}
+                    value={entry.file}
+                    onChange={(event) => { writeLora(index, { file: event.target.value }) }}
+                  />
+                  <button
+                    type="button"
+                    className={own.iconDelete}
+                    aria-label={translate('imagine.host.loraRemove')}
+                    title={translate('imagine.host.loraRemove')}
+                    onClick={() => { dropLora(index) }}
+                  >
+                    <IconCloseOutlineRegular size={13} />
+                  </button>
+                </div>
+                <div className={own.loraFields}>
+                  <label className={own.loraField}>
+                    <span className={own.loraFieldLabel}>{translate('imagine.host.loraPurpose')}</span>
+                    <input
+                      className={own.input}
+                      placeholder={translate('imagine.host.loraPurpose')}
+                      aria-invalid={entry.purpose.trim() === '' || undefined}
+                      value={entry.purpose}
+                      onChange={(event) => { writeLora(index, { purpose: event.target.value }) }}
+                    />
+                  </label>
+                  <label className={own.loraField}>
+                    <span className={own.loraFieldLabel}>{translate('imagine.host.loraTrigger')}</span>
+                    <input
+                      className={own.input}
+                      placeholder={translate('imagine.host.loraTrigger')}
+                      value={entry.trigger ?? ''}
+                      onChange={(event) => { writeLora(index, { trigger: event.target.value }) }}
+                    />
+                  </label>
+                  <label className={`${own.loraField} ${own.loraFieldSmall}`}>
+                    <span className={own.loraFieldLabel}>{translate('imagine.host.loraWeight')}</span>
+                    <input
+                      className={own.input}
+                      type="number"
+                      min="0"
+                      max="2"
+                      step="0.05"
+                      placeholder="1"
+                      value={entry.weight === undefined ? '' : String(entry.weight)}
+                      onChange={(event) => {
+                        const weight = Number(event.target.value)
+                        writeLora(index, { weight: event.target.value === '' || !Number.isFinite(weight) ? undefined : weight })
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className={own.loraInventory}>
+          <div className={own.loraTools}>
+            <input
+              className={own.input}
+              type="search"
+              placeholder={translate('imagine.host.loraSearch')}
+              aria-label={translate('imagine.host.loraSearch')}
+              value={loraFilter}
+              onChange={(event) => { setLoraFilter(event.target.value) }}
+            />
+            <button type="button" className={css.button} disabled={readingLoras} onClick={() => { void readLoras() }}>
+              <IconRefreshOutlineRegular size={13} />
+              {translate('imagine.host.loraRefresh')}
+            </button>
+          </div>
+          {lorasError !== undefined && (
+            <p className={css.error} role="status">{translate('imagine.host.loraListError', { error: lorasError })}</p>
+          )}
+          {installedLoras === undefined && lorasError === undefined && (
+            <p className={css.muted}>{translate('imagine.loadingShort')}</p>
+          )}
+          {installedLoras !== undefined && installedLoras.length === 0 && (
+            <p className={css.hint}>{translate('imagine.host.loraEmpty')}</p>
+          )}
+          {installedLoras !== undefined && installedLoras.length > 0 && (
+            <ul className={own.loraList}>
+              {installedLoras
+                .filter(file => file.toLowerCase().includes(loraFilter.trim().toLowerCase()))
+                .map(file => {
+                  const known = loras.some(entry => entry.file.toLowerCase() === file.toLowerCase())
+                  return (
+                    <li key={file} className={own.loraItem} data-known={known || undefined}>
+                      <span className={own.loraName} title={file}>{file}</span>
+                      {known
+                        ? <span className={own.knownBadge}>{translate('imagine.host.loraKnown')}</span>
+                        : (
+                          <button type="button" className={own.loraAdd} onClick={() => { addInstalledLora(file) }}>
+                            + {translate('imagine.host.loraAddFromList')}
+                          </button>
+                        )}
+                    </li>
+                  )
+                })}
+            </ul>
+          )}
+        </div>
+        <div className={own.loraFoot}>
+          <button type="button" className={css.button} onClick={addLora}>
+            + {translate('imagine.host.loraAdd')}
+          </button>
+          <span className={css.hint}>{translate('imagine.host.loraTriggerHint')}</span>
         </div>
       </section>
 

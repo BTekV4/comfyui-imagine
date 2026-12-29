@@ -95,6 +95,13 @@ export const IconTrashOutlineRegular = icon(
   </>,
 )
 
+export const IconCopyOutlineRegular = icon(
+  <>
+    <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" stroke="currentColor" />
+    <path d="M10.5 5.5V3C10.5 2.17157 9.82843 1.5 9 1.5H3C2.17157 1.5 1.5 2.17157 1.5 3V9C1.5 9.82843 2.17157 10.5 3 10.5H5.5" stroke="currentColor" />
+  </>,
+)
+
 export const IconDownloadOutlineRegular = icon(
   <>
     <path d="M8 1.95317V10.0469" stroke="currentColor" />
