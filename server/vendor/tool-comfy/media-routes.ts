@@ -14,13 +14,33 @@ import type { ImagineHost } from '../../src/host.ts'
 import { message } from '../../src/messages.ts'
 import { allowOnly, decodePath, HttpError, rangeOf, readBody, readObject, restOf, sendJson } from '../../src/route-kit.ts'
 import {
-  AUDIO_EXTENSIONS, bytesMatchExt, deleteGalleryItem, IMAGE_EXTENSIONS, kindOf, listGallery, MAX_CROP_BYTES, mimeOf,
+  AUDIO_EXTENSIONS, bytesMatchExt, IMAGE_EXTENSIONS, kindOf, listGallery, MAX_CROP_BYTES, mimeOf,
   replaceGalleryImage, safeBasename, saveGalleryUploadStream, uploadExt, VIDEO_EXTENSIONS,
 } from './gallery.ts'
+import { trashGalleryItem } from './trash.ts'
 import { writeJsonTagged } from '../../src/route-kit.ts'
 import { forgetSight, lookSoon } from './imagine-sight.ts'
 import { parseZipNames, streamMediaZip } from './media-zip.ts'
 import { canThumb, forgetThumbs, thumbnailOf, thumbWidthFor } from './media-thumbs.ts'
+import type { CanvasRect } from '../../../shared/imagine-projects.ts'
+
+/**
+ * The canvas rectangle a delete request carries, when all its numbers are
+ * usable; the origin saved in the trash so a restore puts the tile back.
+ * @param url - the request URL, query parameters parsed.
+ * @param name - the file's basename, the rect's id.
+ * @returns the rect, or undefined when the query carries none.
+ */
+function rectFromQuery(url: URL, name: string): CanvasRect | undefined {
+  const x = Number(url.searchParams.get('x') ?? Number.NaN)
+  const y = Number(url.searchParams.get('y') ?? Number.NaN)
+  const w = Number(url.searchParams.get('w') ?? Number.NaN)
+  const h = Number(url.searchParams.get('h') ?? Number.NaN)
+  if (![x, y, w, h].every(Number.isFinite)) return undefined
+  const rawScale = url.searchParams.get('scale')
+  const scale = rawScale === null ? Number.NaN : Number(rawScale)
+  return { id: name, x, y, w, h, ...Number.isFinite(scale) ? { scale } : {} }
+}
 
 /**
  * Say why a crop could not be written. Without a body the browser only sees a
@@ -158,10 +178,15 @@ export function mediaHandler(
       return
     }
     if (req.method === 'DELETE') {
-      // The name is already a safe basename, so the delete always goes ahead;
-      // everything filed about the file goes with it (see deleteGalleryItem).
-      await deleteGalleryItem(outputDir, name)
-      sendJson(res, 200, { ok: true })
+      // Deleting a gallery file moves it to the 30-day trash; nothing removes
+      // it from the disk for good until the trash sweep says 30 days are over.
+      const projectId = url.searchParams.get('project') ?? undefined
+      const rect = rectFromQuery(url, name)
+      const outcome = await trashGalleryItem(outputDir, name, {
+        ...projectId === undefined ? {} : { projectId },
+        ...rect === undefined ? {} : { rect },
+      })
+      sendJson(res, 200, { ok: true, ...outcome })
       return
     }
     if (req.method === 'PUT') {

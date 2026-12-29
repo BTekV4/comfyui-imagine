@@ -56,6 +56,7 @@ import { graphEditor, workflowInventory } from './workflow-inventory.ts'
 import { createWorkflowOverlay } from './workflow-overlay.ts'
 import { customCoverHandler, customWorkflowsHandler } from './custom-workflow-routes.ts'
 import { mediaHandler, zipHandler } from './media-routes.ts'
+import { startTrashCleanup, trashHandler } from './trash.ts'
 
 /** One extra workflow input a run writes into. */
 export interface ComfyExtraInput {
@@ -1397,6 +1398,15 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
     path: '/comfy-media',
     handler: mediaHandler(outputDir, ctx),
   })
+  // The 30-day trash: list/restore/delete entries and serve thumbnails. The
+  // cleanup starts here (once at boot and then hourly), so every installation
+  // inherits it without a setting or a manual step.
+  ctx.webServer.register({
+    kind: 'prefix',
+    path: '/comfy-trash',
+    handler: trashHandler(outputDir),
+  })
+  ctx.effect(() => startTrashCleanup(outputDir), 'tool-comfy: trash cleanup')
   ctx.webServer.register({
     kind: 'prefix',
     path: '/comfy-imagine',

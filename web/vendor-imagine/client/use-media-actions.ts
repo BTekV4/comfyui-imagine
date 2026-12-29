@@ -8,6 +8,7 @@
 
 import { useEffect, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import type { CanvasRect, ImagineProject } from '../../../shared/imagine-projects.ts'
+import { HISTORY_PROJECT_ID } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem, ImagineAction, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import type { BoardHandle } from './Board.tsx'
 import type { ComposerStore } from './composer-store.ts'
@@ -34,6 +35,8 @@ export interface MediaActionsContext {
   readonly setNote: (note: string | undefined) => void
   /** The open project, if any. */
   readonly current: ImagineProject | undefined
+  /** The saved canvas positions: the origin saved with a deleted file. */
+  readonly placed: Readonly<Record<string, CanvasRect>>
   /** The rail as last rendered, for a patch made after an await. */
   readonly projectsRef: MutableRefObject<readonly ImagineProject[]>
   readonly patch: (project: ImagineProject) => ImagineProject
@@ -58,7 +61,7 @@ export interface MediaActionsContext {
 
 export function useMediaActions(ctx: MediaActionsContext) {
   const {
-    actions, composer, busy, setBusy, setNote, current, projectsRef, patch, addItems, setItems, editJobs,
+    actions, composer, busy, setBusy, setNote, current, placed, projectsRef, patch, addItems, setItems, editJobs,
     setSelected, setMediaList, setPicked, setOverlay, setPublishItem, setSource, stageSource, revealChat, changeMode,
     run, pickedGroups, boardApi, rects,
   } = ctx
@@ -89,14 +92,17 @@ export function useMediaActions(ctx: MediaActionsContext) {
     setNote(undefined)
     setBusy(targets.length === 1 ? first.name : 'delete')
     const gone = new Set<string>()
+    const projectId = current !== undefined && current.id !== HISTORY_PROJECT_ID ? current.id : undefined
+    let failure: string | undefined
     try {
       for (const item of targets) {
-        await deleteGalleryItem(item.name)
+        const originRect = placed[item.name] ?? rects.find(rect => rect.id === item.name)
+        await deleteGalleryItem(item.name, projectId, originRect)
         actions.regrid([item.name])
         gone.add(item.name)
       }
     } catch (error: unknown) {
-      setNote(noteFromError(error))
+      failure = noteFromError(error)
     } finally {
       if (gone.size > 0) {
         setItems(currentItems => currentItems.filter(entry => !gone.has(entry.name)))
@@ -108,6 +114,10 @@ export function useMediaActions(ctx: MediaActionsContext) {
         setPicked(chosen => (chosen.some(id => gone.has(id)) ? chosen.filter(id => !gone.has(id)) : chosen))
       }
       setBusy(undefined)
+    }
+    if (failure !== undefined) setNote(failure)
+    else if (gone.size > 0) {
+      setNote(translate(gone.size === 1 ? 'imagine.movedToTrash' : 'imagine.movedToTrashMany', { count: String(gone.size) }))
     }
   }
 

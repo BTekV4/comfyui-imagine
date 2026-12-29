@@ -14,6 +14,7 @@ import { memo, useEffect, useMemo, useRef, useState, type Dispatch, type SetStat
 import {
   IconEllipsisOutlineRegular, IconFolderCloseRegular, IconPanelLeftOutlineRegular, IconPlusOutlineRegular,
   IconSearchOutlineRegular, IconSettingsOutlineRegular, IconSparkleRegular, IconSquares,
+  IconTrashOutlineRegular,
   Tooltip,
 } from '../../shims/primitives/index.ts'
 import { ComfyUIMark } from './comfyui-mark.tsx'
@@ -258,6 +259,12 @@ export const Rail = memo(function Rail(props: RailProps) {
           <button type="button" className={css.navBtn} aria-label={translate('imagine.host.library')} data-active={view === 'library' || undefined} onClick={() => { actions.go('library') }}>
             <IconLibrary />
             <span>{translate('imagine.host.library')}</span>
+          </button>
+        </Tooltip>
+        <Tooltip label={translate('imagine.trashTitle')} side="right" delayMs={400} disabled={!railCollapsed}>
+          <button type="button" className={css.navBtn} aria-label={translate('imagine.trashTitle')} data-active={view === 'trash' || undefined} onClick={() => { actions.go('trash') }}>
+            <IconTrashOutlineRegular size={16} />
+            <span>{translate('imagine.trashTitle')}</span>
           </button>
         </Tooltip>
         {/*

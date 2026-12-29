@@ -660,6 +660,112 @@ export async function forgetPlacedItem(name: string): Promise<ImagineStore> {
 }
 
 /**
+ * Where a file being deleted came from, as the trash records it: the project
+ * the page named (when it is a real project), otherwise the first user
+ * project that lists the file, and the canvas position it had.
+ * @param name - the gallery basename being trashed.
+ * @param preferredProjectId - the project the delete came from, when known.
+ * @returns the origin details; every field is absent when nothing is known.
+ */
+export async function trashOriginOf(
+  name: string,
+  preferredProjectId?: string,
+): Promise<{ readonly projectId?: string; readonly projectTitle?: string; readonly rect?: CanvasRect }> {
+  const store = await loadImagineStore()
+  const project = (preferredProjectId !== undefined && preferredProjectId !== HISTORY_PROJECT_ID
+    ? store.projects.find(entry => entry.id === preferredProjectId && store.deleted[entry.id] === undefined)
+    : undefined)
+    ?? store.projects.find(entry => entry.id !== HISTORY_PROJECT_ID && entry.itemNames.includes(name) && store.deleted[entry.id] === undefined)
+  const rect = store.placed[name]
+  return {
+    ...project === undefined ? {} : { projectId: project.id, projectTitle: project.title },
+    ...rect === undefined ? {} : { rect },
+  }
+}
+
+/**
+ * Put a restored file back where it lived: into its project and at its saved
+ * canvas position.
+ *
+ * The project may have been deleted since the file was trashed: then only the
+ * canvas position is restored, and the file comes back to the gallery
+ * (History) without resurrecting the project. A restore under a different
+ * name (because the old name was taken) adds the new name next to the old one
+ * and keeps the old reference: the other file now uses it.
+ * @param input - the original and restored names, the origin project and the rect.
+ * @returns the store as written.
+ */
+export async function restoreTrashedItem(input: {
+  readonly originalName: string
+  readonly restoredName: string
+  readonly projectId?: string
+  readonly rect?: CanvasRect
+}): Promise<ImagineStore> {
+  const { originalName, restoredName, projectId, rect } = input
+  return lockedWrite((store) => {
+    let nextRemoved = store.removed
+    let projectsChanged = false
+    const projects = store.projects.map((entry) => {
+      if (projectId === undefined || entry.id !== projectId || entry.id === HISTORY_PROJECT_ID) return entry
+      if (store.deleted[entry.id] !== undefined) return entry
+      let changed = false
+      let itemNames = entry.itemNames
+      if (!itemNames.includes(restoredName)) {
+        // The old name now belongs to another file on a clash, so it stays and
+        // the restored name is added beside it.
+        itemNames = [...itemNames, restoredName]
+        changed = true
+      }
+      const here = nextRemoved[entry.id] ?? {}
+      const drops = (originalName === restoredName ? [restoredName] : [originalName, restoredName])
+        .filter(key => key in here)
+      if (drops.length > 0) {
+        nextRemoved = recoverRemovals(nextRemoved, entry.id, drops)
+        changed = true
+      }
+      if (!changed) return entry
+      projectsChanged = true
+      return { ...entry, itemNames }
+    })
+    let placed = store.placed
+    if (rect !== undefined && placed[restoredName] === undefined) {
+      placed = { ...placed, [restoredName]: { ...rect, id: restoredName } }
+    }
+    if (!projectsChanged && placed === store.placed && nextRemoved === store.removed) return store
+    return { ...store, projects, placed, removed: nextRemoved }
+  })
+}
+
+/**
+ * Remove the named keys from one project's removal map.
+ * @param removed - every project's removals.
+ * @param projectId - the project.
+ * @param keys - the file names to unhide.
+ * @returns the edited map, or the same object when nothing was there.
+ */
+function recoverRemovals(
+  removed: ImagineRemovals,
+  projectId: string,
+  keys: readonly string[],
+): ImagineRemovals {
+  const mine = { ...(removed[projectId] ?? {}) }
+  let changed = false
+  for (const key of keys) {
+    if (key in mine) {
+      Reflect.deleteProperty(mine, key)
+      changed = true
+    }
+  }
+  if (!changed) return removed
+  if (Object.keys(mine).length === 0) {
+    const rest = { ...removed }
+    Reflect.deleteProperty(rest, projectId)
+    return rest
+  }
+  return { ...removed, [projectId]: mine }
+}
+
+/**
  * Keep only `id -> epoch ms` pairs from an untrusted tombstone map.
  * @param value - untrusted JSON.
  * @returns the safe tombstones.
