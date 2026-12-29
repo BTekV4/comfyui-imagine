@@ -4,6 +4,62 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.4 — 2026-12-29
+
+This release adds a local text-to-speech workflow to Imagine, a Qwen-Image 2.1
+photo edit graph, model labels on the workflow covers, a LoRA inventory read
+from ComfyUI, OpenCode provider presets and the copy button in the chat, and
+fixes the canvas wheel zoom on scaled Windows displays.
+
+### Added
+
+- **Text to speech on ComfyUI with Piper.** The new `ImagineTextToSpeech` node
+  in `comfyui-nodes/comfyui-imagine` reads text aloud locally on CPU (Italian
+  `it_IT-paola-medium` and English `en_US-amy-medium` voices, downloaded once
+  from Hugging Face into `models/tts/piper`) and the new
+  `workflows/audio_tts_piper_API.json` graph saves the MP3. The `speak` action
+  now runs that graph when `workflows.speakText` is configured, and only falls
+  back to an OpenAI-shaped `toolComfy.tts` service when no graph is present.
+  The pack requires `piper-tts` (`comfyui-imagine/requirements.txt`).
+- **OpenCode provider presets.** Settings → Assistant now offers OpenCode Zen
+  (`https://opencode.ai/zen/v1`) and OpenCode Go
+  (`https://opencode.ai/zen/go/v1`), both with the `OPENCODE_API_KEY` hint.
+- **Workflow model labels on the home cards.** Each cover in New generation
+  shows a small badge with the model its active graph draws with (for example
+  Krea 2, Qwen-Image 2.1, MiniMax H3, FLUX.3 Klein, RelayVSR, SeedVR2,
+  BiRefNet, RVC, MiniMax Music 3); the model is read from the graph loaders,
+  so changing a graph in `config.yaml` changes its label.
+- **ComfyUI LoRA inventory in Settings.** The LoRA section now reads the
+  installed `LoraLoader` files from ComfyUI (with reload, search and a
+  composer count), offers each with a single Add button, and keeps the known
+  entries as editable cards with purpose, trigger word and weight.
+- **Copy button on every chat bubble.** A message's text can be copied with
+  one click; the button shows a check mark for a moment after copying.
+- **Qwen-Image 2.1 edit graph.**
+  `workflows/comfyui_edit_qwen21_API.json` runs the whole-image edit on
+  Qwen-Image 2.1 (25 steps, CFG 1, source in `images.image_1`), and the edit
+  prompt writer now names the source `<image1>` and spells out the background
+  and elements to keep. Krea 2 remains available for the other edit entries.
+
+### Changed
+
+- **Settings rework.** The tabs are a segmented control, the page has cleaner
+  spacing, focused fields and buttons, switches for boolean options, and the
+  LoRA section sits after Model. The Workflow tab includes the new
+  `speakText` entry.
+
+### Fixed
+
+- **Canvas wheel zoom on scaled displays.** Chromium divides `wheelDeltaY` by
+  `devicePixelRatio`, so a mouse notch on Windows at 125% or 150% arrived as
+  96 or 80 instead of 120 and was read as a touchpad gesture; the board now
+  reconstructs the notch from the display ratio and zooms at the pointer.
+- **For existing installations:** copy the updated `comfyui-imagine` folder
+  into ComfyUI's `custom_nodes`, run
+  `pip install -r comfyui-imagine/requirements.txt`, and add the `speakText`
+  entry from `config.example.yaml` to use Voice from text without an external
+  speech service.
+
 ## 0.5.3 — 2026-12-28
 
 This release makes the chat remember personal-card runs and the whole
