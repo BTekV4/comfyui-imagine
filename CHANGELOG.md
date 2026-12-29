@@ -4,6 +4,19 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- **Canvas keeps new files in rows and snaps Arrange from where tiles are.**
+  New files and live job placeholders continue the last row in its free cells
+  to the right of the last tile (checking each real cell and the grid gap
+  against every saved tile), and start a new row below everything only when
+  that row has no room; a board built one file and one Arrange at a time no
+  longer collapses into a column. "Arrange in a grid" keeps the visual order
+  and gives each tile the nearest free cell instead of restoring its old spot,
+  and its result is saved through the projects sync.
+
 ## 0.5.5 — 2026-12-29
 
 This release finishes the move of speech to ComfyUI: text to speech and voice
