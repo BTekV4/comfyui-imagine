@@ -470,6 +470,7 @@ export const en = {
   "imagine.deleteMessage": "Delete this message",
   "imagine.copyMessage": "Copy this message",
   "imagine.messageCopied": "Copied",
+  "imagine.workflowModel": "Model: {model}",
   "imagine.retryMessage": "Send this line again",
   "imagine.clearChat": "Clear the chat",
   "imagine.confirmClearChat": "Delete every message of this project chat? The files on the board stay.",

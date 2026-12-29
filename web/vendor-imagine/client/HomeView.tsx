@@ -6,7 +6,7 @@
  * @module HomeView
  */
 
-import { memo, useMemo, useState, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import type {
   GalleryItem, ImagineObjectMode, ImaginePlacement, ModelRoute,
 } from '../../../shared/imagine-types.ts'
@@ -16,7 +16,7 @@ import { ComfyUIMark } from './comfyui-mark.tsx'
 import { useComposer, type ComposerStore } from './composer-store.ts'
 import { clampSeconds } from './imagine-settings.ts'
 import { CoverMedia } from './cover-media.tsx'
-import { CARD_MOTION, JOB_CARDS, slotsOf, type JobCardId } from './job-cards.ts'
+import { CARD_MOTION, CARD_WORKFLOW_RUNS, JOB_CARDS, TEMPLATE_ACTION_RUN, slotsOf, type JobCardId } from './job-cards.ts'
 import {
   AddWorkflowPanel, coverOf, type CustomWorkflow, type CustomWorkflowList,
 } from './custom-workflows-view.tsx'
@@ -32,11 +32,49 @@ import type { ComfyLocaleKey } from './locales.ts'
 import { useEvent } from './use-event.ts'
 import { WorkflowPanel } from './WorkflowPanel.tsx'
 import { WORKFLOW_SPECS, type WorkflowSlot, type WorkflowSpec } from './workflow-specs.ts'
+import { fetchWorkflowModels } from './gallery-api.ts'
 import css from './HomeView.module.css'
 import { translate } from './locale-store.ts'
 
 /** The flow cards by id, so an entry of the grid finds its cover and words. */
 const CARD_BY_ID = new Map(JOB_CARDS.map(card => [card.id, card]))
+
+/** Model labels by workflow run name, and by custom workflow id. */
+interface ModelLabels {
+  readonly workflows: Readonly<Record<string, string>>
+  readonly custom: Readonly<Record<string, string>>
+}
+
+/**
+ * The model labels read from the active graphs, once per mount. A failure
+ * leaves the covers without labels: the cards still work.
+ */
+function useWorkflowModelLabels(): ModelLabels {
+  const [labels, setLabels] = useState<ModelLabels>({ workflows: {}, custom: {} })
+  useEffect(() => {
+    let alive = true
+    void fetchWorkflowModels().then(next => { if (alive) setLabels(next) }, () => undefined)
+    return () => { alive = false }
+  }, [])
+  return labels
+}
+
+/**
+ * The model label of a card from the workflow runs it draws with, without
+ * repeating a family that several of its graphs share.
+ * @param runs - workflow run names (`CARD_WORKFLOW_RUNS`).
+ * @param labels - labels by run name.
+ * @returns the label, or undefined when none of the graphs gives one.
+ */
+function modelLabelOfRuns(runs: readonly string[], labels: Readonly<Record<string, string>>): string | undefined {
+  const names: string[] = []
+  for (const run of runs) {
+    const label = labels[run]
+    if (label === undefined) continue
+    for (const name of label.split(' · ')) if (name !== '' && !names.includes(name)) names.push(name)
+  }
+  return names.length === 0 ? undefined : names.join(' · ')
+}
 
 /** The key of a catalog text, as the page's translator takes it. */
 const catalogKey = (name: string): ComfyLocaleKey => name as ComfyLocaleKey
@@ -69,18 +107,20 @@ interface HomeCardActions {
  * kind's own — a flow prepares the composer, a model opens its form, an
  * uploaded workflow its panel page.
  */
-function HomeCard({ entry, tall, order, custom, actions }: {
+function HomeCard({ entry, tall, order, custom, actions, labels }: {
   entry: HomeEntry
   tall: boolean
   order: number
   custom: ReadonlyMap<string, CustomWorkflow>
   actions: HomeCardActions
+  labels: ModelLabels
 }) {
   let cover: ReactNode
   let title: string
   let hint: string
   let onClick: () => void
   let workflow: CustomWorkflow | undefined
+  let model: string | undefined
   if (entry.kind === 'flow') {
     const card = CARD_BY_ID.get(entry.id)
     if (card === undefined) return null
@@ -94,6 +134,7 @@ function HomeCard({ entry, tall, order, custom, actions }: {
     title = translate(card.title)
     hint = translate(card.hint)
     onClick = () => { actions.onCard(card.id) }
+    model = modelLabelOfRuns(CARD_WORKFLOW_RUNS[card.id], labels.workflows)
   } else if (entry.kind === 'model') {
     const template = templateById(entry.id)
     if (template === undefined) return null
@@ -105,6 +146,7 @@ function HomeCard({ entry, tall, order, custom, actions }: {
     title = translate(catalogKey(template.titleKey))
     hint = translate(catalogKey(template.descriptionKey))
     onClick = () => { actions.onTemplate(template) }
+    model = modelLabelOfRuns(template.runs.flatMap(step => 'action' in step ? [TEMPLATE_ACTION_RUN[step.action] ?? step.action] : []), labels.workflows)
   } else {
     workflow = custom.get(entry.id)
     if (workflow === undefined) return null
@@ -120,6 +162,7 @@ function HomeCard({ entry, tall, order, custom, actions }: {
     title = own.title
     hint = own.description
     onClick = () => { actions.onCustom(own) }
+    model = labels.custom[own.id]
   }
   const face = (
     <button
@@ -130,6 +173,9 @@ function HomeCard({ entry, tall, order, custom, actions }: {
     >
       {cover}
       <span className={css.actionShade} aria-hidden="true" />
+      {model !== undefined && model !== '' && (
+        <span className={css.modelBadge} title={translate('imagine.workflowModel', { model })}>{model}</span>
+      )}
       <span className={css.actionCopy}>
         <span className={css.actionTitle}>{title}</span>
         {/*
@@ -167,10 +213,11 @@ function columnsOf(block: readonly HomeEntry[]): { entry: HomeEntry; order: numb
 }
 
 /** One block of the home grid: the studio's cards, or the user's own workflows. */
-function HomeBlock({ entries, custom, actions, tall, onAdd }: {
+function HomeBlock({ entries, custom, actions, labels, tall, onAdd }: {
   entries: readonly HomeEntry[]
   custom: ReadonlyMap<string, CustomWorkflow>
   actions: HomeCardActions
+  labels: ModelLabels
   /** Whether the second card is the tall one (the top of the middle column). */
   tall: boolean
   /** The way to add an uploaded workflow, shown at the end of the personal block. */
@@ -190,6 +237,7 @@ function HomeBlock({ entries, custom, actions, tall, onAdd }: {
               order={order}
               custom={custom}
               actions={actions}
+              labels={labels}
             />
           ))}
           {/*
@@ -229,6 +277,7 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
   onAdd: () => void
 }) {
   const [filter, setFilter] = useState<HomeFilter>(storedHomeFilter)
+  const labels = useWorkflowModelLabels()
   const byId = useMemo(() => new Map(custom.map(workflow => [workflow.id, workflow])), [custom])
   const entries = useMemo(() => filterHome(homeOrder(custom), filter), [custom, filter])
   const { fixed, own } = useMemo(() => splitHome(entries), [entries])
@@ -253,7 +302,7 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
           </button>
         ))}
       </div>
-      <HomeBlock entries={fixed} custom={byId} actions={actions} tall />
+      <HomeBlock entries={fixed} custom={byId} actions={actions} labels={labels} tall />
       {showOwn && (
         <>
           {/*
@@ -262,7 +311,7 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
             * line and one below it.
             */}
           <div className={css.ownDivider} role="separator" aria-hidden="true" />
-          <HomeBlock entries={own} custom={byId} actions={actions} tall={false} onAdd={filter === 'all' ? onAdd : undefined} />
+          <HomeBlock entries={own} custom={byId} actions={actions} labels={labels} tall={false} onAdd={filter === 'all' ? onAdd : undefined} />
         </>
       )}
     </>

@@ -72,6 +72,43 @@ export const CARD_MOTION: Partial<Record<JobCardId, string>> = {
 export type JobCardId = (typeof CARD_COVERS)[number]['id']
 
 /**
+ * The configured workflow runs each card draws with, for the model label on
+ * its cover. A run name is the key the runner loads the graph under
+ * (`WORKFLOW_ROWS` in workflow-fields.ts); a card without a model (frames are
+ * cut with ffmpeg) has none.
+ */
+export const CARD_WORKFLOW_RUNS: Readonly<Record<JobCardId, readonly string[]>> = {
+  generate: ['generate'],
+  remix: ['edit'],
+  style: ['edit'],
+  video: ['video', 'videoChain'],
+  objectSwap: ['objectSwap', 'objectSwapRemove', 'objectSwapBackground', 'objectSwapAdd', 'objectSwapAddPhoto'],
+  swapPerson: ['swapPerson', 'swapPersonNoLipSync'],
+  relight: ['relight'],
+  recreate: ['recreateFrame', 'recreateVideo', 'video'],
+  regenerate: ['regenerateDetail'],
+  compose: ['compose'],
+  loop: ['loopVideo', 'loopChain'],
+  bg: ['removeBackground'],
+  frames: [],
+  upscale: ['upscaleImage', 'upscaleVideo', 'upscaleVideoLong'],
+  music: ['generateMusic'],
+  voice: ['changeVoice'],
+  tts: ['tts'],
+  clip: ['videoOnSong', 'generate', 'generateMusic'],
+}
+
+/** The workflow run a ready-made model's action draws with. */
+export const TEMPLATE_ACTION_RUN: Readonly<Record<string, string>> = {
+  generate: 'generate',
+  remix: 'edit',
+  bg: 'removeBackground',
+  video: 'video',
+  loop: 'loopVideo',
+  compose: 'compose',
+}
+
+/**
  * The composer mode each card's panel opens in.
  *
  * A card used to go through a chain of branches (`startJobCard`) that also
