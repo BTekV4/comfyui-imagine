@@ -1018,6 +1018,14 @@ export async function fetchComfyServer(): Promise<ComfyServerStatus> {
 }
 
 /**
+ * The LoRA files ComfyUI has installed (GET /comfy-imagine/loras).
+ * @returns the file list as ComfyUI names it.
+ */
+export async function fetchComfyLoras(): Promise<{ loras: string[] }> {
+  return await getJson<{ loras: string[] }>('/comfy-imagine/loras', 'ComfyUI LoRAs')
+}
+
+/**
  * Restart ComfyUI with the deployment's own command (POST /comfy-imagine/server/restart).
  *
  * The host answers once the command has exited; whether the server is back is

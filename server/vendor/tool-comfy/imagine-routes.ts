@@ -209,6 +209,22 @@ const serverRoute: Route = async (req, res, { ctx }) => {
   }
 }
 
+/**
+ * Every LoRA file ComfyUI has installed: the file list of the standard
+ * LoraLoader combo, so the settings page shows the real inventory instead of
+ * asking the owner to type the tag by hand.
+ */
+const lorasRoute: Route = async (req, res, { ctx }) => {
+  if (!allowOnly(req, res, "GET", "HEAD")) return
+  try {
+    const loras = [...(await ctx.comfy.nodeOptions("LoraLoader", "lora_name") ?? [])]
+      .sort((a, b) => a.localeCompare(b))
+    sendJson(res, 200, { loras })
+  } catch (error: unknown) {
+    sendJson(res, 502, { error: error instanceof Error ? error.message : message("comfy.unreachable") })
+  }
+}
+
 /** Restart ComfyUI with the configured command. */
 const serverRestartRoute: Route = async (req, res, { ctx }) => {
   if (!allowOnly(req, res, 'POST')) return
@@ -616,6 +632,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   settings: settingsRoute,
   server: serverRoute,
   'server/restart': serverRestartRoute,
+  loras: lorasRoute,
   clip: clipRoute,
   sight: sightRoute,
   title: titleRoute,

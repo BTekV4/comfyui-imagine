@@ -11,34 +11,40 @@
   min-height: 0;
   overflow: auto;
   color: var(--imagine-ink);
+  background:
+    radial-gradient(900px 320px at 12% -8%, rgb(255 255 255 / 0.05), transparent 70%),
+    radial-gradient(700px 280px at 92% 0%, rgb(122 170 255 / 0.05), transparent 72%);
 }
 
 .body {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 6px 24px 24px;
-  max-width: 1040px;
+  padding: 22px 28px 30px;
+  max-width: 1000px;
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   padding-top: 4px;
 }
 
 .title {
   margin: 0;
-  font-size: 19px;
+  font-size: 26px;
   font-weight: 650;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
 }
 
 .subtitle {
   margin: 0;
+  max-width: 680px;
   color: var(--imagine-muted);
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .endpoint {
@@ -51,17 +57,24 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px 18px;
-  background: var(--imagine-surface);
+  gap: 10px;
+  padding: 18px 20px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.022), transparent 120px), var(--imagine-surface);
   border: 1px solid var(--imagine-line);
   border-radius: var(--imagine-radius-card);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset;
+  transition: border-color 0.15s ease;
+}
+
+.section:hover {
+  border-color: var(--imagine-line-2);
 }
 
 .sectionTitle {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 650;
+  letter-spacing: -0.1px;
 }
 
 .subTitle {
@@ -76,7 +89,8 @@
 .running {
   margin: 0;
   color: var(--imagine-muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .running code {
@@ -142,13 +156,31 @@
 .filter {
   box-sizing: border-box;
   width: 100%;
-  padding: 7px 9px;
+  padding: 9px 11px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--imagine-ink);
   background: var(--imagine-chip);
-  border: 1px solid var(--imagine-line);
-  border-radius: var(--imagine-radius-sm);
+  border: 1px solid var(--imagine-line-2);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.select:hover,
+.textarea:hover,
+.input:hover,
+.filter:hover {
+  border-color: var(--imagine-line-3);
+}
+
+.select:focus,
+.textarea:focus,
+.input:focus,
+.filter:focus {
+  outline: none;
+  border-color: var(--imagine-line-4);
+  background: var(--imagine-chip-on);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.07);
 }
 
 .textarea {
@@ -258,21 +290,40 @@
 .buttonPrimary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 8px 14px;
   font: inherit;
   font-size: 12.5px;
+  font-weight: 550;
   color: var(--imagine-ink);
   background: var(--imagine-chip);
-  border: 1px solid var(--imagine-line);
-  border-radius: var(--imagine-radius-sm);
+  border: 1px solid var(--imagine-line-2);
+  border-radius: 10px;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--imagine-chip-on);
+  border-color: var(--imagine-line-3);
+}
+
+.button:active:not(:disabled),
+.buttonPrimary:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .buttonPrimary {
   color: var(--imagine-ink-fg);
   background: var(--imagine-focus);
   border-color: transparent;
+  font-weight: 650;
+}
+
+.buttonPrimary:hover:not(:disabled) {
+  background: #e2e2e2;
 }
 
 .button:disabled,
@@ -374,18 +425,29 @@
 .footer {
   position: sticky;
   bottom: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 10px 24px;
-  background: var(--imagine-surface);
+  padding: 11px 28px;
+  background: rgb(20 20 20 / 0.86);
   border-top: 1px solid var(--imagine-line);
+  backdrop-filter: blur(14px);
 }
 
 @media (max-width: 640px) {
   .body {
-    padding: 4px 14px 20px;
+    padding: 16px 14px 22px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .section {
+    padding: 15px 15px;
+    border-radius: 14px;
   }
 
   .footer {
@@ -401,35 +463,45 @@
   }
 }
 
-/* The settings page tabs: one row that scrolls horizontally when they do not
-   fit, instead of wrapping and stealing height. */
+/* The settings page tabs: a segmented control that scrolls horizontally when
+   it does not fit, instead of wrapping and stealing height. */
 .tabBar {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 2px;
   overflow-x: auto;
-  padding: 4px 0 10px;
-  border-bottom: 1px solid var(--imagine-line);
-  margin-bottom: 14px;
+  padding: 4px;
+  margin-bottom: 2px;
+  background: var(--imagine-chip);
+  border: 1px solid var(--imagine-line);
+  border-radius: 13px;
   scrollbar-width: none;
 }
 .tabBar::-webkit-scrollbar { display: none; }
 .tabBarButton, .tabBarOn {
   flex: 0 0 auto;
-  border: 1px solid var(--imagine-line);
+  border: 1px solid transparent;
   background: transparent;
-  color: inherit;
-  border-radius: var(--imagine-radius-pill);
-  padding: 7px 14px;
+  color: var(--imagine-muted);
+  border-radius: 9px;
+  padding: 7px 15px;
   font: inherit;
   font-size: 13px;
+  font-weight: 550;
   cursor: pointer;
-  opacity: 0.7;
   white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.tabBarButton:hover {
+  color: var(--imagine-ink);
+  background: var(--imagine-hover);
 }
 .tabBarOn {
-  opacity: 1;
+  color: var(--imagine-ink);
   background: var(--imagine-surface);
-  border-color: var(--imagine-accent);
+  border-color: var(--imagine-line-2);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
 }
 
 /* The language: a single row at the top of the settings, always visible. */
