@@ -449,10 +449,10 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
         >
           {translate('imagine.clearChat')}
         </button>
-        {/* The phone's Expand: there the bar above the canvas is not drawn. */}
+        {/* Expand, in the bar above the canvas, brings the column back. */}
         <button
           type="button"
-          className={`${css.iconBtn} ${css.chatHideNarrow}`}
+          className={`${css.iconBtn} ${css.chatHide}`}
           aria-label={translate('imagine.hideChat')}
           title={translate('imagine.hideChat')}
           onClick={onHideChat}
