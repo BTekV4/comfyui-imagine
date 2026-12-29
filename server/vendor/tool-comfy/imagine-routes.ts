@@ -34,7 +34,7 @@ import { readProjectTitle } from './project-title.ts'
 import type { WorkflowChange } from './workflow-edit.ts'
 import type { ImagineSettingsView, WorkflowDetail } from '../../../shared/imagine-settings-view.ts'
 import { WORKFLOW_KEYS } from './workflow-fields.ts'
-import { modelLabelOfGraph, modelLabelOfName } from './model-label.ts'
+import { modelLabelOfGraph } from './model-label.ts'
 import { listCustomWorkflows, readCustomGraph } from './custom-workflows.ts'
 import type { LoadedWorkflow } from './index.ts'
 import type { ImagineJobView, ImagineSettingOp } from '../../../shared/imagine-types.ts'
@@ -213,7 +213,7 @@ const serverRoute: Route = async (req, res, { ctx }) => {
 }
 
 /** The model each active workflow draws with, for the cards' cover labels. */
-const workflowModelsRoute: Route = async (req, res, { workflows, speak }) => {
+const workflowModelsRoute: Route = async (req, res, { workflows }) => {
   if (!allowOnly(req, res, 'GET', 'HEAD')) return
   const labels: Record<string, string> = {}
   const graphs = workflows as unknown as Record<string, LoadedWorkflow | Record<string, LoadedWorkflow> | undefined>
@@ -231,10 +231,6 @@ const workflowModelsRoute: Route = async (req, res, { workflows, speak }) => {
       if (current === undefined) labels[run] = label
       else if (!current.split(' · ').includes(label)) labels[run] = `${current} · ${label}`
     }
-  }
-  if (speak?.model !== undefined) {
-    const label = modelLabelOfName(speak.model)
-    if (label !== undefined) labels['tts'] = label
   }
   const custom: Record<string, string> = {}
   for (const meta of await listCustomWorkflows()) {

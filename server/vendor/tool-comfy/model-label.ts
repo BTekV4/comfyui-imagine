@@ -94,6 +94,7 @@ export function modelLabelOfGraph(graph: ComfyGraph): string | undefined {
     const name = modelNameOfFile(file)
     if (name !== '' && !names.includes(name)) names.push(name)
   }
+  if (Object.values(graph).some(node => node.class_type === 'ImagineTextToSpeech')) names.push('Piper')
   return names.length === 0 ? undefined : names.join(' · ')
 }
 

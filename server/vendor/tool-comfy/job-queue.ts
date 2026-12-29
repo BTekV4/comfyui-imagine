@@ -15,30 +15,6 @@ import type {
 import { message } from '../../src/messages.ts'
 
 /**
- * Where a `speak` job reads its text out loud: an OpenAI-shaped speech
- * endpoint that answers with the audio bytes themselves.
- */
-export interface SpeakTarget {
-  readonly baseURL: string
-  readonly model: string
-  readonly voice: string
-  /** The container the service is asked for; the service rejects what it cannot encode. */
-  readonly format: string
-  /**
-   * The ASR model a `voice` job transcribes the track with.
-   *
-   * Absent, the deployment's default Whisper (`whisper-large-v3-turbo`).
-   */
-  readonly asrModel?: string
-  /**
-   * `tts` when the `voice` action itself goes through this service —
-   * transcribe the track, read it back out — instead of the ComfyUI RVC graph.
-   * Absent (or `rvc`), the graph stays the voice changer.
-   */
-  readonly voiceChange?: 'tts' | 'rvc'
-}
-
-/**
  * One in-flight or finished Imagine job: the fields the page reads
  * ({@link ImagineJobFields}, shared) and the ones only the runner uses.
  */

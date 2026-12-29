@@ -28,7 +28,7 @@ import { ComfyError, newMetaBatchId, type ComfyGraph } from '../comfyui/index.ts
 import { imageInputNode, promptNode, seedNode, sizeNode, videoInputNode } from '../comfyui/graph.ts'
 import { dataPath } from '../home-paths/index.ts'
 import { programDirFrom } from '../../src/boot-env.ts'
-import { list, number, object, oneOf, string, type Check } from '../../src/config-schema.ts'
+import { list, number, object, string, type Check } from '../../src/config-schema.ts'
 import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, kindOf, pixelsOfVideoBytes } from './gallery.ts'
 import { resumeUnfinishedStories } from './imagine-jobs.ts'
 import type { RegionEdges } from './region-mask.ts'
@@ -317,39 +317,13 @@ export interface WorkflowExtras {
   voices?: readonly string[]
 }
 
-/** Plugin config: the workflows, the speech service and the media output directory. */
+/** Plugin config: the workflows and the media output directory. */
 export interface Config {
   /**
    * One entry per workflow (the rows of `workflow-fields.ts`, where each is
    * described); an absent entry leaves its action unconfigured.
    */
   workflows?: WorkflowEntries
-  /**
-   * Where a `speak` job reads its text out loud. Absent when the deployment
-   * has no speech service, in which case the action reports that it is not
-   * configured instead of queueing work that cannot run.
-   */
-  tts?: {
-    /** Base of the OpenAI-shaped speech API; `/audio/speech` is appended. */
-    baseURL: string
-    /** The service's model id. */
-    model: string
-    /** The speaker the service was built with. */
-    voice: string
-    /** Container asked for, one of `mp3`, `wav`, `flac`, `opus`, `aac`. */
-    format: 'mp3' | 'wav' | 'flac' | 'opus' | 'aac'
-    /**
-     * The ASR model a `voice` job transcribes its track with; absent, the
-     * service's own default Whisper.
-     */
-    asrModel?: string
-    /**
-     * `tts` sends the whole `voice` action through this service instead of the
-     * ComfyUI RVC graph: the track is transcribed and read back out. Absent
-     * (or `rvc`), the graph stays the voice changer.
-     */
-    voiceChange?: 'tts' | 'rvc'
-  }
   /**
    * The person the studio draws, as a JSON file: the identity paragraph the
    * prompts start with. Absent, the studio uses a neutral default and every
@@ -397,20 +371,6 @@ function workflowCheck(fields: Readonly<Record<string, FieldSpec>>): Check {
 
 const configCheck = object({
   workflows: object(Object.fromEntries(WORKFLOW_ROWS.map(row => [row.config, workflowCheck(row.fields)]))),
-  /*
-   * Where a `speak` job reads its text out loud. The service offers one voice
-   * and takes the OpenAI speech fields; `format` is asked for explicitly
-   * because the same request without it answers with a WAV several times the
-   * size of the mp3. Optional: absent, the action says it is not configured.
-   */
-  tts: object({
-    baseURL: string({ min: 1 }),
-    model: string({ min: 1 }),
-    voice: string({ min: 1 }),
-    format: oneOf(['mp3', 'wav', 'flac', 'opus', 'aac']),
-    asrModel: string({ min: 1 }),
-    voiceChange: oneOf(['tts', 'rvc']),
-  }, { optional: true }),
   persona: object({ path: string({ min: 1 }) }, { optional: true }),
   outputDir: string({ min: 1 }),
 })
@@ -1443,7 +1403,7 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
     handler: imagineHandler({
       ctx, inventory, applyWorkflow: applyKeyed, addLora, removeLora: removeLoraOf, lorasOf, tuneLora,
       restoreWorkflow: async key => ({ restored: (await restoreDefault(key)).restored }),
-      workflows: imagineWorkflows, outputDir, settings: settingsSurface, speak: config.tts,
+      workflows: imagineWorkflows, outputDir, settings: settingsSurface,
       ...host.agent === undefined ? {} : { agent: host.agent },
     }),
   })
