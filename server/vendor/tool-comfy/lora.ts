@@ -187,6 +187,20 @@ export function setLoraStrength(graph: ComfyGraph, node: string, strength: numbe
 }
 
 /**
+ * The same LoRA in a card's other recipe: the node with the same id when it
+ * loads the same file, else the first one that does. The two graphs start as
+ * copies, but a LoRA added to each has an id of its own.
+ * @param graph - the other recipe's graph.
+ * @param lora - the LoRA as the first recipe has it.
+ * @returns the node's id, or undefined when that recipe does not load it (the
+ *   distillation LoRA is only in the fast one).
+ */
+export function twinLora(graph: ComfyGraph, lora: LoraInGraph): string | undefined {
+  const same = listLoras(graph).filter(entry => entry.loraName === lora.loraName)
+  return (same.find(entry => entry.node === lora.node) ?? same[0])?.node
+}
+
+/**
  * Take a LoRA out, handing its consumers the model it was reading. Changed in
  * place, like {@link insertLora}.
  * @param graph - the workflow, changed in place.

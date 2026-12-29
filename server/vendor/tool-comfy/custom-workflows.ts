@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { rmWithRetry } from '../retry-fs/index.ts'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { serialized, writeFileAtomic } from '../atomic-write/index.ts'
 import { dataPath } from '../home-paths/index.ts'
 import { coverTypeOfBytes } from '../../../shared/cover-kinds.ts'
@@ -78,6 +78,18 @@ export function customGraphFile(path: string): string | undefined {
   if (!isCustomPath(path)) return undefined
   const id = path.slice(CUSTOM_PREFIX.length)
   return isCustomId(id) ? join(customDir(id), 'graph.json') : undefined
+}
+
+/**
+ * The quality graph's file behind the same path, for a card that ships both
+ * recipes. The path only: the file may not be there.
+ * @param path - the path or key.
+ * @returns `<data>/custom-workflows/<id>/graph_quality.json`, or undefined as
+ *   for {@link customGraphFile}.
+ */
+export function customHighGraphFile(path: string): string | undefined {
+  const file = customGraphFile(path)
+  return file === undefined ? undefined : join(dirname(file), 'graph_quality.json')
 }
 
 /**
