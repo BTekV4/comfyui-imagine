@@ -17,7 +17,7 @@ import { isComfyLink } from './high-inputs.ts'
 import { isCustomPath, readCustomGraph } from './custom-workflows.ts'
 import type { WorkflowCard, WorkflowInventory, WorkflowSummary } from './imagine-chat.ts'
 import type { LoadedWorkflow } from './index.ts'
-import { insertLora, listLoras, removeLora, setLoraStrength, type LoraInGraph, type LoraRequest } from './lora.ts'
+import { insertLora, listLoras, removeLora, setLoraStrength, twinLora, type LoraInGraph, type LoraRequest } from './lora.ts'
 import {
   editWorkflowFile, listWorkflowFields, patchWorkflow, planWorkflowPatch, replaceGraphInPlace, stalePins,
   summariseWorkflow, type WorkflowChange,
@@ -76,8 +76,19 @@ export interface GraphRestore {
   readonly graph: ComfyGraph
 }
 
+/** One LoRA edit: put one in, change the strength of a node, or take it out. */
+export type LoraChange =
+  | { readonly add: LoraRequest }
+  | { readonly tune: string; readonly strength: number }
+  | { readonly remove: string }
+
 /** The graph-edit step every route uses; see {@link graphEditor}. */
 export interface GraphEditor {
+  /**
+   * Edit one LoRA in a workflow and in its quality recipes. Answers with the
+   * edit of the file asked for, and the LoRA's node there.
+   */
+  readonly editLora: (file: string, change: LoraChange) => Promise<GraphEdit & { node: string }>
   /**
    * Change one graph file (checked, backed up, written by rename) and every
    * loaded workflow read from it. In a packaged app the file written is the
@@ -110,9 +121,14 @@ export interface GraphEditor {
  * @param holders - every loaded graph with its file, read at each write.
  * @param overlay - where this installation reads and writes its graphs: the
  *   program's files, or the user's copies of them (`workflow-overlay.ts`).
- * @returns the edit step, the adopt step and the restore step.
+ * @param highOf - the quality recipes of the workflow stored in a file.
+ * @returns the edit step, the LoRA step, the adopt step and the restore step.
  */
-export function graphEditor(holders: () => Iterable<GraphHolder>, overlay: WorkflowOverlay = writableOverlay): GraphEditor {
+export function graphEditor(
+  holders: () => Iterable<GraphHolder>,
+  overlay: WorkflowOverlay = writableOverlay,
+  highOf: (file: string) => readonly GraphHolder[] = () => [],
+): GraphEditor {
   const adopt = (file: string, graph: ComfyGraph): void => {
     const target = resolve(file)
     for (const holder of holders()) {
@@ -140,7 +156,41 @@ export function graphEditor(holders: () => Iterable<GraphHolder>, overlay: Workf
     adopt(file, graph)
     return { restored: true, graph }
   }
-  return { edit, adopt, restore }
+  const editLora = async (file: string, change: LoraChange): Promise<GraphEdit & { node: string }> => {
+    let lora: LoraInGraph | undefined
+    const done = await edit(file, (stored) => {
+      if ('add' in change) {
+        const { graph, node } = insertLora(stored, change.add)
+        lora = listLoras(graph).find(entry => entry.node === node)
+        return graph
+      }
+      const node = 'tune' in change ? change.tune : change.remove
+      lora = listLoras(stored).find(entry => entry.node === node)
+      return 'tune' in change ? setLoraStrength(stored, node, change.strength) : removeLora(stored, node)
+    })
+    const edited = lora
+    if (edited === undefined) return { ...done, node: '' }
+    /*
+     * The pages show the fast recipe only: without this a LoRA taken out there
+     * came back with «Quality». A recipe that does not load the LoRA is left
+     * alone by a tune or a removal, and one that already does is tuned by an
+     * add instead of loading it twice.
+     */
+    for (const high of highOf(file)) {
+      const twin = twinLora(high.loaded.graph, edited)
+      if ('add' in change) {
+        await edit(high.file, stored => twin === undefined
+          ? insertLora(stored, change.add).graph
+          : setLoraStrength(stored, twin, edited.strength))
+      } else if (twin !== undefined) {
+        await edit(high.file, stored => 'tune' in change
+          ? setLoraStrength(stored, twin, change.strength)
+          : removeLora(stored, twin))
+      }
+    }
+    return { ...done, node: edited.node }
+  }
+  return { edit, editLora, adopt, restore }
 }
 
 /** A LoRA edit's answer: the backup and the LoRAs the graph now carries. */
@@ -295,17 +345,13 @@ export function workflowInventory(
    * keeps a backup and updates every loaded copy. The strength is the only
    * thing about a LoRA worth changing once it is in, and goes the same way.
    */
-  const loraEdit = async (key: string, change: (graph: ComfyGraph) => ComfyGraph): LoraEdit => {
-    const entry = entryOf(key)
-    const { backup, graph } = await editor.edit(entry.file, change)
+  const loraEdit = async (key: string, change: LoraChange): LoraEdit => {
+    const { backup, graph } = await editor.editLora(entryOf(key).file, change)
     return { backup, loras: listLoras(graph) }
   }
-  const addLora = (key: string, request: LoraRequest): LoraEdit =>
-    loraEdit(key, graph => insertLora(graph, request).graph)
-  const removeLoraOf = (key: string, node: string): LoraEdit =>
-    loraEdit(key, graph => removeLora(graph, node))
-  const tuneLora = (key: string, node: string, strength: number): LoraEdit =>
-    loraEdit(key, graph => setLoraStrength(graph, node, strength))
+  const addLora = (key: string, request: LoraRequest): LoraEdit => loraEdit(key, { add: request })
+  const removeLoraOf = (key: string, node: string): LoraEdit => loraEdit(key, { remove: node })
+  const tuneLora = (key: string, node: string, strength: number): LoraEdit => loraEdit(key, { tune: node, strength })
   /** Whether this workflow's copy exists: the program's file is not the one in use. */
   const overriddenOf = (key: string): boolean => {
     const entry = workflowOfKey(key)

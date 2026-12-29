@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ComfyError, type ComfyGraph } from '../comfyui/index.ts'
-import { customGraphFile, isCustomPath } from './custom-workflows.ts'
+import { customGraphFile, customHighGraphFile, isCustomPath } from './custom-workflows.ts'
 import { finite, isPlainObject } from './guards.ts'
 import { isHighInputValue, migrateRetiredPika, type HighInput } from './high-inputs.ts'
 import { detectRefBranch } from './ref-branch.ts'
@@ -362,6 +362,40 @@ export function loadWorkflows(
     ...Object.keys(high).length === 0 ? {} : { high },
   }
   return { rows, byRun, holders, gaps }
+}
+
+/**
+ * The quality recipes of the workflow stored in one file: the `pathHigh` of
+ * every entry that reads it, and the personal card's own second graph. An edit
+ * that has to hold for both recipes finds the others here.
+ * @param file - the main graph's file.
+ * @param rows - the configured rows.
+ * @param holders - every configured graph with its file.
+ * @param high - the quality graphs by run name, or by card key.
+ * @returns each quality graph once, never the file itself.
+ */
+export function highRecipesOf(
+  file: string,
+  rows: readonly LoadedRow[],
+  holders: readonly GraphHolder[],
+  high: Readonly<Record<string, LoadedWorkflow>>,
+): readonly GraphHolder[] {
+  const target = resolve(file)
+  const out = new Map<string, GraphHolder>()
+  const add = (holder: GraphHolder | undefined): void => {
+    if (holder !== undefined && resolve(holder.file) !== target) out.set(resolve(holder.file), holder)
+  }
+  for (const row of rows) {
+    const loaded = high[row.run]
+    if (loaded === undefined || row.path === undefined || row.path === '') continue
+    if (resolve(workflowFile(row.path)) === target) add(holders.find(holder => holder.loaded === loaded))
+  }
+  for (const [key, loaded] of Object.entries(high)) {
+    const main = customGraphFile(key)
+    const second = customHighGraphFile(key)
+    if (main !== undefined && second !== undefined && resolve(main) === target) add({ file: second, loaded })
+  }
+  return [...out.values()]
 }
 
 /**
