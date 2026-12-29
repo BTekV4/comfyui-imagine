@@ -7,8 +7,8 @@
  * @module ChatColumn
  */
 
-import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { IconPanelLeftOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { IconCheck, IconCopyOutlineRegular, IconPanelLeftOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
 import { Still } from './Still.tsx'
 import { THUMB_SMALL, THUMB_TILE, thumbUrlOf } from './gallery-api.ts'
 import { setupPackUnverified, type ImagineJobView as ImagineJob, type MediaFileRef } from '../../../shared/imagine-types.ts'
@@ -45,6 +45,33 @@ function FileChip({ file, className, thumbClassName, size, picked, onOpen }: {
       {file.kind === 'audio'
         ? <AudioMark className={css.audioThumb} />
         : <Still className={thumbClassName} src={thumbUrlOf(file.name, size)} />}
+    </button>
+  )
+}
+
+/** Copies a line's text, turning into a check mark for a moment after. */
+function CopyMessageButton({ text }: { readonly text: string }) {
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | undefined>(undefined)
+  useEffect(() => () => { window.clearTimeout(timerRef.current) }, [])
+  const copy = (): void => {
+    if (navigator.clipboard?.writeText === undefined) return
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true)
+      window.clearTimeout(timerRef.current)
+      timerRef.current = window.setTimeout(() => { setCopied(false) }, 1500)
+    }, () => undefined)
+  }
+  const label = copied ? translate('imagine.messageCopied') : translate('imagine.copyMessage')
+  return (
+    <button
+      type="button"
+      className={css.msgBtn}
+      aria-label={label}
+      title={label}
+      onClick={copy}
+    >
+      {copied ? <IconCheck size={12} /> : <IconCopyOutlineRegular size={12} />}
     </button>
   )
 }
@@ -527,6 +554,7 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
             */}
             <span className={css.chatMeta}>
               <span className={css.chatTimestamp}>{clockStamp(message.createdAt)}</span>
+              {message.text.length > 0 && <CopyMessageButton text={message.text} />}
               {message.role === 'user' && (
                 <button
                   type="button"
