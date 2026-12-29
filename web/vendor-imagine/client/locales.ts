@@ -468,6 +468,7 @@ export const en = {
   "imagine.moreModes": "More ways",
   "imagine.resizeChat": "Resize the chat",
   "imagine.hideChat": "Hide the chat",
+  "imagine.showChat": "Show the chat",
   "imagine.deleteMessage": "Delete this message",
   "imagine.copyMessage": "Copy this message",
   "imagine.messageCopied": "Copied",

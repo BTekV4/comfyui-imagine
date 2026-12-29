@@ -1,5 +1,5 @@
 /**
- * The project's chat column: its controls, the runs in flight, the
+ * The project's chat column (its controls are in StageHeader): the runs in flight, the
  * conversation with the model's thinking, a workflow change on offer, the
  * reading in progress and the docked composer.
  *
@@ -8,7 +8,7 @@
  */
 
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { IconCheck, IconCopyOutlineRegular, IconPanelLeftOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
+import { IconCheck, IconCopyOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
 import { Still } from './Still.tsx'
 import { THUMB_SMALL, THUMB_TILE, thumbUrlOf } from './gallery-api.ts'
 import { setupPackUnverified, type GalleryItem, type ImagineJobView as ImagineJob, type MediaFileRef } from '../../../shared/imagine-types.ts'
@@ -239,8 +239,6 @@ interface ChatColumnProps {
   readonly onChooseFrame: (scanId: string, name: string) => void
   /** The block was closed with "Cancel": it stays closed for that set. */
   readonly onDismissChoose: (scanId: string) => void
-  readonly onClearChat: () => void
-  readonly onHideChat: () => void
   readonly onRetry: (text: string) => void
   readonly onDeleteMessage: (ids: readonly string[]) => void
   readonly onApplyProposal: () => void
@@ -410,7 +408,7 @@ function ReadingTrace({ trace, reading, onStop }: {
 export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
   const {
     project, gallery, picked, ownLive, reading, busy, trace, proposal, pending, onConfirm, choose, composer, onOpenFile,
-    onClearChat, onHideChat, onRetry, onDeleteMessage, onApplyProposal, onCancelProposal, onStopReading, onStopJob, onApproveSetup,
+    onRetry, onDeleteMessage, onApplyProposal, onCancelProposal, onStopReading, onStopJob, onApproveSetup,
     onChooseFrame, onDismissChoose, onResizeStart,
   } = props
   /** How long the trace is: a new line moves the column down, a token does not. */
@@ -434,32 +432,6 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
 
   return (
     <div className={css.chatCol} data-imagine-chat>
-      {/*
-      * The column's own controls: empty it, or put it away. They sit
-      * above the conversation rather than in the studio's top bar,
-      * where a bin next to the project title reads as "delete the
-      * project".
-      */}
-      <div className={css.chatHead}>
-        <button
-          type="button"
-          className={css.chatHeadBtn}
-          disabled={project.messages.length === 0}
-          onClick={onClearChat}
-        >
-          {translate('imagine.clearChat')}
-        </button>
-        {/* Expand, in the bar above the canvas, brings the column back. */}
-        <button
-          type="button"
-          className={`${css.iconBtn} ${css.chatHide}`}
-          aria-label={translate('imagine.hideChat')}
-          title={translate('imagine.hideChat')}
-          onClick={onHideChat}
-        >
-          <IconPanelLeftOutlineRegular size={16} />
-        </button>
-      </div>
       {/*
        * What is running, where the user is looking.
        *

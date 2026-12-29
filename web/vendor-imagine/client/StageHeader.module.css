@@ -85,8 +85,53 @@
 
 .stageTop[data-canvas-hidden] .headCanvasLeft { display: none; }
 
-/* Expand: no chat column to line up with, so File/Canvas follow the title. */
-.stageTop[data-chat-hidden] .headCanvasLeft { position: static; transform: none; }
+/*
+ * The chat's buttons end where its column does. The box spans the column and
+ * lets the pointer through, so it never covers the rail toggle beside them.
+ */
+.headChat {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: var(--imagine-chat-w, 360px);
+  padding-right: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.headChat > * { pointer-events: auto; }
+
+.canvasTopGroup .chatBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 28px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.chatBtn:disabled { opacity: 0.4; cursor: default; }
+
+/* The save notice stops before them. */
+.stageTop:has(.headChat) .syncFailed { max-width: calc(var(--imagine-chat-w, 360px) - 190px); }
+
+/* Canvas away: the chat is the whole page, its button beside "Show canvas". */
+.stageTop[data-canvas-hidden] .headChat { left: auto; right: 56px; width: auto; padding: 0; }
+
+/* Chat away: no column to line up with, so "Show chat" and File/Canvas follow
+   each other from the left edge. */
+.stageTop[data-chat-hidden] .headChat,
+.stageTop[data-chat-hidden] .headCanvasLeft { position: static; width: auto; padding: 0; transform: none; }
+.stageTop[data-chat-hidden] .headCanvasLeft { margin-right: auto; }
+.stageTop[data-chat-hidden] .syncFailed,
+.stageTop[data-canvas-hidden] .syncFailed { max-width: none; }
 
 /* The title stays over the chat column and never runs under File/Canvas. */
 .stageTop:has(.headCanvasLeft) .projectTitle {
@@ -156,6 +201,16 @@
      */
     margin-right: auto;
   }
+
+  /* On a project the way home stays beside the toggle: at the far end it was
+     under the canvas's own buttons. */
+  .stageTop:has(.headChat) .railToggle { margin-right: 0; }
+  .stageTop:has(.headChat) .syncFailed { max-width: calc(var(--imagine-chat-w, 360px) - 200px); }
+  .stageTop[data-chat-hidden] .syncFailed,
+  .stageTop[data-canvas-hidden] .syncFailed { max-width: none; }
+
+  /* The rail toggle is at the left here: the words would run under it. */
+  .chatBtnLabel { display: none; }
 }
 
 /* All media carries its own bar on a wide screen. */
@@ -167,4 +222,9 @@
    sit on it. */
 @media (max-width: 640px) {
   .headCanvasLeft { display: none; }
+
+  /* The chat is a band below: its buttons sit beside the canvas's own. */
+  .stageTop:has(.headChat) .headChat { position: absolute; left: auto; right: 84px; width: auto; padding: 0; transform: translateY(-50%); }
+  .stageTop[data-canvas-hidden] .headChat { right: 56px; }
+  .stageTop:has(.headChat) .syncFailed { max-width: calc(100vw - 280px); }
 }
