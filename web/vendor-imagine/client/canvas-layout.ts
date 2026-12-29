@@ -57,10 +57,63 @@ function gridColumns(columns: number): number {
 }
 
 /**
+ * Whether a tile being placed sits closer than the grid gap to another one,
+ * or overlaps it. Touching at exactly BOARD_GAP is allowed.
+ * @param a - the tile being placed.
+ * @param b - a tile already on the board.
+ * @returns true when they collide or are closer than the gap.
+ */
+function tooClose(
+  a: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+  b: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+): boolean {
+  return a.x < b.x + b.w + BOARD_GAP
+    && a.x + a.w + BOARD_GAP > b.x
+    && a.y < b.y + b.h + BOARD_GAP
+    && a.y + a.h + BOARD_GAP > b.y
+}
+
+/** One visual row of tiles: its members, its top edge and its tallest tile. */
+interface CanvasRow<T> {
+  readonly entries: T[]
+  readonly top: number
+  height: number
+}
+
+/**
+ * Group tiles into visual rows by their tops, top to bottom then left to right.
+ * A tile joins the current row while its top sits halfway to the next row; the
+ * tallest tile seen so far sets that row's height. Both the new-tile
+ * continuation and "Arrange in a grid" read rows through this one rule, so
+ * they agree on what the last row is.
+ * @param entries - the tiles to group.
+ * @returns the rows, top to bottom, members ordered by top then left.
+ */
+function groupRows<T extends { readonly id: string; readonly x: number; readonly y: number; readonly h: number }>(
+  entries: readonly T[],
+): CanvasRow<T>[] {
+  const sorted = [...entries].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id))
+  const rows: CanvasRow<T>[] = []
+  for (const entry of sorted) {
+    const row = rows[rows.length - 1]
+    const tolerance = row === undefined ? 0 : (row.height + BOARD_GAP) / 2
+    if (row !== undefined && entry.y - row.top <= tolerance) {
+      row.entries.push(entry)
+      row.height = Math.max(row.height, entry.h)
+    } else {
+      rows.push({ entries: [entry], top: entry.y, height: entry.h })
+    }
+  }
+  return rows
+}
+
+/**
  * Merge saved positions with the current id list. Missing ids get packed
  * in level rows, left to right, in the order given; leftover saved ids are
- * dropped. Saved tiles keep their own position, and new tiles start below
- * them so a hand-placed arrangement is never disturbed.
+ * dropped. Saved tiles keep their own position. New tiles first continue the
+ * last row, on the free cells to the right of its rightmost tile, checking the
+ * real cell against every saved rect with the grid gap; when the row is full
+ * or blocked they start a new row below everything.
  * @param ids - tiles that must appear.
  * @param saved - previously moved rects.
  * @param ratios - height/width per id; an id without one gets the fallback.
@@ -75,10 +128,10 @@ export function layoutCanvas(
 ): readonly CanvasRect[] {
   const cols = gridColumns(columns)
   const column = BOARD_COLUMN
+  const pitch = column + BOARD_GAP
   const used = new Set<string>()
   const placed: CanvasRect[] = []
   const heightOf = (id: string): number => tileHeight(ratios[id])
-  let savedBottom = 0
 
   for (const id of ids) {
     const previous = saved[id]
@@ -106,7 +159,6 @@ export function layoutCanvas(
       const rect = previous.h === h && previous.w === ownW ? previous : { ...previous, w: ownW, h }
       placed.push(rect)
       used.add(id)
-      savedBottom = Math.max(savedBottom, rect.y + rect.h)
     }
   }
 
@@ -119,16 +171,52 @@ export function layoutCanvas(
    * a new row and put every new file in a column at x = 0.
    */
   const pending = ids.filter(id => !used.has(id))
-  // Below every tile the user placed by hand, wherever it sits: rows start
-  // level, so a short tile does not pull the next row's tile up beside the row
-  // above, and a tile moved far to the right cannot be landed on.
-  let rowTop = savedBottom > 0 ? savedBottom + BOARD_GAP : 0
-  for (let start = 0; start < pending.length; start += cols) {
+  if (pending.length === 0) return placed
+  const occupied: CanvasRect[] = [...placed]
+  let pendingIndex = 0
+  /*
+   * Continue the last visual row on the free cells to the right of its
+   * rightmost tile. The cell is checked as a real rect, with the gap, against
+   * every saved tile (including off-grid, resized or lower ones); a hole in an
+   * earlier row is never filled. A tall tile that does not clear a saved tile
+   * lower down simply leaves that cell to the next column, or falls below
+   * everything when the row has no room left.
+   */
+  const savedRows = groupRows(placed)
+  const lastRow = savedRows[savedRows.length - 1]
+  if (lastRow !== undefined) {
+    const ordered = [...lastRow.entries].sort((a, b) => a.x - b.x || a.id.localeCompare(b.id))
+    const lastFile = ordered[ordered.length - 1]
+    if (lastFile !== undefined) {
+      let nextCol = Math.max(0, Math.ceil(lastFile.x / pitch))
+      while (pendingIndex < pending.length) {
+        const id = pending[pendingIndex] as string
+        const h = heightOf(id)
+        let found = false
+        for (let col = nextCol; col < cols; col += 1) {
+          const candidate: CanvasRect = { id, x: col * pitch, y: lastRow.top, w: column, h }
+          if (occupied.some(other => tooClose(candidate, other))) continue
+          placed.push(candidate)
+          occupied.push(candidate)
+          pendingIndex += 1
+          nextCol = Math.max(col + 1, Math.ceil((candidate.x + candidate.w + BOARD_GAP) / pitch))
+          found = true
+          break
+        }
+        if (!found) break
+      }
+    }
+  }
+  // No room left on the last row (or no saved tiles at all): rows start below
+  // every settled tile, level on their tallest member.
+  const bottom = occupied.length === 0 ? 0 : Math.max(...occupied.map(rect => rect.y + rect.h)) + BOARD_GAP
+  let rowTop = bottom
+  for (let start = pendingIndex; start < pending.length; start += cols) {
     const row = pending.slice(start, start + cols)
     let tallest = 0
     row.forEach((id, index) => {
       const h = heightOf(id)
-      placed.push({ id, x: index * (column + BOARD_GAP), y: rowTop, w: column, h })
+      placed.push({ id, x: index * pitch, y: rowTop, w: column, h })
       tallest = Math.max(tallest, h)
     })
     rowTop += tallest + BOARD_GAP
@@ -177,23 +265,10 @@ export function arrangeCanvas(
     ...rect.scale === undefined ? {} : { scale: rect.scale },
   }))
   /*
-   * Read the rows from the tiles' own tops: the first tile of a row opens it,
-   * and a tile joins while its top is no further than halfway to the next row
-   * (the row's tallest tile sets the height, as in `layoutCanvas`). Sorting
-   * by top, then left, is the visual order the user sees.
+   * Read the rows from the tiles' own tops, through the same grouping
+   * `layoutCanvas` uses to pick the last row new tiles continue.
    */
-  const sorted = [...entries].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id))
-  const rows: { entries: ArrangeEntry[]; top: number; height: number }[] = []
-  for (const entry of sorted) {
-    const row = rows[rows.length - 1]
-    const tolerance = row === undefined ? 0 : (row.height + BOARD_GAP) / 2
-    if (row !== undefined && entry.y - row.top <= tolerance) {
-      row.entries.push(entry)
-      row.height = Math.max(row.height, entry.h)
-    } else {
-      rows.push({ entries: [entry], top: entry.y, height: entry.h })
-    }
-  }
+  const rows = groupRows(entries)
   const placed: CanvasRect[] = []
   let rowTop = 0
   for (const row of rows) {
@@ -498,7 +573,7 @@ export function revealCamera(
  * — so taking that order into the layout packed every new generation at the
  * top of the board and pushed the work already there down.
  * @param newestFirst - visible media names, newest first.
- * @param liveJobIds - ids of jobs still generating.
+ * @param liveJobIds - ids of jobs still generating, oldest first.
  * @returns one id list for `layoutCanvas`.
  */
 export function canvasOrder(
@@ -506,6 +581,22 @@ export function canvasOrder(
   liveJobIds: readonly string[],
 ): readonly string[] {
   return [...[...newestFirst].reverse(), ...liveJobIds]
+}
+
+/**
+ * The order live job placeholders are laid out in: oldest job first.
+ *
+ * Jobs finish oldest first and the newest file lands at the end of the files
+ * list, right before the placeholders. Putting the oldest job first therefore
+ * replaces a placeholder with its own file in the same slot; newest-first
+ * placeholders swapped the other ones when a run finished.
+ * @param jobs - the running jobs, in any order.
+ * @returns their ids, oldest first.
+ */
+export function liveJobOrder(
+  jobs: readonly { readonly id: string; readonly createdAt: number }[],
+): readonly string[] {
+  return [...jobs].sort((a, b) => a.createdAt - b.createdAt).map(job => job.id)
 }
 
 /**
