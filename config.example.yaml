@@ -72,13 +72,6 @@ toolComfy:
   persona:
     path: ./persona/example.json
 
-  # Text to speech, for the `speak` action (OpenAI-shaped speech API).
-  # tts:
-  #   baseURL: http://127.0.0.1:8880/v1
-  #   model: kokoro
-  #   voice: af_heart
-  #   format: mp3
-
   # One entry per action. `path` is an API-format graph (ComfyUI "Save (API
   # format)"); the other fields pin the node ids the studio writes on every
   # run. The ids below match the graphs shipped in ./workflows/: if you edit a

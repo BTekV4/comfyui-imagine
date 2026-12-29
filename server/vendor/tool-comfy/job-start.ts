@@ -19,7 +19,7 @@ import type {
 import { kindOf, safeBasename } from './gallery.ts'
 import { isPlainObject } from './guards.ts'
 import { isImagineAction } from './imagine-actions.ts'
-import { listImagineJobs, startImagineJob, type ImagineJob, type SpeakTarget } from './imagine-jobs.ts'
+import { listImagineJobs, startImagineJob, type ImagineJob } from './imagine-jobs.ts'
 import { adoptJobsInto } from './imagine-store.ts'
 import { invalidChoiceReason } from './job-request.ts'
 import { parseSize } from './snap-size.ts'
@@ -37,8 +37,6 @@ export interface JobStartContext {
   readonly workflows: ImagineWorkflows
   /** The validated media output directory. */
   readonly outputDir: string
-  /** Where a `speak` job reads its text out loud, when configured. */
-  readonly speak: SpeakTarget | undefined
 }
 
 /**
@@ -163,7 +161,7 @@ export function jobBodyProblem(body: JobBody): string | undefined {
  *   starting it threw; the POST turns it into its 400 answer.
  */
 export async function startFromBody(routes: JobStartContext, body: JobBody): Promise<ImagineJob> {
-  const { ctx, workflows, outputDir, speak } = routes
+  const { ctx, workflows, outputDir } = routes
   const action = body.action
   // Reject bad parameters here rather than letting the job be created and
   // die later: a caller that sends the label it sees on the button ("720p")
@@ -215,7 +213,7 @@ export async function startFromBody(routes: JobStartContext, body: JobBody): Pro
       : {},
     ...chosen === undefined ? {} : { model: chosen },
     ...body.canvasAsked === true ? { canvasAsked: true } : {},
-  }, speak)
+  })
   /*
    * A job queued from outside the studio belongs to the project it names,
    * from the moment it is queued.

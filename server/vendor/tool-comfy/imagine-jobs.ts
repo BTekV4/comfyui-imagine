@@ -4,9 +4,8 @@
  *
  * The work lives beside this file: the job map in `job-queue.ts`, the request
  * checks in `job-request.ts`, the runner in `run-job.ts` (with `scan-jobs.ts`,
- * `swap-windows.ts`, `job-finish.ts`), stories in `story-jobs.ts`, speech in
- * `speak-job.ts`. This module starts a request and re-exports what the routes
- * and the music-video chain read.
+ * `swap-windows.ts`, `job-finish.ts`) and stories in `story-jobs.ts`. This module starts a
+ * request and re-exports what the routes and the music-video chain read.
  * @module tool-comfy/imagine-jobs
  */
 
@@ -14,16 +13,14 @@ import { SWAP_PLAN_RESOLUTION } from '../../../shared/imagine-sizing.ts'
 import { randomUUID } from 'node:crypto'
 import type { ImagineHost } from '../../src/host.ts'
 import type { ImagineWorkflows } from './workflow-fields.ts'
-import { keepPaintedMask, putJob, type ImagineJob, type SpeakTarget } from './job-queue.ts'
+import { keepPaintedMask, putJob, type ImagineJob } from './job-queue.ts'
 import { MAX_JOB_COUNT, readJobRequest, routeRequest, type ImagineJobRequest } from './job-request.ts'
 import { enqueueJob } from './run-job.ts'
-import { startSpeak } from './speak-job.ts'
-import { startVoiceThroughSpeech } from './voice-speech-job.ts'
 import { startRedo, startResume, startStory } from './story-jobs.ts'
 
 export {
   cancelImagineJob, getImagineJob, listImagineJobs, pruneOldJobs, whenJobsSettle,
-  type ImagineJob, type SpeakTarget,
+  type ImagineJob,
 } from './job-queue.ts'
 export { resumeUnfinishedStories } from './story-jobs.ts'
 
@@ -34,7 +31,6 @@ export { resumeUnfinishedStories } from './story-jobs.ts'
  * @param workflows - the loaded generate / edit / video graphs.
  * @param outputDir - the validated media output directory.
  * @param request - the studio request.
- * @param speak - the speech endpoint, when the deployment has one.
  * @returns the first queued job (of the batch, or of the story's chain).
  */
 export async function startImagineJob(
@@ -42,23 +38,7 @@ export async function startImagineJob(
   workflows: ImagineWorkflows,
   outputDir: string,
   request: ImagineJobRequest,
-  speak?: SpeakTarget,
 ): Promise<ImagineJob> {
-  /*
-   * Text to speech runs on the local ComfyUI graph when the deployment ships
-   * one (`speakText`, Piper in the comfyui-imagine pack); only without that
-   * graph does it fall back to the optional OpenAI-shaped speech service.
-   */
-  if (request.action === 'speak' && workflows.speakText === undefined) return startSpeak(speak, outputDir, request.prompt)
-  /*
-   * «Change voice» through the speech service when the deployment asks for it
-   * (`tts.voiceChange: tts`): the track is transcribed and read back out. Taken
-   * before the request checks, which look for the RVC graph's pins and have
-   * nothing to hold this path to.
-   */
-  if (request.action === 'voice' && speak?.voiceChange === 'tts') {
-    return startVoiceThroughSpeech(speak, outputDir, request)
-  }
   request = await routeRequest(outputDir, request)
   if (request.action === 'story') return await startStory(ctx, workflows, outputDir, request)
   if (request.action === 'redo') return await startRedo(ctx, workflows, outputDir, request)

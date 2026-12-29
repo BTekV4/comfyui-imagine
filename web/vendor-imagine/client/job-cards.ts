@@ -94,7 +94,7 @@ export const CARD_WORKFLOW_RUNS: Readonly<Record<JobCardId, readonly string[]>> 
   upscale: ['upscaleImage', 'upscaleVideo', 'upscaleVideoLong'],
   music: ['generateMusic'],
   voice: ['changeVoice'],
-  tts: ['tts'],
+  tts: ['speakText'],
   clip: ['videoOnSong', 'generate', 'generateMusic'],
 }
 

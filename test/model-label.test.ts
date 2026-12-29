@@ -37,6 +37,10 @@ test('two models in one graph keep both names, without repeats', () => {
   })), 'RelayVSR · SeedVR2')
 })
 
+test('the Piper text-to-speech node labels its card', () => {
+  assert.equal(modelLabelOfGraph(graph({ '1': { class_type: 'ImagineTextToSpeech', inputs: { voice: 'it_IT-paola-medium' } } })), 'Piper')
+})
+
 test('a configured model id gets the same public name; no model means no label', () => {
   assert.equal(modelLabelOfName('pocket-tts'), 'PocketTTS')
   assert.equal(modelLabelOfGraph(graph({ '1': { class_type: 'LoadImage', inputs: { image: 'input.png' } } })), undefined)

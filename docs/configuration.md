@@ -10,7 +10,6 @@ the file itself.
 | `comfy.baseURL` | Where ComfyUI listens. |
 | `toolComfy.workflows` | One entry per action: the graph file, the output extension, and the ids of the nodes carrying the prompt, seed, canvas or input image. An entry you leave out disables that action. |
 | `toolComfy.persona.path` | Who the prompts describe. See below. |
-| `toolComfy.tts` | The speech endpoint for the `speak` action. |
 
 ## The persona
 
