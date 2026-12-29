@@ -171,7 +171,7 @@ export interface TileHandlers {
  * with twenty fresh closures each (2026-10-20).
  */
 export const Tile = memo(function Tile({
-  rect, item, zoom = 1, sharp, busy, picked, dragging, showTools, upscaling, suspended,
+  rect, item, zoom = 1, cut, busy, picked, dragging, showTools, upscaling, suspended,
   onPress, onAction, onAsk, onMenu, onResize,
 }: TileHandlers & {
   rect: CanvasRect
@@ -179,11 +179,11 @@ export const Tile = memo(function Tile({
   /**
    * The board's zoom. Only the tile with its tools open needs it (handles and
    * bar stay a constant size on screen); passing it to every tile re-renders
-   * the whole board on each zoom step, which `sharp` avoids.
+   * the whole board on each zoom step, which `cut` avoids.
    */
   zoom?: number
-  /** Whether the tile is shown wider than its 640px cut, as the board measures it. */
-  sharp: boolean
+  /** The cut wide enough for the tile as shown (`tileCutFor`); `Infinity` is the original. */
+  cut: number
   busy: boolean
   picked: boolean
   dragging: boolean
@@ -249,14 +249,14 @@ export const Tile = memo(function Tile({
     transport.seek(Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * total)
   }
   const shot = shotNumberOf(item.name)
-  // The board draws the 640px cut until the tile is shown wider than that on
-  // screen, then the original. Latched: zooming back out keeps the sharp copy
+  // The board draws the smallest cut that is sharp at the size shown, and the
+  // original (tens of MB for an upscale) only past the largest cut. Latched: zooming back out keeps the sharp copy
   // the browser already has instead of swapping the picture under the user.
-  const sharpRef = useRef(false)
-  if (sharp) sharpRef.current = true
-  const tileStillSrc = sharpRef.current
-    ? `${mediaUrlOf(item.name)}?v=${String(item.mtime)}`
-    : thumbUrlOf(item.name, THUMB_TILE, item.mtime)
+  const cutRef = useRef(cut)
+  if (cut > cutRef.current) cutRef.current = cut
+  const tileStillSrc = Number.isFinite(cutRef.current)
+    ? thumbUrlOf(item.name, cutRef.current, item.mtime)
+    : `${mediaUrlOf(item.name)}?v=${String(item.mtime)}`
   // Pausing is enough: the tile does not resume when the viewer closes, so a
   // board of clips does not all start up again at once.
   useEffect(() => {

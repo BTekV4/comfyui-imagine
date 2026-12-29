@@ -7,7 +7,7 @@
  * @module tool-comfy/media-routes
  */
 
-import { open, type FileHandle } from 'node:fs/promises'
+import { open, stat as statOf, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ImagineHost } from '../../src/host.ts'
@@ -21,7 +21,7 @@ import { trashGalleryItem } from './trash.ts'
 import { writeJsonTagged } from '../../src/route-kit.ts'
 import { forgetSight, lookSoon } from './imagine-sight.ts'
 import { parseZipNames, streamMediaZip } from './media-zip.ts'
-import { canThumb, forgetThumbs, thumbnailOf, thumbWidthFor } from './media-thumbs.ts'
+import { canThumb, forgetThumbs, mediaCacheControl, thumbnailOf, thumbWidthFor } from './media-thumbs.ts'
 import type { CanvasRect } from '../../../shared/imagine-projects.ts'
 
 /**
@@ -239,8 +239,13 @@ export function mediaHandler(
       // canvas: `no-cache` asks the browser to revalidate, and only now does
       // revalidating cost a 304 instead of the file.
       const tag = `"${stat.size.toString(16)}-${stat.mtimeMs.toString(16)}"`
+      // The version in the URL is the gallery file's, not the thumbnail's.
+      const sourceMtime = thumb === undefined ? stat.mtimeMs : (await statOf(source)).mtimeMs
+      const cacheControl = mediaCacheControl(
+        url.searchParams.get('v'), sourceMtime, thumbWidth === undefined || thumb !== undefined,
+      )
       if (req.headers['if-none-match'] === tag) {
-        res.writeHead(304, { etag: tag, 'cache-control': 'no-cache' })
+        res.writeHead(304, { etag: tag, 'cache-control': cacheControl })
         res.end()
         return
       }
@@ -257,7 +262,7 @@ export function mediaHandler(
           'content-length': end - start + 1,
           'content-range': `bytes ${String(start)}-${String(end)}/${String(stat.size)}`,
           'accept-ranges': 'bytes',
-          'cache-control': 'no-cache',
+          'cache-control': cacheControl,
           'last-modified': stat.mtime.toUTCString(),
           etag: tag,
         })
@@ -273,7 +278,7 @@ export function mediaHandler(
         'content-type': type,
         'content-length': stat.size,
         'accept-ranges': 'bytes',
-        'cache-control': 'no-cache',
+        'cache-control': cacheControl,
         'last-modified': stat.mtime.toUTCString(),
         etag: tag,
       })

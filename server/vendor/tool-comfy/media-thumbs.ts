@@ -16,7 +16,7 @@ import { kindOf } from './gallery.ts'
 import { execFileAsync } from './media-tools.ts'
 
 /** The widths a thumbnail is cut at; a request is rounded up to one of them. */
-export const THUMB_WIDTHS = [256, 640] as const
+export const THUMB_WIDTHS = [256, 640, 1280] as const
 
 /**
  * ffmpeg runs at most this many at once. A first visit to a big project asks
@@ -28,8 +28,8 @@ const MAX_RUNNING = 3
 let running = 0
 const waiting: (() => void)[] = []
 /**
- * One generation per source version: both widths are cut by the same ffmpeg,
- * so two tiles of the same file, at either width, share it.
+ * One generation per source version: every width is cut by the same ffmpeg,
+ * so two tiles of the same file, at any width, share it.
  */
 const inFlight = new Map<string, Promise<ReadonlyMap<number, string> | undefined>>()
 
@@ -54,6 +54,21 @@ export function thumbWidthFor(asked: string | null): number | undefined {
 export function canThumb(name: string): boolean {
   const kind = kindOf(name)
   return kind === 'image' || kind === 'video'
+}
+
+/**
+ * How long the browser may keep a media answer. A URL that names the version
+ * it wants (`?v=<mtime>`) and gets exactly that one never changes, so the
+ * canvas can draw a tile again without asking; anything else is revalidated,
+ * because a crop rewrites a still under the same name.
+ * @param version - the `v` query value.
+ * @param mtimeMs - the mtime of the gallery file as it is now.
+ * @param whole - false when a thumbnail was asked for and the original is
+ *   served in its place: that answer must not outlive the failed cut.
+ * @returns the `cache-control` value.
+ */
+export function mediaCacheControl(version: string | null, mtimeMs: number, whole = true): string {
+  return whole && version === String(mtimeMs) ? 'private, max-age=31536000, immutable' : 'no-cache'
 }
 
 /** Directory the thumbnails are cached in. */
