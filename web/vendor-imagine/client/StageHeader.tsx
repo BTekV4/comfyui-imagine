@@ -1,6 +1,6 @@
 /**
  * The bar above the stage: the rail toggle on a narrow window, the way home,
- * the project's title, the canvas's own buttons (File/Canvas, Expand,
+ * the chat's own buttons (Clear, Hide or Show), the canvas's own buttons (File/Canvas, Expand,
  * Hide canvas) and "New project". Split out of ImaginePage.tsx
  * (2026-10-25).
  * @module StageHeader
@@ -8,7 +8,7 @@
 
 import { translate } from './locale-store.ts'
 import { memo, type CSSProperties } from 'react'
-import { IconPanelLeftOutlineRegular, IconPlusOutlineRegular, IconSparkleRegular, Tooltip } from '../../shims/primitives/index.ts'
+import { IconPanelLeftOutlineRegular, IconPlusOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, Tooltip } from '../../shims/primitives/index.ts'
 import type { ImagineView } from './gallery-store.ts'
 import { IconSidePanel } from './canvas-icons.tsx'
 import css from './StageHeader.module.css'
@@ -35,12 +35,15 @@ export interface StageHeaderProps {
   readonly onPane: (pane: 'canvas' | 'files') => void
   readonly onCanvasHidden: (hidden: boolean) => void
   readonly onToggleChat: () => void
+  /** No line to clear. A flag, not the lines: the bar is memoized. */
+  readonly chatEmpty: boolean
+  readonly onClearChat: () => void
   readonly onNewProject: () => void
 }
 
 export const StageHeader = memo(function StageHeader({
   view, hasProject, onHistory, canvasHidden, chatHidden, projectPane, railDrawer, chatWidth, saveFailed,
-  onToggleRail, onHome, onPane, onCanvasHidden, onToggleChat, onNewProject,
+  onToggleRail, onHome, onPane, onCanvasHidden, onToggleChat, chatEmpty, onClearChat, onNewProject,
 }: StageHeaderProps) {
   const project = view === 'project' && hasProject
   return (
@@ -85,6 +88,30 @@ export const StageHeader = memo(function StageHeader({
       )}
       {/* Grok's project page shows no title over the chat (2026-11-15): the
           project is the one lit in the rail. */}
+      {/*
+        * The chat's own buttons, over the end of its column. With the column
+        * away the same place brings it back; with the canvas away there is
+        * nothing to hide the chat for. Named in words on a wide screen: a
+        * lone bin up here would read as "delete the project".
+        */}
+      {project && (
+        <div className={css.headChat} data-imagine-chat-buttons>
+          <div className={css.canvasTopGroup}>
+            {!chatHidden && (
+              <button type="button" className={`${css.canvasTopBtn} ${css.chatBtn}`} aria-label={translate('imagine.clearChat')} title={translate('imagine.clearChat')} disabled={chatEmpty} onClick={onClearChat}>
+                <IconTrashOutlineRegular size={14} />
+                <span className={css.chatBtnLabel}>{translate('imagine.clearChat')}</span>
+              </button>
+            )}
+            {!canvasHidden && (
+              <button type="button" className={`${css.canvasTopBtn} ${css.chatBtn}`} aria-label={translate(chatHidden ? 'imagine.showChat' : 'imagine.hideChat')} title={translate(chatHidden ? 'imagine.showChat' : 'imagine.hideChat')} onClick={onToggleChat}>
+                <IconPanelLeftOutlineRegular size={16} />
+                {chatHidden && <span className={css.chatBtnLabel}>{translate('imagine.showChat')}</span>}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {/*
         * The canvas's own buttons, in the header as Grok Imagine has them
         * along its top edge (2026-10-17): File and Canvas where the canvas

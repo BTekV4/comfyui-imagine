@@ -728,7 +728,6 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     if (!globalThis.confirm(translate('imagine.confirmClearChat'))) return
     patch({ ...current, messages: [] })
   })
-  const onHideChat = useEvent(() => { actions.setChatHidden(true) })
   const onRetryLine = useEvent((text: string) => { void sendLine(text, false) })
   /** Drop lines from the column, leaving the files they produced alone. */
   const onDeleteMessage = useEvent((gone: readonly string[]) => {
@@ -1025,6 +1024,8 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
           onPane={setProjectPane}
           onCanvasHidden={onCanvasHidden}
           onToggleChat={onToggleChat}
+          chatEmpty={(current?.messages.length ?? 0) === 0}
+          onClearChat={onClearChat}
           onNewProject={onNewProject}
         />
 
@@ -1164,8 +1165,6 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
                 onOpenFile={onOpenMessageFile}
                 onChooseFrame={onChooseFrame}
                 onDismissChoose={onDismissChoose}
-                onClearChat={onClearChat}
-                onHideChat={onHideChat}
                 onRetry={onRetryLine}
                 onDeleteMessage={onDeleteMessage}
                 onApplyProposal={onApplyProposal}

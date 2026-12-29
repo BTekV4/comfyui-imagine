@@ -343,9 +343,7 @@
   opacity: 0;
 }
 
-/* Empty chat: no message area (it was a strip of padding only). The head
-   disappears from 641 up; on a phone it stays, because it carries "Expand".
-   Empty, the column goes back to the height of its content, resting at the
+/* Empty chat: no message area (it was a strip of padding only). Empty, the column goes back to the height of its content, resting at the
    bottom: the case the 2026-11-04 review wanted light. */
 .chatCol:not(:has(> .messages > *)) {
   top: auto;
@@ -353,47 +351,6 @@
 }
 
 .chatCol:not(:has(> .messages > *)) .messages { display: none; }
-
-@media (min-width: 641px) {
-  .chatCol:not(:has(> .messages > *)) .chatHead { display: none; }
-}
-
-.chatHead {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 0 16px;
-}
-
-.chatHeadBtn {
-  padding: 2px 8px;
-  border: none;
-  border-radius: var(--imagine-radius-pill);
-  /* A pill's ends stay round: the universal superellipse squares them off. */
-  corner-shape: round;
-  background: transparent;
-  color: var(--imagine-muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.chatHeadBtn:hover:not(:disabled) {
-  background: var(--imagine-hover);
-  color: var(--imagine-ink);
-}
-
-.chatHeadBtn:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-/* Beside the canvas the button is as low as the head's text; stacked, on the
-   phone, it keeps the shared icon button's full size for a finger. Scoped to
-   the head so it outranks the shared icon button it composes with. */
-.chatHead .chatHide { width: 28px; height: 28px; }
 
 /*
  * What is running, at the top of the conversation: one row per job, with its
@@ -764,8 +721,6 @@
     border-right: none;
     border-bottom: 1px solid var(--imagine-line);
   }
-
-  .chatHead .chatHide { width: 36px; height: 36px; }
 }
 
 /* The install's question wraps: it names every file, and the user is asked to agree to it. */
