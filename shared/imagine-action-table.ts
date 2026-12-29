@@ -158,6 +158,7 @@ export const ACTION_TABLE: Readonly<Record<ImagineAction, ActionFacts>> = {
   },
   speak: {
     ladder: 'image',
+    output: 'audio',
   },
   redo: {
     ladder: 'video',

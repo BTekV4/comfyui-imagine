@@ -1,0 +1,21 @@
+{
+  "1": {
+    "class_type": "ImagineTextToSpeech",
+    "inputs": {
+      "text": "Hello, this is a test of text to speech.",
+      "voice": "it_IT-paola-medium",
+      "length_scale": 1.0
+    },
+    "_meta": {"title": "Imagine Text to Speech"}
+  },
+  "2": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": ["1", 0],
+      "filename_prefix": "audio/tts_text",
+      "format": "mp3",
+      "format.quality": "V0"
+    },
+    "_meta": {"title": "Save audio (MP3)"}
+  }
+}

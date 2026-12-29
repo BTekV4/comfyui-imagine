@@ -37,6 +37,7 @@ export const en = {
   "imagine.upscale": "Upscale",
   "imagine.makeMusic": "Make music",
   "imagine.changeVoice": "Change voice",
+  "imagine.workflowSpeakText": "Text to speech",
   "imagine.makeSpeech": "Text to speech",
   "imagine.makeClip": "Music video",
   "imagine.prompt": "Type to imagine",

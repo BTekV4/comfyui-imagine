@@ -82,7 +82,7 @@ const OLD_SERVER_KINDS: Partial<Record<ImagineAction, readonly string[]>> = {
 }
 const OLD_UNPROMPTED: Partial<Record<ImagineAction, string>> = { upscale: 'upscale', bg: 'bg', voice: 'voice', swapPerson: 'character swap' }
 const OLD_RUN_OUTPUT: Partial<Record<ImagineAction, 'image' | 'video' | 'audio'>> = {
-  generate: 'image', video: 'video', loop: 'video', extend: 'video', bg: 'image', voice: 'audio', music: 'audio',
+  generate: 'image', video: 'video', loop: 'video', extend: 'video', bg: 'image', voice: 'audio', music: 'audio', speak: 'audio',
   scanFrame: 'image', recreate: 'video', regenerate: 'video', objectSwap: 'video', swapPerson: 'video',
   relight: 'image', compose: 'image',
 }

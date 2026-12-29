@@ -319,6 +319,7 @@ export const ACTION_RUNS: Partial<Record<ImagineAction, {
   bg: { workflow: 'removeBackground', tool: 'remove_background', output: outputKindOf('bg') },
   voice: { workflow: 'changeVoice', tool: 'change_voice', output: outputKindOf('voice') },
   music: { workflow: 'generateMusic', tool: 'generate_music', output: outputKindOf('music') },
+  speak: { workflow: 'speakText', tool: 'speak', output: outputKindOf('speak') },
   /*
    * The scan half of «Recreate video»: the same Krea 2 graph draws the opening
    * frame (the pin `recreateFrame` points at the scan's own file), so the graph
@@ -821,7 +822,7 @@ function sourceOf(request: ImagineJobRequest): { source: string | undefined; sou
    * 2026-10-17 on "genera un'immagine" asked with an uploaded photo still in
    * the composer. Editing a picture is `remix`.
    */
-  const source = action === 'music' || action === 'generate' ? undefined : named
+  const source = action === 'music' || action === 'generate' || action === 'speak' ? undefined : named
   const sourceKind = source === undefined ? undefined : kindOf(source)
   const need = NEEDS[action]
   if (need !== undefined) {

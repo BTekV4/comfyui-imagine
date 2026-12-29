@@ -323,6 +323,8 @@ export const WORKFLOW_ROWS = [
    * clip's own audio correlated -0.271 with its slice of the mix and +0.478
    * with the vocal alone). The mix is still what goes over the video.
    */
+  /** Text to speech: the "speak" action, a local graph (Piper in the pack). */
+  { config: 'speakText', run: 'speakText', key: 'speak', label: 'text to speech', fields: {} },
   { config: 'extractVocals', run: 'extractVocals', fields: {} },
 ] as const satisfies readonly {
   readonly config: string
