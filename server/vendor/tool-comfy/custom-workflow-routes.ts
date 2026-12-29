@@ -14,12 +14,13 @@ import { message } from '../../src/messages.ts'
 import { allowOnly, notAllowed, rangeOf, readObject, restOf, sendJson } from '../../src/route-kit.ts'
 import { coverTypeOfBytes } from '../../../shared/cover-kinds.ts'
 import {
-  batchControlOf, customGraphFile, customKey, listCustomWorkflows, readCustomCover, readCustomGraph, removeCustomWorkflow,
+  batchControlOf, customGraphFile, customHighGraphFile, customKey, listCustomWorkflows, loadCustomHighWorkflow, readCustomCover, readCustomGraph, removeCustomWorkflow,
   eitherOf, saveCustomWorkflow, type CustomInput,
 } from './custom-workflows.ts'
 import { isPlainObject } from './guards.ts'
 import type { LoadedWorkflow } from './index.ts'
-import { insertLora, listLoras, loraStrength, removeLora, setLoraStrength, type LoraInGraph, type LoraRequest } from './lora.ts'
+import type { ComfyGraph } from '../comfyui/index.ts'
+import { insertLora, listLoras, loraStrength, removeLora, setLoraStrength, twinLora, type LoraInGraph, type LoraRequest } from './lora.ts'
 import type { GraphEditor } from './workflow-inventory.ts'
 
 /**
@@ -161,7 +162,19 @@ export function customWorkflowsHandler(
        * The three edits go through the shared editor: it reads the graph
        * again inside the file's queue, checks the links, keeps a backup and
        * updates every loaded copy — this card's and any configured row's.
+       * A card with a quality recipe has a second graph, which the page does
+       * not show: each edit is made there too, or a LoRA taken out would come
+       * back with «Quality».
        */
+      const highFile = customHighGraphFile(customKey(id))
+      const highGraph = (await loadCustomHighWorkflow(id))?.graph
+      const inHigh = async (change: (stored: ComfyGraph) => ComfyGraph): Promise<void> => {
+        if (highFile !== undefined && highGraph !== undefined) await editor.edit(highFile, change)
+      }
+      const twinOf = (node: string): string | undefined => {
+        const lora = listLoras(graph).find(entry => entry.node === node)
+        return lora === undefined || highGraph === undefined ? undefined : twinLora(highGraph, lora)
+      }
       await loraRoute(req, res, parts.slice(1).join('/'), {
         list: () => listLoras(graph),
         add: async (request) => {
@@ -171,10 +184,21 @@ export function customWorkflowsHandler(
             node = next.node
             return next.graph
           })
+          await inHigh(stored => insertLora(stored, request).graph)
           return { loras: listLoras(done.graph), node }
         },
-        tune: async (node, strength) => ({ loras: listLoras((await editor.edit(file, stored => setLoraStrength(stored, node, strength))).graph) }),
-        remove: async node => ({ loras: listLoras((await editor.edit(file, stored => removeLora(stored, node))).graph) }),
+        tune: async (node, strength) => {
+          const done = await editor.edit(file, stored => setLoraStrength(stored, node, strength))
+          const twin = twinOf(node)
+          if (twin !== undefined) await inHigh(stored => setLoraStrength(stored, twin, strength))
+          return { loras: listLoras(done.graph) }
+        },
+        remove: async (node) => {
+          const done = await editor.edit(file, stored => removeLora(stored, node))
+          const twin = twinOf(node)
+          if (twin !== undefined) await inHigh(stored => removeLora(stored, twin))
+          return { loras: listLoras(done.graph) }
+        },
       })
       return
     }

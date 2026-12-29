@@ -39,7 +39,7 @@ import { FPS } from './media-tools.ts'
 import { loadImagineOverrides, mergeWorkflowMaps, type WorkflowMap } from './imagine-settings.ts'
 import { loadPersona, setPersona } from './persona.ts'
 import {
-  customGraphFile, customKey, listCustomWorkflowsSync, loadCustomHighWorkflow, loadCustomHighWorkflowsSync,
+  customGraphFile, customHighGraphFile, customKey, listCustomWorkflowsSync, loadCustomHighWorkflow, loadCustomHighWorkflowsSync,
   loadCustomWorkflow, loadCustomWorkflowsSync,
 } from './custom-workflows.ts'
 import type { CustomWorkflowMeta } from '../../../shared/custom-workflows.ts'
@@ -1350,6 +1350,10 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
     for (const [key, loaded] of Object.entries(imagineWorkflows as Record<string, unknown>)) {
       const file = customGraphFile(key)
       if (file !== undefined && loaded !== undefined) yield { file, loaded: loaded as LoadedWorkflow }
+    }
+    for (const [key, loaded] of Object.entries(imagineWorkflows.high)) {
+      const file = customHighGraphFile(key)
+      if (file !== undefined) yield { file, loaded }
     }
   }, overlay)
   /*
