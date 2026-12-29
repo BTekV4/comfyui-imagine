@@ -1,0 +1,2 @@
+# Text to speech (ImagineTextToSpeech): Piper's local TTS engine.
+piper-tts>=1.9,<2

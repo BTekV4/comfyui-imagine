@@ -9,9 +9,12 @@ Copy this folder into ComfyUI's `custom_nodes` and restart ComfyUI:
 
 ```sh
 cp -r comfyui-nodes/comfyui-imagine /path/to/ComfyUI/custom_nodes/
+pip install -r /path/to/ComfyUI/custom_nodes/comfyui-imagine/requirements.txt
 ```
 
-It needs ComfyUI 0.45 or newer and nothing else: no extra Python packages.
+It needs ComfyUI 0.45 or newer; the only extra Python package is
+`piper-tts`, for **Text to speech** (installed by ComfyUI Manager or the
+line above).
 
 ## Nodes
 
@@ -21,6 +24,7 @@ It needs ComfyUI 0.45 or newer and nothing else: no extra Python packages.
 | Imagine Inpaint Crop / Stitch | The crop around a zone to edit (its box grown by a context factor, resized to a target size) and the paste back over the photo. **Precise edit** redraws only that crop. |
 | Imagine Grow Mask | Grows a mask by some pixels and softens its edge with a Gaussian blur. |
 | Imagine Save Image | Saves PNG, or lossless WebP, in a dated subfolder of the output folder. |
+| Imagine Text to Speech | Reads a text aloud locally with Piper (CPU), returning ComfyUI AUDIO; the Italian and English voice files download once from Hugging Face into `models/tts/piper`. No external speech service is used. |
 
 ## Setup
 

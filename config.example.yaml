@@ -668,6 +668,18 @@ toolComfy:
 
     # ---------------------------------------------------------------- audio
 
+    # Text to speech (the "speak" action): reads the text aloud on ComfyUI
+    # with Piper (the Imagine Text to Speech node in the comfyui-imagine
+    # pack); no external speech service is needed. `voice` picks the voice
+    # the node offers (it_IT-paola-medium, en_US-amy-medium); the model
+    # downloads once from Hugging Face.
+    speakText:
+      path: ./workflows/audio_tts_piper_API.json
+      description: "When to use it: read a text aloud and save the audio."
+      outputExt: mp3
+      promptNodeId: "1"
+      promptField: text
+
     # Text to music (MiniMax Music 3): caption, lyrics and length pins. The
     # encoder's `max_duration` is only a cap (the model may end the song
     # earlier), so a run that asks a length writes it on the empty latent too.

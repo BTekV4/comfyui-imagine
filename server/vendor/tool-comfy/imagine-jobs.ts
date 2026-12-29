@@ -44,7 +44,12 @@ export async function startImagineJob(
   request: ImagineJobRequest,
   speak?: SpeakTarget,
 ): Promise<ImagineJob> {
-  if (request.action === 'speak') return startSpeak(speak, outputDir, request.prompt)
+  /*
+   * Text to speech runs on the local ComfyUI graph when the deployment ships
+   * one (`speakText`, Piper in the comfyui-imagine pack); only without that
+   * graph does it fall back to the optional OpenAI-shaped speech service.
+   */
+  if (request.action === 'speak' && workflows.speakText === undefined) return startSpeak(speak, outputDir, request.prompt)
   /*
    * «Change voice» through the speech service when the deployment asks for it
    * (`tts.voiceChange: tts`): the track is transcribed and read back out. Taken

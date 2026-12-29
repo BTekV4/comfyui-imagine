@@ -43,6 +43,15 @@ test('an object swap carries no canvas: its graph sizes the render from planReso
   assert.equal(plan.size, undefined)
 })
 
+test('text to speech runs on its local graph when the deployment ships one', async () => {
+  const graph = { '1': { class_type: 'ImagineTextToSpeech', inputs: { text: 'prova', voice: 'it_IT-paola-medium' } } }
+  const plan = await readJobRequest({
+    speakText: { graph, promptNodeId: '1', promptField: 'text', outputExt: 'mp3' },
+  } as never, '/tmp', { action: 'speak', prompt: 'Ciao a tutti' })
+  assert.equal((plan.workflow as { graph: unknown }).graph, graph)
+  assert.equal(plan.prompt, 'Ciao a tutti')
+})
+
 test('a new picture takes a style reference only when its graph has that input', async () => {
   const { mkdtemp, writeFile } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
