@@ -205,13 +205,24 @@ const CHROMIUM_NOTCH = 120
  * delta says nothing: a high-resolution wheel reports the small fractional
  * values a touchpad reports, and reading those as fingers once left real mice
  * unable to zoom.
+ *
+ * Chromium divides `wheelDeltaY` by `devicePixelRatio`, so on a Windows screen
+ * at 125% or 150% scaling one notch arrives as 96 or 80 instead of 120 — and
+ * every wheel was read as fingers, scrolling the board instead of zooming it.
+ * The ratio the event was divided by gives the ticks back.
  * @param event - the wheel event's readable fields.
+ * @param pixelRatio - the window's devicePixelRatio (defaults to 1).
  * @returns true for a mouse wheel.
  */
-export function isMouseWheel(event: { deltaMode: number; wheelDeltaY?: number }): boolean {
+export function isMouseWheel(event: { deltaMode: number; wheelDeltaY?: number }, pixelRatio = 1): boolean {
   if (event.deltaMode !== 0) return true
   const notch = event.wheelDeltaY
-  return notch !== undefined && notch !== 0 && notch % CHROMIUM_NOTCH === 0
+  if (notch === undefined || notch === 0 || !Number.isFinite(notch)) return false
+  const ticks = Math.abs(notch * (pixelRatio > 0 && Number.isFinite(pixelRatio) ? pixelRatio : 1))
+  const nearest = Math.round(ticks / CHROMIUM_NOTCH) * CHROMIUM_NOTCH
+  // Truncating the divided value loses a fraction of a tick; anything within
+  // one tick of a multiple is still a notch, a fraction of a notch is fingers.
+  return nearest > 0 && Math.abs(ticks - nearest) < 1
 }
 
 /** Trackpad / pinch zoom limits. 10% fits a whole large project on screen. */
