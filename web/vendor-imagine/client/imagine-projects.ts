@@ -45,6 +45,26 @@ export function isSeedMessage(message: { readonly id: string }): boolean {
 }
 
 /**
+ * The lines with only the files the gallery still has. A line keeps the names
+ * of what it carried and produced, so a file moved to the Trash was drawn as
+ * a broken picture; restored, it is drawn again. The stored lines are not
+ * touched.
+ * @param messages - the project's lines.
+ * @param gallery - the files by name; empty while the list has not arrived,
+ *   when nothing can be said to be gone.
+ * @returns the lines to draw; a line that lost nothing is the same object.
+ */
+export function withoutGoneFiles(
+  messages: readonly ImagineMessage[], gallery: ReadonlyMap<string, unknown>,
+): readonly ImagineMessage[] {
+  if (gallery.size === 0) return messages
+  return messages.map((message) => {
+    if (message.files === undefined || message.files.every(file => gallery.has(file.name))) return message
+    return { ...message, files: message.files.filter(file => gallery.has(file.name)) }
+  })
+}
+
+/**
  * Ids of projects the user deleted, and when. A delete has to be recorded, not
  * merely inferred from a project's absence: the rail is merged with a shared
  * copy on the server, and an absence loses that merge every time.

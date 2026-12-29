@@ -1148,6 +1148,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
             {!chatHidden && (
               <ChatColumn
                 project={current}
+                gallery={allByName}
                 picked={picked}
                 ownLive={ownLive}
                 reading={reading}
