@@ -44,6 +44,7 @@ import { createComposerStore, useComposer } from './composer-store.ts'
 import type { MediaActionKind } from './media-actions.tsx'
 import { Viewer } from './Viewer.tsx'
 import { Board, BoardToolbar, createCanvasSession, type BoardHandle } from './Board.tsx'
+import { arrangeCanvas } from './canvas-layout.ts'
 import { ChatColumn } from './ChatColumn.tsx'
 import { Rail } from './Rail.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -362,7 +363,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   }, [view, reload])
   const {
     onHistory, historyItems, historyCounts, visible, visibleNames, historyLeft, historyEmpty, historyListed,
-    ownLive, upscaling, scanChoice, ids, rects, itemsByName, liveById, pickedGroups,
+    ownLive, upscaling, scanChoice, rects, itemsByName, liveById, pickedGroups,
   } = useBoardModel({
     view, current, items, jobs, status, reload, historyFilters, historyLimit, saved, dismissedScans, picked,
   })
@@ -603,15 +604,16 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   }
 
   /**
-   * Repack the open board: forget the manual positions of the tiles on it, and
-   * remember to tell the server, which never drops a position it is not asked
-   * to drop.
+   * Snap the open board's files to the grid from where they are now, keeping
+   * the visual order the user gave them and saving the result. It used to drop
+   * every saved position, which packed the board again in creation order and
+   * sent moved tiles back to where they were before. The whole board is
+   * arranged, even with a selection active, as it always was.
    */
   const regridBoard = (): void => {
-    const onBoard = ids.filter(id => saved[id] !== undefined)
+    const onBoard = rects.filter(rect => itemsByName.has(rect.id))
     if (onBoard.length === 0) return
-    sync.unplacedRef.current = [...new Set([...sync.unplacedRef.current, ...onBoard])]
-    actions.regrid(onBoard)
+    actions.placeMany(arrangeCanvas(onBoard))
   }
 
 
