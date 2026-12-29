@@ -11,11 +11,11 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type 
 import { IconCheck, IconCopyOutlineRegular, IconPanelLeftOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
 import { Still } from './Still.tsx'
 import { THUMB_SMALL, THUMB_TILE, thumbUrlOf } from './gallery-api.ts'
-import { setupPackUnverified, type ImagineJobView as ImagineJob, type MediaFileRef } from '../../../shared/imagine-types.ts'
+import { setupPackUnverified, type GalleryItem, type ImagineJobView as ImagineJob, type MediaFileRef } from '../../../shared/imagine-types.ts'
 import type { WorkflowProposal } from '../../../shared/imagine-chat.ts'
 import type { AgentPending } from '../../../shared/agent-chat.ts'
 import type { ImagineMessage, ImagineProject } from '../../../shared/imagine-projects.ts'
-import { isSeedMessage } from './imagine-projects.ts'
+import { isSeedMessage, withoutGoneFiles } from './imagine-projects.ts'
 import { clockStamp, formatGigabytes } from './format.ts'
 import { AudioMark, GeneratingLabel } from './imagine-bits.tsx'
 import { joinStage, Percent, ProgressBar, stageLineOf, useJobProgress } from './job-progress.tsx'
@@ -25,8 +25,10 @@ import { translate } from './locale-store.ts'
 import { noticeText } from './imagine-messages.ts'
 
 /** A file a line carries or produced, as a thumbnail button (a note for audio). */
-function FileChip({ file, className, thumbClassName, size, picked, onOpen }: {
+function FileChip({ file, mtime, className, thumbClassName, size, picked, onOpen }: {
   readonly file: MediaFileRef
+  /** The file's version, so the browser keeps its thumbnail. */
+  readonly mtime: number | undefined
   readonly className: string | undefined
   readonly thumbClassName: string | undefined
   readonly size: number
@@ -44,7 +46,7 @@ function FileChip({ file, className, thumbClassName, size, picked, onOpen }: {
     >
       {file.kind === 'audio'
         ? <AudioMark className={css.audioThumb} />
-        : <Still className={thumbClassName} src={thumbUrlOf(file.name, size)} />}
+        : <Still className={thumbClassName} src={thumbUrlOf(file.name, size, mtime)} />}
     </button>
   )
 }
@@ -196,6 +198,8 @@ function proseBlocks(text: string): ProseBlock[] {
 
 interface ChatColumnProps {
   readonly project: ImagineProject
+  /** Every file the gallery has, by name: a line does not draw the others. */
+  readonly gallery: ReadonlyMap<string, GalleryItem>
   readonly picked: readonly string[]
   /** The project's runs still going, upscales included. */
   readonly ownLive: readonly ImagineJob[]
@@ -405,13 +409,16 @@ function ReadingTrace({ trace, reading, onStop }: {
 
 export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
   const {
-    project, picked, ownLive, reading, busy, trace, proposal, pending, onConfirm, choose, composer, onOpenFile,
+    project, gallery, picked, ownLive, reading, busy, trace, proposal, pending, onConfirm, choose, composer, onOpenFile,
     onClearChat, onHideChat, onRetry, onDeleteMessage, onApplyProposal, onCancelProposal, onStopReading, onStopJob, onApproveSetup,
     onChooseFrame, onDismissChoose, onResizeStart,
   } = props
   /** How long the trace is: a new line moves the column down, a token does not. */
   const traceLength = useSyncExternalStore(trace.subscribe, () => trace.get().length, () => trace.get().length)
-  const chatBubbles = useMemo(() => bubblesOf(project.messages), [project.messages])
+  const chatBubbles = useMemo(
+    () => bubblesOf(withoutGoneFiles(project.messages, gallery)),
+    [project.messages, gallery],
+  )
   const pickedSet = useMemo(() => new Set(picked), [picked])
   /*
    * The column follows the conversation. It never scrolled on its own: a line
@@ -487,6 +494,7 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
                   <FileChip
                     key={file.name}
                     file={file}
+                    mtime={gallery.get(file.name)?.mtime}
                     className={css.bubbleFile}
                     thumbClassName={css.fileThumb}
                     size={THUMB_SMALL}
@@ -535,6 +543,7 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
                   <FileChip
                     key={file.name}
                     file={file}
+                    mtime={gallery.get(file.name)?.mtime}
                     className={css.result}
                     thumbClassName={css.resultThumb}
                     size={THUMB_TILE}
@@ -680,7 +689,7 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
             </div>
             {choose.scene !== undefined && <p className={css.chooseScene}>{`«${choose.scene}»`}</p>}
             <div className={css.chooseGrid}>
-              {choose.candidates.map((name, index) => (
+              {choose.candidates.map((name, index) => (gallery.size === 0 || gallery.has(name)) && (
                 <button
                   key={name}
                   type="button"
