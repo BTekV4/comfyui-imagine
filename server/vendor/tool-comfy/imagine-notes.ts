@@ -104,6 +104,37 @@ export async function recallNote(name: string): Promise<ImagineFileNote | undefi
 }
 
 /**
+ * Read one file's note as it was written, for the trash to keep while the
+ * file is away. The exact bytes are kept so a restore puts the same note back
+ * without reinterpreting it.
+ * @param name - the produced file's basename.
+ * @returns the note file's text, or undefined when there is none.
+ */
+export async function captureNoteRaw(name: string): Promise<string | undefined> {
+  const path = notePath(name)
+  if (path === undefined) return undefined
+  try {
+    return await readFile(path, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Put a note saved by {@link captureNoteRaw} back, atomically and in the
+ * note's own writer queue.
+ * @param name - the produced file's basename (the restored name).
+ * @param raw - the note text captured when the file was trashed.
+ */
+export async function restoreNoteRaw(name: string, raw: string): Promise<void> {
+  const path = notePath(name)
+  if (path === undefined) return
+  await serialized(path, async () => {
+    await writeFileAtomic(path, raw, { mode: 0o600 })
+  })
+}
+
+/**
  * Read several files' notes at once, keeping only the ones that exist.
  * @param names - produced file basenames.
  * @returns the notes by name.

@@ -10,8 +10,11 @@ test('every page has its address, and it round-trips', () => {
   assert.equal(pathOf('home', undefined), '/')
   assert.equal(pathOf('media', undefined), '/media')
   assert.equal(pathOf('settings', undefined), '/settings')
+  assert.equal(pathOf('trash', undefined), '/trash')
   assert.deepEqual(pageOf('/media'), { view: 'media' })
   assert.deepEqual(pageOf('/settings'), { view: 'settings' })
+  assert.deepEqual(pageOf('/trash'), { view: 'trash' })
+  assert.deepEqual(pageOf('/cestino'), { view: 'trash' })
 })
 
 test('the old Italian paths still open the right page', () => {

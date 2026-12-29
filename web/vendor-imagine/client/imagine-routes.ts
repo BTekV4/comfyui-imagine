@@ -35,6 +35,7 @@ const PAGE_PATHS: Readonly<Record<Exclude<ImagineView, 'project'>, string>> = {
   settings: '/settings',
   plugins: '/plugins',
   projects: '/projects',
+  trash: '/trash',
 }
 
 /**
@@ -50,6 +51,7 @@ const LEGACY: Readonly<Record<string, ImagineView>> = {
   '/libreria': 'library',
   '/impostazioni': 'settings',
   '/progetti': 'projects',
+  '/cestino': 'trash',
 }
 
 /** The page a path names, by address. */

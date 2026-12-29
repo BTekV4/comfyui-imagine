@@ -17,6 +17,7 @@ import type {
 import type { AgentChatAnswer, AgentChatAsk, AgentConfirmation } from '../../../shared/agent-chat.ts'
 import type { CanvasRect, ImagineProject, ImagineRemovals } from '../../../shared/imagine-projects.ts'
 import type { SocialComment, SocialCommentPass, SocialPost, SocialPostKind, SocialStory } from '../../../shared/social-types.ts'
+import type { TrashList, TrashRestoreResult } from '../../../shared/imagine-trash.ts'
 
 /**
  * Fetch the Imagine inventory from GET /comfy-media.
@@ -568,8 +569,43 @@ export async function uploadGalleryItem(file: File): Promise<GalleryItem> {
  * Delete one produced file by basename.
  * @param name - the file name returned by the inventory.
  */
-export async function deleteGalleryItem(name: string): Promise<void> {
-  await send<{ ok: boolean }>(`/comfy-media/${encodeURIComponent(name)}`, 'DELETE', undefined, 'delete')
+export async function deleteGalleryItem(name: string, projectId?: string, rect?: CanvasRect): Promise<void> {
+  const query = new URLSearchParams()
+  if (projectId !== undefined) query.set('project', projectId)
+  if (rect !== undefined) {
+    query.set('x', String(rect.x))
+    query.set('y', String(rect.y))
+    query.set('w', String(rect.w))
+    query.set('h', String(rect.h))
+    if (rect.scale !== undefined) query.set('scale', String(rect.scale))
+  }
+  const search = query.toString()
+  await send<{ ok: boolean }>(`/comfy-media/${encodeURIComponent(name)}${search === '' ? '' : `?${search}`}`, 'DELETE', undefined, 'delete')
+}
+
+/** List the 30-day trash as the trash page shows it. */
+export async function fetchTrash(): Promise<TrashList> {
+  return await getJson<TrashList>('/comfy-trash', 'trash')
+}
+
+/** Restore one or several trash entries to their places. */
+export async function restoreTrash(ids: readonly string[]): Promise<TrashRestoreResult> {
+  return await postJson<TrashRestoreResult>('/comfy-trash/restore', { ids }, 'trash')
+}
+
+/** Delete one trashed file for good. */
+export async function deleteTrashEntry(id: string): Promise<void> {
+  await send<{ ok: boolean }>(`/comfy-trash/${encodeURIComponent(id)}`, 'DELETE', undefined, 'trash')
+}
+
+/** Delete every trashed file for good. */
+export async function emptyTrash(): Promise<{ ok: boolean; deleted: number; errors?: readonly string[] }> {
+  return await postJson<{ ok: boolean; deleted: number; errors?: readonly string[] }>('/comfy-trash/empty', {}, 'trash')
+}
+
+/** Same-origin URL of a trashed file's thumbnail, served from its stored copy. */
+export function trashThumbUrl(id: string, width = 256): string {
+  return `${pageOrigin()}/comfy-trash/${encodeURIComponent(id)}/thumb?w=${String(width)}`
 }
 
 /**

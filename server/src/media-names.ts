@@ -21,7 +21,9 @@ export async function mediaNames(outputDir: string): Promise<ReadonlySet<string>
   try {
     const mtime = (await stat(outputDir)).mtimeMs
     if (cached?.dir === outputDir && cached.mtime === mtime) return cached.names
-    const names = new Set(await readdir(outputDir))
+    // Dot-prefixed entries are scratch files and the trash folder, never
+    // gallery files: a trashed name must not count as present.
+    const names = new Set((await readdir(outputDir)).filter(name => !name.startsWith('.')))
     cached = { dir: outputDir, mtime, names }
     return names
   } catch {

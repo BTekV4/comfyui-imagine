@@ -67,6 +67,17 @@ export const MESSAGES = {
   'security.crossSite': { it: 'richiesta rifiutata: arriva da un’altra origine', en: 'request refused: it comes from another origin' },
   'file.nameRequired': { it: 'serve il nome di un file della galleria', en: 'the name of a gallery file is needed' },
   'gallery.notAFile': { it: '{name} non è un file della galleria', en: '{name} is not a gallery file' },
+  'trash.notFound': { it: 'file non trovato nel cestino: {id}', en: 'file not found in the trash: {id}' },
+  'trash.badId': { it: 'identificativo del cestino non valido', en: 'invalid trash entry id' },
+  'trash.registryUnreadable': {
+    it: 'registro del cestino illeggibile: non posso modificarlo',
+    en: 'trash registry unreadable: it cannot be changed',
+  },
+  'trash.queued': {
+    it: '{name} è in coda per Instagram: toglilo dalla coda prima di eliminarlo',
+    en: '{name} is queued for Instagram: remove it from the queue first',
+  },
+  'trash.cannotMove': { it: 'non posso spostare {name} nel cestino', en: 'cannot move {name} to the trash' },
   'frame.timeRequired': { it: 'serve un istante in secondi', en: 'a time in seconds is needed' },
   'frame.noneAtThatTime': { it: 'nessun fotogramma a quell’istante (oltre la fine del video?)', en: 'no frame at that instant (past the end of the video?)' },
   'frame.extractFailed': { it: 'estrazione fallita', en: 'the frame extraction did not work' },
