@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Modal } from './Modal.tsx'
 import {
   IconBack, IconBin, IconCheck, IconCross, IconDotGrid, IconDots, IconDownloadRound, IconFolderCloseRegular, IconPlayFilled, IconPointer,
+  IconTrashOutlineRegular,
   IconSearchOutlineRegular, IconSquares, IconTag, IconTagOff,
 } from '../../shims/primitives/index.ts'
 import { IconHeart } from './canvas-icons.tsx'
@@ -68,6 +69,8 @@ export interface MediaPageProps {
   /** The heart on several files, from "Add to tag" → "Liked". */
   readonly onLike: (names: readonly string[], liked: boolean) => void
   readonly onBack: () => void
+  /** Open the 30-day trash, which is always one click from the media wall. */
+  readonly onOpenTrash: () => void
   /**
    * A clicked file: the project that holds it opens (or the viewer, for a file
    * that is in no project: the page decides).
@@ -91,7 +94,7 @@ export interface MediaPageProps {
   readonly composer: ReactNode
 }
 
-export function MediaPage({ items, liked, onLike, onBack, onOpen, onOpenViewer, onCreateVideo, onDownload, onDelete, suspended, composer }: MediaPageProps) {
+export function MediaPage({ items, liked, onLike, onBack, onOpenTrash, onOpen, onOpenViewer, onCreateVideo, onDownload, onDelete, suspended, composer }: MediaPageProps) {
   /** 'all', 'liked', or a tag's id. */
   const [tab, setTab] = useState<string>('all')
   const [prefs, setPrefs] = useState(readPrefs)
@@ -313,6 +316,9 @@ export function MediaPage({ items, liked, onLike, onBack, onOpen, onOpenViewer, 
       <div className={css.bar}>
         <button type="button" className={css.round} aria-label={translate('imagine.mediaBack')} onClick={selecting ? endSelection : onBack}>
           <IconBack />
+        </button>
+        <button type="button" className={css.round} aria-label={translate('imagine.trashTitle')} title={translate('imagine.trashTitle')} onClick={onOpenTrash}>
+          <IconTrashOutlineRegular size={18} />
         </button>
         {selecting
           ? (

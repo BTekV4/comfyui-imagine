@@ -86,6 +86,7 @@ const HostSettings = lazy(() => import('../../src/HostSettings.tsx').then(module
 const PluginsPage = lazy(() => import('../../src/PluginsPage.tsx').then(module => ({ default: module.PluginsPage })))
 const LibraryPage = lazy(() => import('./LibraryPage.tsx').then(module => ({ default: module.LibraryPage })))
 const MediaPage = lazy(() => import('./MediaPage.tsx').then(module => ({ default: module.MediaPage })))
+const TrashPage = lazy(() => import('./TrashPage.tsx').then(module => ({ default: module.TrashPage })))
 
 /*
  * Widest the chat gets on a narrow window — between the phone breakpoint and
@@ -455,7 +456,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     likes, merging, setPendingFocus, deleteItems, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
     mergeSelection, stopJob, actOn, takeFrame,
   } = useMediaActions({
-    actions, composer, busy, setBusy, setNote, current, projectsRef, patch, addItems, setItems: sync.setItems,
+    actions, composer, busy, setBusy, setNote, current, placed: saved, projectsRef, patch, addItems, setItems: sync.setItems,
     editJobs, setSelected, setMediaList, setPicked, setOverlay, setPublishItem, setSource, stageSource, revealChat,
     changeMode, run, pickedGroups, boardApi, rects,
   })
@@ -1065,6 +1066,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
             liked={likes}
             onLike={likeMany}
             onBack={() => { actions.go('home') }}
+            onOpenTrash={() => { actions.go('trash') }}
             /*
              * A click on a file leads to the project that holds it, as the
              * Library does since 2026-11-04: the full-screen viewer opens on
@@ -1083,6 +1085,13 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
             onDelete={(doomed) => { void deleteItems(doomed) }}
             suspended={selected !== undefined}
             composer={composerNode}
+          />
+        )}
+
+        {view === 'trash' && (
+          <TrashPage
+            onBack={() => { actions.go('home') }}
+            onRestored={() => { void reload() }}
           />
         )}
 

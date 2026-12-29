@@ -43,7 +43,7 @@ export function clampChatWidth(width: number, cap: number = CHAT_MAX): number {
 }
 
 /** Which Imagine stage is visible. */
-export type ImagineView = 'home' | 'project' | 'projects' | 'social' | 'settings' | 'plugins' | 'library' | 'media'
+export type ImagineView = 'home' | 'project' | 'projects' | 'social' | 'settings' | 'plugins' | 'library' | 'media' | 'trash'
   /** Openjutsu and IOPaint, shown inside the studio (AppFrame.tsx, 2026-11-09). */
   | 'openjutsu' | 'iopaint'
 

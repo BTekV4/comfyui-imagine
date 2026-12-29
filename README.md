@@ -128,6 +128,12 @@ Docker, the from-source checkout, and how updates work.
   middle.
 - **A job queue that survives.** Long renders report progress, can be cancelled,
   and a music video left half-made is picked up again after a restart.
+- **A 30-day Trash.** Files deleted from the gallery move to the Trash on the
+  media disk and stay restorable for 30 full days with their project, canvas
+  position, note, prompt and thumbnail; the Trash page restores one or several,
+  deletes permanently or empties the Trash, and the automatic sweep runs at
+  startup and every hour. A file still queued for Instagram is not moved until
+  it leaves the queue.
 - **A photo viewer with tools.** Every picture opens with **Segments** (each
   object found, cut out, ready to edit or download), **Precise edit** with a
   brush, **Colors**, **Draw** and **Crop**, plus one-click remove background,

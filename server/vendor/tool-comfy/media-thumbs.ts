@@ -67,6 +67,17 @@ function stampOf(size: number, mtimeMs: number): string {
 }
 
 /**
+ * The version stamp a thumbnail is filed under, so another module (the trash)
+ * can name the cuts of one file without duplicating the formula.
+ * @param size - source file size in bytes.
+ * @param mtimeMs - source file mtime in milliseconds.
+ * @returns the stamp as it appears in cache file names.
+ */
+export function thumbStampOf(size: number, mtimeMs: number): string {
+  return stampOf(size, mtimeMs)
+}
+
+/**
  * The cache file name of one thumbnail. The source's size and mtime are in
  * the name, so a crop that rewrites a still in place is cut again rather than
  * served stale.
@@ -167,15 +178,29 @@ export async function thumbnailOf(source: string, name: string, width: number): 
     return undefined
   }
   const stamp = stampOf(info.size, info.mtimeMs)
-  const out = join(thumbsDir(), thumbFile(name, width, stamp))
-  const known = (await thumbIndex()).get(name)
-  if (known?.has(thumbFile(name, width, stamp)) === true) {
+  const cacheName = thumbFile(name, width, stamp)
+  const out = join(thumbsDir(), cacheName)
+  const indexMap = await thumbIndex()
+  let known = indexMap.get(name)
+  if (known?.has(cacheName) === true) {
     try {
       await stat(out)
       return out
     } catch {
       // Removed behind our back: cut it again.
-      known.delete(thumbFile(name, width, stamp))
+      known.delete(cacheName)
+    }
+  } else {
+    // A cache file written by another process (or before this index was
+    // built): adopt it instead of cutting the same picture again.
+    try {
+      if ((await stat(out)).isFile()) {
+        if (known === undefined) indexMap.set(name, known = new Set())
+        known.add(cacheName)
+        return out
+      }
+    } catch {
+      // Not there: cut it below.
     }
   }
   const key = `${name}\0${stamp}`
@@ -261,4 +286,53 @@ export async function forgetThumbs(name: string, keepStamp?: string): Promise<vo
   const stale = [...files].filter(file => keepStamp === undefined || THUMB_FILE.exec(file)?.[3] !== keepStamp)
   for (const file of stale) files.delete(file)
   await Promise.all(stale.map(file => rmWithRetry(join(thumbsDir(), file), { force: true })))
+}
+
+/**
+ * Remove only the cached thumbnails cut from one version of a file.
+ *
+ * The trash keeps thumbnails while a file is away; a permanent delete must
+ * not touch the cuts of a newer file that took the same name, which is why the
+ * stamp is named and not the whole name.
+ * @param name - the gallery basename.
+ * @param stamp - the version stamp ({@link thumbStampOf}).
+ */
+export async function forgetThumbsForStamp(name: string, stamp: string): Promise<void> {
+  const files = (await thumbIndex()).get(name)
+  if (files === undefined) return
+  const stale = [...files].filter(file => THUMB_FILE.exec(file)?.[3] === stamp)
+  for (const file of stale) files.delete(file)
+  await Promise.all(stale.map(file => rmWithRetry(join(thumbsDir(), file), { force: true })))
+}
+
+/**
+ * Move the cached thumbnails of one file to a new name, keeping the version
+ * stamp: a restore under a name that was free when the file was deleted gets
+ * its board picture at once instead of an ffmpeg cut on the first view.
+ * @param fromName - the name the cuts are filed under now.
+ * @param toName - the restored name.
+ * @param stamp - the version stamp of the restored file.
+ */
+export async function carryThumbs(fromName: string, toName: string, stamp: string): Promise<void> {
+  if (fromName === toName) return
+  const byName = await thumbIndex()
+  const source = byName.get(fromName)
+  if (source === undefined) return
+  const moving = [...source].filter(file => THUMB_FILE.exec(file)?.[3] === stamp)
+  if (moving.length === 0) return
+  let target = byName.get(toName)
+  if (target === undefined) byName.set(toName, target = new Set())
+  for (const file of moving) {
+    const parsed = THUMB_FILE.exec(file)
+    const width = Number(parsed?.[2])
+    if (!Number.isFinite(width)) continue
+    const next = thumbFile(toName, width, stamp)
+    try {
+      await renameWithRetry(join(thumbsDir(), file), join(thumbsDir(), next))
+    } catch {
+      continue
+    }
+    source.delete(file)
+    target.add(next)
+  }
 }

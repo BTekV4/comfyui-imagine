@@ -12,13 +12,6 @@ import { pipeline } from 'node:stream/promises'
 import { join } from 'node:path'
 import { writeFileAtomic } from '../atomic-write/index.ts'
 import { mapWithConcurrency } from './media-tools.ts'
-import { forgetWrittenPrompt } from './written-prompts.ts'
-import { forgetNote } from './imagine-notes.ts'
-// These three import this module back; only functions cross the cycle, and
-// only when a delete runs, never at load.
-import { forgetSeen } from './imagine-sight.ts'
-import { forgetPlacedItem } from './imagine-store.ts'
-import { forgetThumbs } from './media-thumbs.ts'
 import type { GalleryItem, GalleryTool, MediaKind } from '../../../shared/imagine-types.ts'
 import { UPSCALE_MAX_SIDE, UPSCALE_VIDEO_MAX_SIDE } from '../../../shared/imagine-media.ts'
 import { message } from '../../src/messages.ts'
@@ -122,7 +115,7 @@ const TOOL_PREFIXES: readonly (readonly [string, GalleryTool])[] = [
  * @returns the same name when it is a safe basename.
  */
 export function safeBasename(name: string): string | undefined {
-  if (name.length === 0 || name.includes('/') || name.includes('\\') || name.includes('..')) {
+  if (name.length === 0 || name.startsWith('.') || name.includes('/') || name.includes('\\') || name.includes('..')) {
     return undefined
   }
   return name
@@ -206,7 +199,7 @@ async function stillSettled(
  * mtime would say so too, this only makes it certain.
  * @param outputDir - the media directory.
  */
-function forgetListing(outputDir: string): void {
+export function forgetGalleryListing(outputDir: string): void {
   listings.delete(outputDir)
 }
 
@@ -291,41 +284,6 @@ export async function galleryItemOf(outputDir: string, name: string, info?: Stat
   return item
 }
 
-/**
- * Delete one produced file by basename, and everything filed about it.
- * Missing files are a no-op success.
- *
- * All the cleanup is here, so no caller can delete a file and leave half of
- * it behind (until 2026-11-07 the route did a second round of its own):
- * - the prompt a clip was written with, which outlives the job that wrote it;
- * - the canvas position — nothing else prunes `placed`, so a rect left behind
- *   outlives every project that could use it;
- * - the thumbnails;
- * - the note, then the description the chat remembers of the file. The note
- *   goes with `forgetNote` and only the in-memory copy with `forgetSeen`:
- *   `forgetSight` would amend the note a second time.
- * @param outputDir - the validated media output directory.
- * @param name - the requested basename.
- * @returns whether the name was a safe basename (false = caller should 400).
- */
-export async function deleteGalleryItem(outputDir: string, name: string): Promise<boolean> {
-  const safe = safeBasename(name)
-  if (safe === undefined) return false
-  try {
-    await unlinkWithRetry(join(outputDir, safe))
-  } catch (error: unknown) {
-    if (!isMissing(error)) throw error
-  }
-  forgetListing(outputDir)
-  await Promise.all([
-    forgetWrittenPrompt(safe),
-    forgetPlacedItem(safe),
-    forgetThumbs(safe),
-    forgetNote(safe).then(() => { forgetSeen(safe) }),
-  ])
-  return true
-}
-
 /** The still formats a file's first bytes can say it is. */
 export type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 
@@ -382,7 +340,7 @@ export async function replaceGalleryImage(
   // By rename, with the file's own permissions: written in place, a thumbnail
   // or a download reading the still meanwhile got half a crop.
   await writeFileAtomic(join(outputDir, safe), bytes, { mode })
-  forgetListing(outputDir)
+  forgetGalleryListing(outputDir)
   return true
 }
 
@@ -464,7 +422,7 @@ export async function saveGalleryUploadStream(
   // answer with a truncated mtime, so the tile moved when the list came back.
   const item = await galleryItemOf(outputDir, name)
   if (item === undefined) throw new Error(message('upload.noKind', { name }))
-  forgetListing(outputDir)
+  forgetGalleryListing(outputDir)
   return { ok: true, item }
 }
 

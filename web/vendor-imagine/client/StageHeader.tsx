@@ -48,7 +48,7 @@ export const StageHeader = memo(function StageHeader({
        studio's strip above it would only push the grid down. */
     <div
       className={css.stageTop}
-      data-media={view === 'media' || undefined}
+      data-media={view === 'media' || view === 'trash' || undefined}
       data-canvas-hidden={canvasHidden || undefined}
       data-chat-hidden={view === 'project' && chatHidden ? true : undefined}
       style={view === 'project' ? { '--imagine-chat-w': chatHidden || canvasHidden ? '0px' : `${String(chatWidth)}px` } as CSSProperties : undefined}
@@ -142,7 +142,7 @@ export const StageHeader = memo(function StageHeader({
       {view === 'projects' && (
         <span className={css.projectTitle}>{translate('imagine.projects')}</span>
       )}
-      {view !== 'project' && view !== 'social' && view !== 'openjutsu' && view !== 'iopaint' && (
+      {view !== 'project' && view !== 'social' && view !== 'openjutsu' && view !== 'iopaint' && view !== 'trash' && (
         <button
           type="button"
           className={css.primary}

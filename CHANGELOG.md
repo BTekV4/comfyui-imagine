@@ -4,6 +4,26 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **30-day Trash for deleted media.** Deleting a file from the canvas, the
+  viewer, the Media page or anywhere else in the studio now moves it into
+  `<media>/.trash/` on the same disk as the gallery instead of deleting it for
+  good. Its project, canvas position, note, written clip prompt and cached
+  thumbnails stay with it for 30 full days. The new **Trash** page (rail and
+  Media page) lists every entry with its thumbnail and the days left, restores
+  one or several files to their project and position (choosing a free name
+  instead of overwriting; a project deleted meanwhile is not recreated),
+  deletes one permanently or empties the Trash after a confirmation. A file
+  still needed by an active Instagram post or story is refused until it leaves
+  the queue. The automatic sweep at startup and hourly removes only entries
+  whose registry date is readable and at least 30 full days old; a corrupt
+  registry, hostile paths and symlinks never delete anything. Existing
+  installations start with an empty Trash and need no manual step. The Trash
+  page and messages ship in English and Italian (`locales/it.json`).
+
 ## 0.5.5 — 2026-12-29
 
 This release finishes the move of speech to ComfyUI: text to speech and voice
