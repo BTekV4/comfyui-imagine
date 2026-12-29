@@ -1018,6 +1018,14 @@ export async function fetchComfyServer(): Promise<ComfyServerStatus> {
 }
 
 /**
+ * The model each active workflow draws with (GET /comfy-imagine/workflow-models).
+ * @returns labels by workflow run name, and by custom workflow id.
+ */
+export async function fetchWorkflowModels(): Promise<{ workflows: Record<string, string>; custom: Record<string, string> }> {
+  return await getJson<{ workflows: Record<string, string>; custom: Record<string, string> }>('/comfy-imagine/workflow-models', 'workflows')
+}
+
+/**
  * Restart ComfyUI with the deployment's own command (POST /comfy-imagine/server/restart).
  *
  * The host answers once the command has exited; whether the server is back is

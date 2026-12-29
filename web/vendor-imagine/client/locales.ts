@@ -459,6 +459,7 @@ export const en = {
   "imagine.resizeChat": "Resize the chat",
   "imagine.hideChat": "Hide the chat",
   "imagine.deleteMessage": "Delete this message",
+  "imagine.workflowModel": "Model: {model}",
   "imagine.retryMessage": "Send this line again",
   "imagine.clearChat": "Clear the chat",
   "imagine.confirmClearChat": "Delete every message of this project chat? The files on the board stay.",
