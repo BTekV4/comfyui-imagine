@@ -437,6 +437,7 @@
   "imagine.deleteMessage": "Elimina questo messaggio",
   "imagine.copyMessage": "Copia questo messaggio",
   "imagine.messageCopied": "Copiato",
+  "imagine.workflowModel": "Modello: {model}",
   "imagine.retryMessage": "Rimanda questa riga",
   "imagine.clearChat": "Svuota la chat",
   "imagine.confirmClearChat": "Cancellare tutti i messaggi della chat di questo progetto? I file sulla board restano.",

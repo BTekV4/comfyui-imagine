@@ -293,6 +293,32 @@
   pointer-events: none;
 }
 
+/* The model that draws this card, on a small glass chip over the cover's
+   top-left corner: the top-right is the uploaded card's delete button. */
+.modelBadge {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 1;
+  max-width: calc(100% - 18px);
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--imagine-radius-pill);
+  corner-shape: round;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-family: var(--imagine-font-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
 .actionCopy {
   position: absolute;
   left: 14px;

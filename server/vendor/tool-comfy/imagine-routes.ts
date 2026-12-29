@@ -34,6 +34,9 @@ import { readProjectTitle } from './project-title.ts'
 import type { WorkflowChange } from './workflow-edit.ts'
 import type { ImagineSettingsView, WorkflowDetail } from '../../../shared/imagine-settings-view.ts'
 import { WORKFLOW_KEYS } from './workflow-fields.ts'
+import { modelLabelOfGraph, modelLabelOfName } from './model-label.ts'
+import { listCustomWorkflows, readCustomGraph } from './custom-workflows.ts'
+import type { LoadedWorkflow } from './index.ts'
 import type { ImagineJobView, ImagineSettingOp } from '../../../shared/imagine-types.ts'
 
 /**
@@ -207,6 +210,39 @@ const serverRoute: Route = async (req, res, { ctx }) => {
       error: error instanceof Error ? error.message : message('comfy.unreachable'),
     })
   }
+}
+
+/** The model each active workflow draws with, for the cards' cover labels. */
+const workflowModelsRoute: Route = async (req, res, { workflows, speak }) => {
+  if (!allowOnly(req, res, 'GET', 'HEAD')) return
+  const labels: Record<string, string> = {}
+  const graphs = workflows as unknown as Record<string, LoadedWorkflow | Record<string, LoadedWorkflow> | undefined>
+  for (const [run, entry] of Object.entries(graphs)) {
+    if (run === 'high' || entry === undefined) continue
+    const label = modelLabelOfGraph((entry as LoadedWorkflow).graph)
+    if (label !== undefined) labels[run] = label
+  }
+  const high = graphs['high']
+  if (high !== undefined) {
+    for (const [run, entry] of Object.entries(high as Record<string, LoadedWorkflow>)) {
+      const label = entry?.graph === undefined ? undefined : modelLabelOfGraph(entry.graph)
+      if (label === undefined) continue
+      const current = labels[run]
+      if (current === undefined) labels[run] = label
+      else if (!current.split(' · ').includes(label)) labels[run] = `${current} · ${label}`
+    }
+  }
+  if (speak?.model !== undefined) {
+    const label = modelLabelOfName(speak.model)
+    if (label !== undefined) labels['tts'] = label
+  }
+  const custom: Record<string, string> = {}
+  for (const meta of await listCustomWorkflows()) {
+    const graph = await readCustomGraph(meta.id)
+    const label = graph === undefined ? undefined : modelLabelOfGraph(graph)
+    if (label !== undefined) custom[meta.id] = label
+  }
+  sendJson(res, 200, { workflows: labels, custom })
 }
 
 /**
@@ -633,6 +669,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   server: serverRoute,
   'server/restart': serverRestartRoute,
   loras: lorasRoute,
+  'workflow-models': workflowModelsRoute,
   clip: clipRoute,
   sight: sightRoute,
   title: titleRoute,
