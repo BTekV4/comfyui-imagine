@@ -4,6 +4,63 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **30-day Trash for deleted media.** Deleting a file from the canvas, the
+  viewer, the Media page or anywhere else in the studio now moves it into
+  `<media>/.trash/` on the same disk as the gallery instead of deleting it for
+  good. Its project, canvas position, note, written clip prompt and cached
+  thumbnails stay with it for 30 full days. The new **Trash** page (rail and
+  Media page) lists every entry with its thumbnail and the days left, restores
+  one or several files to their project and position (choosing a free name
+  instead of overwriting; a project deleted meanwhile is not recreated),
+  deletes one permanently or empties the Trash after a confirmation. A file
+  still needed by an active Instagram post or story is refused until it leaves
+  the queue. The automatic sweep at startup and hourly removes only entries
+  whose registry date is readable and at least 30 full days old; a corrupt
+  registry, hostile paths and symlinks never delete anything. The question
+  before a file moves to the Trash has a "Don't ask again" box, and the Trash
+  page turns it back on; permanent deletion always asks. Existing
+  installations start with an empty Trash and need no manual step. The Trash
+  page and messages ship in English and Italian (`locales/it.json`).
+
+### Fixed
+
+- **Canvas keeps new files in rows and snaps Arrange from where tiles are.**
+  New files and live job placeholders continue the last row in its free cells
+  to the right of the last tile (checking each real cell and the grid gap
+  against every saved tile), and start a new row below everything only when
+  that row has no room; a board built one file and one Arrange at a time no
+  longer collapses into a column. "Arrange in a grid" packs the files without
+  holes in the order they are seen now, instead of restoring their old spots,
+  and its result is saved through the projects sync.
+- **The canvas no longer downloads original pictures to draw its tiles.** On a
+  large screen a tile wider than 640 pixels switched to the original file, tens
+  of MB for an upscaled still; it now takes a new 1280-pixel cut, and the
+  original only when zoomed in past that. Pictures and thumbnails whose URL
+  names their version are kept by the browser, so panning or coming back to a
+  project draws them without asking the server again. The missing cuts are made
+  in the background after the first restart.
+- **The chat no longer draws an empty box for a deleted file.** A line shows
+  only the files the gallery still has; one restored from the Trash comes back
+  to its line.
+- **Audio tracks on the canvas are heard again.** A track, such as one made by
+  Voice from text, played muted: the board silenced every tile without the
+  audio focus, which only clips can take.
+- **The chat's buttons are in the bar above it, on every screen.** "Hide the
+  chat" was drawn only on the phone and nothing said how to bring the chat
+  back. "Clear the chat" and "Hide the chat" now sit over the chat column, and
+  "Show the chat" takes their place while it is away.
+- **A LoRA that feeds a switch can be removed.** Only inputs named `model` were
+  rewired, so taking out a LoRA read by a switch was refused with "broken
+  links"; one added in front of a switch now reaches it too.
+- **A LoRA edit changes both recipes of a workflow.** Adding, tuning or
+  removing a LoRA, from a card or from Settings, touched the fast graph only,
+  so a LoRA taken out came back with "Quality". Workflows whose recipes already
+  differ stay as they are.
+
 ## 0.5.5 — 2026-12-29
 
 This release finishes the move of speech to ComfyUI: text to speech and voice
