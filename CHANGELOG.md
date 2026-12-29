@@ -4,6 +4,27 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.5 — 2026-12-29
+
+This release finishes the move of speech to ComfyUI: text to speech and voice
+change no longer use an external speech service. It also labels the Voice from
+text card with the model that reads it.
+
+### Changed
+
+- **Speech runs on ComfyUI only.** The external OpenAI-shaped speech service
+  (`toolComfy.tts`), its speech job and its voice-change path were removed.
+  `speak` always runs the `speakText` graph (Piper in the comfyui-imagine
+  pack, `workflows/audio_tts_piper_API.json`) and `voice` always runs the RVC
+  graph. A deployment whose configuration still carries a `tts` block ignores
+  it; an installation without the `speakText` entry says the action is not
+  configured instead of calling another service.
+
+### Fixed
+
+- **Voice from text model label.** The workflow cover now reads the
+  `ImagineTextToSpeech` node and shows the **Piper** badge, matching the card.
+
 ## 0.5.4 — 2026-12-29
 
 This release adds a local text-to-speech workflow to Imagine, a Qwen-Image 2.1
