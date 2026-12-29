@@ -11,7 +11,7 @@ import { useEffect, useMemo } from 'react'
 import type { CanvasRect, ImagineProject } from '../../../shared/imagine-projects.ts'
 import { HISTORY_PROJECT_ID } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
-import { canvasOrder, layoutCanvas } from './canvas-layout.ts'
+import { canvasOrder, layoutCanvas, liveJobOrder } from './canvas-layout.ts'
 import { askToLook, boardJobs, jobIsLive, upscalesInFlight } from './gallery-api.ts'
 import { claimsTile } from './job-tiles.ts'
 import type { ImagineView } from './gallery-store.ts'
@@ -155,7 +155,13 @@ export function useBoardModel({
    */
   const liveKey = liveJobs.map(job => job.id).join('\n')
   const ids = useMemo(
-    () => canvasOrder(visible.map(item => item.name), liveJobs.map(job => job.id)),
+    () => canvasOrder(
+      visible.map(item => item.name),
+      // Oldest running job first, the order jobs finish in: a placeholder
+      // becoming a newest file then replaces its own slot instead of shifting
+      // the other pending tiles.
+      liveJobOrder(liveJobs),
+    ),
     // Deliberately keyed on liveKey, so a job’s progress does not rebuild this.
     [liveKey, visible],
   )
