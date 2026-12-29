@@ -618,8 +618,7 @@ export function mediaUrlOf(name: string): string {
   return `${origin}/comfy-media/${encodeURIComponent(name)}`
 }
 
-/** Width of the board tile's cut; the server also cuts THUMB_SMALL. */
-export const THUMB_TILE = 640
+export { THUMB_TILE } from './tile-cuts.ts'
 /** Width of the rail, film strip and composer chips' cut. */
 export const THUMB_SMALL = 256
 

@@ -24,7 +24,7 @@ import type { CanvasNote, CanvasRect } from '../../../shared/imagine-projects.ts
 import type { ImagineAspect } from '../../../shared/imagine-media.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import { canvasBounds, centreCamera, clampZoom, MAX_ZOOM, MIN_ZOOM, selectionBarAnchor, zoomAbout } from './canvas-layout.ts'
-import { THUMB_TILE } from './gallery-api.ts'
+import { tileCutFor } from './tile-cuts.ts'
 import type { ImagineCanvasTool } from './gallery-store.ts'
 import { CanvasNoteView, newNote } from './CanvasNotes.tsx'
 import { CanvasToolbar } from './CanvasToolbar.tsx'
@@ -500,17 +500,17 @@ export const Board = memo(forwardRef<BoardHandle, BoardProps>(function Board(pro
           /*
            * The zoom reaches only the tile with its tools up, which
            * counter-scales them; every other tile gets the one fact it
-           * needs — whether it is drawn wider than its 640px cut — so a zoom
+           * needs — which cut is sharp at its size — so a zoom
            * does not re-render the whole board's tiles.
            */
-          const sharp = rect.w * zoom * pixelRatio > THUMB_TILE
+          const cut = tileCutFor(rect.w * zoom * pixelRatio)
           return (
             <Tile
               key={rect.id}
               rect={rect}
               item={item}
               zoom={showTools ? zoom : undefined}
-              sharp={sharp}
+              cut={cut}
               busy={busy === item.name}
               picked={isPicked}
               dragging={isDragged}
