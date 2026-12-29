@@ -1,0 +1,5 @@
+/* The question before files move to the Trash (TrashDialog.tsx). */
+.box { width: min(520px, 100%); }
+.question { margin: 0 0 18px; font-size: 14px; line-height: 1.5; }
+.stop { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.stop input { accent-color: var(--imagine-ink); }

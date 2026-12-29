@@ -43,6 +43,7 @@ import { ComposerBox } from './Composer.tsx'
 import { createComposerStore, useComposer } from './composer-store.ts'
 import type { MediaActionKind } from './media-actions.tsx'
 import { Viewer } from './Viewer.tsx'
+import { TrashDialog } from './TrashDialog.tsx'
 import { Board, BoardToolbar, createCanvasSession, type BoardHandle } from './Board.tsx'
 import { ChatColumn } from './ChatColumn.tsx'
 import { Rail } from './Rail.tsx'
@@ -453,7 +454,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
    */
   useAddressSync({ actions, view, projectId, items, selected, setSelected, unavailable, panel: homePanel, showPanel })
   const {
-    likes, merging, setPendingFocus, deleteItems, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
+    likes, merging, setPendingFocus, deleteItems, trashAsk, answerTrash, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
     mergeSelection, stopJob, actOn, takeFrame,
   } = useMediaActions({
     actions, composer, busy, setBusy, setNote, current, placed: saved, projectsRef, patch, addItems, setItems: sync.setItems,
@@ -1382,6 +1383,9 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
         </div>
       )}
       </Suspense>
+      {trashAsk !== undefined && (
+        <TrashDialog count={trashAsk.length} onClose={() => { answerTrash(undefined) }} onConfirm={answerTrash} />
+      )}
     </div>
   )
 }

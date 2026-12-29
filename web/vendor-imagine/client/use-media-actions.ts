@@ -11,6 +11,7 @@ import type { CanvasRect, ImagineProject } from '../../../shared/imagine-project
 import { HISTORY_PROJECT_ID } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem, ImagineAction, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import type { BoardHandle } from './Board.tsx'
+import { storedTrashConfirm, storeTrashConfirm } from './trash-confirm.ts'
 import type { ComposerStore } from './composer-store.ts'
 import {
   cancelImagineJob, deleteGalleryItem, duplicateGalleryItem, fetchLikes, fetchMediaZip, mediaUrlOf, mergeClips, saveLikes,
@@ -68,6 +69,8 @@ export function useMediaActions(ctx: MediaActionsContext) {
   /** Files with a "Like", for All media's "Liked". */
   const [likes, setLikes] = useState<ReadonlySet<string>>(new Set())
   const [merging, setMerging] = useState(false)
+  /** Files waiting for the answer to "move to the Trash?". */
+  const [trashAsk, setTrashAsk] = useState<readonly GalleryItem[] | undefined>(undefined)
   /** A file just put on the board, to centre and select once its tile exists. */
   const [pendingFocus, setPendingFocus] = useState<string | undefined>(undefined)
 
@@ -76,19 +79,14 @@ export function useMediaActions(ctx: MediaActionsContext) {
   }, [])
 
   /**
-   * Delete files behind one confirmation, from any surface: a tile, the
-   * board's selection, the Delete key, All media. A file the host refuses
+   * Move files to the Trash. A file the host refuses
    * stops the run, so the rest are still there to try again. Whatever was
    * deleted leaves every place that pointed at it.
    * @param targets - the files to delete.
    */
-  const deleteItems = async (targets: readonly GalleryItem[]): Promise<void> => {
+  const trashItems = async (targets: readonly GalleryItem[]): Promise<void> => {
     const first = targets[0]
     if (first === undefined || busy !== undefined) return
-    const question = targets.length === 1
-      ? translate('imagine.confirmDelete')
-      : translate('imagine.confirmDeleteMany', { count: String(targets.length) })
-    if (!globalThis.confirm(question)) return
     setNote(undefined)
     setBusy(targets.length === 1 ? first.name : 'delete')
     const gone = new Set<string>()
@@ -119,6 +117,30 @@ export function useMediaActions(ctx: MediaActionsContext) {
     else if (gone.size > 0) {
       setNote(translate(gone.size === 1 ? 'imagine.movedToTrash' : 'imagine.movedToTrashMany', { count: String(gone.size) }))
     }
+  }
+
+  /**
+   * Delete files from any surface: a tile, the board's selection, the Delete
+   * key, All media. One question for all of them, unless the viewer turned it
+   * off.
+   * @param targets - the files to delete.
+   */
+  const deleteItems = async (targets: readonly GalleryItem[]): Promise<void> => {
+    if (targets.length === 0 || busy !== undefined || trashAsk !== undefined) return
+    if (storedTrashConfirm()) setTrashAsk(targets)
+    else await trashItems(targets)
+  }
+
+  /**
+   * The answer to the question.
+   * @param stopAsking - the viewer ticked the box; undefined when they cancelled.
+   */
+  const answerTrash = (stopAsking: boolean | undefined): void => {
+    const targets = trashAsk
+    setTrashAsk(undefined)
+    if (targets === undefined || stopAsking === undefined) return
+    if (stopAsking) storeTrashConfirm(false)
+    void trashItems(targets)
   }
 
   /**
@@ -319,7 +341,7 @@ export function useMediaActions(ctx: MediaActionsContext) {
   }
 
   return {
-    likes, merging, setPendingFocus, deleteItems, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
+    likes, merging, setPendingFocus, deleteItems, trashAsk, answerTrash, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
     mergeSelection, stopJob, actOn, takeFrame,
   }
 }
