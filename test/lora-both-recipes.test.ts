@@ -13,7 +13,11 @@ const { customWorkflowsHandler } = await import('../server/vendor/tool-comfy/cus
 const { graphEditor } = await import('../server/vendor/tool-comfy/workflow-inventory.ts')
 const { listLoras } = await import('../server/vendor/tool-comfy/lora.ts')
 
-const handler = customWorkflowsHandler({} as never, async () => undefined, graphEditor(() => []))
+const { highRecipesOf } = await import('../server/vendor/tool-comfy/workflow-load.ts')
+const { loadCustomHighWorkflowsSync } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
+
+const highOf = (file: string) => highRecipesOf(file, [], [], loadCustomHighWorkflowsSync())
+const handler = customWorkflowsHandler({} as never, async () => undefined, graphEditor(() => [], undefined, highOf))
 const server = createServer((req, res) => { void handler(req, res) })
 await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
 after(async () => { server.close(); await rm(root, { recursive: true, force: true }) })
@@ -67,4 +71,23 @@ test('a card with one recipe is edited as before', async () => {
   const { loras, send } = await card('22222222-2222-4333-8444-555555555555', { 'graph.json': fast })
   await send('DELETE', '/look')
   assert.deepEqual(await loras('graph.json'), { 'distill.safetensors': 1 })
+})
+
+test('an entry of the settings page reaches its pathHigh and the card behind it', async () => {
+  const id = '33333333-2222-4333-8444-555555555555'
+  const { loras } = await card(id, { 'graph.json': fast, 'graph_quality.json': high })
+  const teacher = join(root, 'teacher.json')
+  await writeFile(teacher, JSON.stringify(high))
+  const main = join(root, 'custom-workflows', id, 'graph.json')
+  const row = { run: 'imageFromText', key: 'image', label: 'Image', path: `custom:${id}`, loaded: undefined }
+  const loaded = { graph: structuredClone(high) } as never
+  const holders = [{ file: teacher, loaded }]
+  const recipes = () => highRecipesOf(main, [row], holders, { ...loadCustomHighWorkflowsSync(), imageFromText: loaded })
+  assert.equal(recipes().length, 2)
+  const editor = graphEditor(() => holders, undefined, recipes)
+  await editor.editLora(main, { remove: 'look' })
+  assert.deepEqual(await loras('graph.json'), { 'distill.safetensors': 1 })
+  assert.deepEqual(await loras('graph_quality.json'), {})
+  assert.deepEqual(listLoras(JSON.parse(await readFile(teacher, 'utf8'))), [])
+  assert.deepEqual(listLoras((loaded as { graph: never }).graph), [])
 })

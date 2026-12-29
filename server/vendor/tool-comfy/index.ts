@@ -50,7 +50,7 @@ import { ensureComfyReady, type SetupHooks } from './comfy-setup.ts'
 import {
   BASE_FIELDS, OPTION_PINS, WORKFLOW_ROWS, type FieldSpec, type WorkflowEntries, type WorkflowGraphs,
 } from './workflow-fields.ts'
-import { loadWorkflows, type GraphHolder } from './workflow-load.ts'
+import { highRecipesOf, loadWorkflows, type GraphHolder } from './workflow-load.ts'
 import { dropRefBranch } from './ref-branch.ts'
 import { graphEditor, workflowInventory } from './workflow-inventory.ts'
 import { createWorkflowOverlay } from './workflow-overlay.ts'
@@ -1355,7 +1355,7 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
       const file = customHighGraphFile(key)
       if (file !== undefined) yield { file, loaded }
     }
-  }, overlay)
+  }, overlay, file => highRecipesOf(file, rows, holders, imagineWorkflows.high))
   /*
    * The cards the written lane may run as `action: custom`, read from disk at
    * each turn so one uploaded while the studio is open is offered without a
