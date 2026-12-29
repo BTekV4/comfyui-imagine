@@ -95,6 +95,11 @@ function modelSource(graph: ComfyGraph): string | undefined {
 
 /**
  * Who reads the model this node produces.
+ *
+ * Told by the output, not by the input's name: every loader here gives its
+ * model on output 0 (a checkpoint's clip and vae are 1 and 2), and a switch
+ * reads it as `on_true` or `on_false`. Looking for `model` alone left those
+ * links behind, and a LoRA in front of a switch could not be removed.
  * @param graph - the workflow.
  * @param node - the node producing it.
  * @returns the `[node, field]` pairs to rewire, in key order.
@@ -103,10 +108,7 @@ function modelConsumers(graph: ComfyGraph, node: string): readonly (readonly [st
   const out: (readonly [string, string])[] = []
   for (const [id, entry] of Object.entries(graph)) {
     for (const [field, value] of Object.entries(entry.inputs)) {
-      if (!isRef(value) || value[0] !== node) continue
-      // A model feeds `model` inputs; `clip`, `vae` and `samples` are other chains.
-      if (field !== 'model') continue
-      out.push([id, field])
+      if (isRef(value) && value[0] === node && value[1] === 0) out.push([id, field])
     }
   }
   return out
