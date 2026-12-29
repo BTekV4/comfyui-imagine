@@ -261,12 +261,6 @@ export const Rail = memo(function Rail(props: RailProps) {
             <span>{translate('imagine.host.library')}</span>
           </button>
         </Tooltip>
-        <Tooltip label={translate('imagine.trashTitle')} side="right" delayMs={400} disabled={!railCollapsed}>
-          <button type="button" className={css.navBtn} aria-label={translate('imagine.trashTitle')} data-active={view === 'trash' || undefined} onClick={() => { actions.go('trash') }}>
-            <IconTrashOutlineRegular size={16} />
-            <span>{translate('imagine.trashTitle')}</span>
-          </button>
-        </Tooltip>
         {/*
           * The publication queue has its own page: the rail carries only the
           * way in, with the count of what is still to go out. It sits in the
@@ -501,6 +495,12 @@ export const Rail = memo(function Rail(props: RailProps) {
           >
             <IconSettingsOutlineRegular size={16} />
             <span>{translate('imagine.settings.title')}</span>
+          </button>
+        </Tooltip>
+        <Tooltip label={translate('imagine.trashTitle')} side="right" delayMs={400} disabled={!railCollapsed}>
+          <button type="button" className={css.navBtn} aria-label={translate('imagine.trashTitle')} data-active={view === 'trash' || undefined} onClick={() => { actions.go('trash') }}>
+            <IconTrashOutlineRegular size={16} />
+            <span>{translate('imagine.trashTitle')}</span>
           </button>
         </Tooltip>
         {/* Only with the login on: without it there is no session to end. */}
