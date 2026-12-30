@@ -194,17 +194,6 @@ export async function rememberCaption(name: string, caption: string, language: s
 }
 
 /**
- * Drop the description of a file whose bytes changed, keeping its origin.
- * @param name - the produced file's basename.
- */
-export async function forgetSightNote(name: string): Promise<void> {
-  await amend(name, (note) => {
-    const { sight: _gone, ...rest } = note
-    return rest
-  })
-}
-
-/**
  * Drop everything filed about a deleted file.
  * @param name - the produced file's basename.
  */

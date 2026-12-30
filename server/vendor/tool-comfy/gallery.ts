@@ -10,7 +10,6 @@ import { unlinkWithRetry } from '../retry-fs/index.ts'
 import { createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { join } from 'node:path'
-import { writeFileAtomic } from '../atomic-write/index.ts'
 import { mapWithConcurrency } from './media-tools.ts'
 import type { GalleryItem, GalleryTool, MediaKind } from '../../../shared/imagine-types.ts'
 import { UPSCALE_MAX_SIDE, UPSCALE_VIDEO_MAX_SIDE } from '../../../shared/imagine-media.ts'
@@ -307,41 +306,6 @@ export function imageTypeOf(bytes: Uint8Array): ImageMediaType | undefined {
 export function videoTypeOf(bytes: Uint8Array): 'video/mp4' | 'video/webm' | undefined {
   const sniffed = sniffMedia(bytes)
   return sniffed === 'video/mp4' || sniffed === 'video/webm' ? sniffed : undefined
-}
-
-/** Largest cropped image the gallery will write over an existing still. */
-export const MAX_CROP_BYTES = 12 * 1024 * 1024
-
-/**
- * Replace one still with a cropped image. Only png/jpeg/webp stills; the
- * payload must match the file extension.
- * @param outputDir - the validated media output directory.
- * @param name - the requested basename.
- * @param bytes - the cropped image bytes.
- * @returns whether the write landed.
- */
-export async function replaceGalleryImage(
-  outputDir: string,
-  name: string,
-  bytes: Uint8Array,
-): Promise<boolean> {
-  const safe = safeBasename(name)
-  if (safe === undefined || kindOf(safe) !== 'image') return false
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_CROP_BYTES) return false
-  const ext = safe.split('.').pop()?.toLowerCase() ?? ''
-  if (!bytesMatchExt(bytes, ext)) return false
-  let mode: number
-  try {
-    mode = (await stat(join(outputDir, safe))).mode & 0o777
-  } catch (error: unknown) {
-    if (isMissing(error)) return false
-    throw error
-  }
-  // By rename, with the file's own permissions: written in place, a thumbnail
-  // or a download reading the still meanwhile got half a crop.
-  await writeFileAtomic(join(outputDir, safe), bytes, { mode })
-  forgetGalleryListing(outputDir)
-  return true
 }
 
 /**

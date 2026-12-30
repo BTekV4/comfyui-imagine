@@ -32,7 +32,7 @@ import type { ImagineHost } from '../../src/host.ts'
 import { lookWith, type VisionCapable } from './imagine-models.ts'
 import { eyesOf } from './eyes.ts'
 import { frameAt } from './media-tools.ts'
-import { forgetSightNote, recallNote, rememberSight } from './imagine-notes.ts'
+import { recallNote, rememberSight } from './imagine-notes.ts'
 import { kindOf, safeBasename } from './gallery.ts'
 import type { MediaFileRef } from '../../../shared/imagine-types.ts'
 import { languageName } from '../../../shared/locale-names.ts'
@@ -98,8 +98,7 @@ const CLIP_NOTE = '\nIt is a frame of a video: describe the scene you see, not t
 /*
  * One description per file, kept for the life of the process and, through
  * the note, beyond it. Names are minted per upload and never reused, so a
- * cached description cannot go stale; the one thing that rewrites a file in
- * place is a crop, and `forgetSight` is what that calls.
+ * cached description cannot go stale.
  */
 const seen = new Map<string, string>()
 
@@ -123,24 +122,8 @@ const backlogQueued = new Set<string>()
 let backlogRunning = 0
 
 /**
- * Drop one file's remembered description, for a file whose bytes changed.
- * @param name - the basename to forget; omitted forgets every one in memory.
- */
-export async function forgetSight(name?: string): Promise<void> {
-  if (name === undefined) {
-    seen.clear()
-    failedUntil.clear()
-    return
-  }
-  seen.delete(name)
-  failedUntil.delete(name)
-  await forgetSightNote(name)
-}
-
-/**
  * Drop one file's remembered description from memory only, for a caller
- * that removes the note itself (a deleted file: its note is already gone, and
- * `forgetSight` would rewrite it a second time).
+ * that removes the note itself (a deleted file: its note is already gone).
  * @param name - the basename to forget.
  */
 export function forgetSeen(name: string): void {
