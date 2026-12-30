@@ -15,8 +15,8 @@
 #   plugins/<id>/          the built index.mjs of each plugin (gitignored, so copied)
 #   node_modules/         production dependencies only, from package-lock.json
 #   install.sh            the first-run script
-# What stays out: test/, scripts/, docs/, web/ source (the page is built), the
-# development notes .publishignore lists, and anything untracked in the tree.
+# What stays out: test/, scripts/, docs/, web/ source (the page is built)
+# and anything untracked in the tree.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -31,8 +31,7 @@ mkdir -p "$DEST" "$OUT"
 # 1. The commit's own files.
 git archive --format=tar HEAD | tar -x -C "$DEST"
 
-# 2. What a running studio does not need. The build inputs and this machine's
-#    notes are already excluded by .publishignore; here are the rest.
+# 2. What a running studio does not need.
 # The source of the two Node bundles is not needed to run them (dist/ is the
 # built form), and neither is the build tooling: a tarball that still carried
 # server/, shared/ and the tsconfig files invited people to rebuild something
@@ -40,18 +39,7 @@ git archive --format=tar HEAD | tar -x -C "$DEST"
 rm -rf -- "$DEST/test" "$DEST/scripts" "$DEST/.github" "$DEST/docs" "$DEST/web" \
   "$DEST/server" "$DEST/shared" "$DEST/mcp" "$DEST/tsconfig.json" "$DEST/tsconfig.web.json" \
   "$DEST/tsconfig.test.json" "$DEST/Dockerfile" "$DEST/docker-compose.yml" "$DEST/.dockerignore" \
-  "$DEST/AGENTS.md" "$DEST/CLAUDE.md" "$DEST/CONTRIBUTING.md" "$DEST/.publishignore"
-if [ -f .publishignore ]; then
-  while IFS= read -r line || [ -n "$line" ]; do
-    line=${line%%#*}
-    line=$(printf '%s' "$line" | sed 's/[[:space:]]*$//')
-    [ -z "$line" ] && continue
-    case "$line" in
-      /*|*..*) echo "release: ignored the invalid line \"$line\" in .publishignore" >&2; continue ;;
-    esac
-    rm -rf -- "${DEST:?}/${line%/}"
-  done < .publishignore
-fi
+  "$DEST/AGENTS.md" "$DEST/CLAUDE.md" "$DEST/CONTRIBUTING.md"
 
 # 3. The built halves. `dist` is gitignored; the plugin bundles too (except the
 #    hand-written telegram one), so both are copied from the tree that was just
