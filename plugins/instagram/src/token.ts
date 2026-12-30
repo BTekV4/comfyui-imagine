@@ -21,9 +21,9 @@
  * @module social/token
  */
 import { copyFile, readdir, stat, unlink } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { readJsonFile, serialized, writeFileAtomic } from '../../../server/vendor/atomic-write/index.ts'
-import { message } from '../../../server/src/messages.ts'
+import { message, type MessageKey } from '../../../server/src/messages.ts'
 import { configDir } from './context.ts'
 
 /** The file the OAuth flow writes: the token and what it says about itself. */
@@ -126,6 +126,74 @@ async function readConfig(dir: string, file: string = TOKEN_FILE): Promise<Recor
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
 }
 
+/** The last four digits of an id, enough to tell two accounts apart. */
+function tailOf(id: string | null): string | null {
+  return id === null ? null : id.slice(-4)
+}
+
+/** When a file says its token was obtained, in milliseconds; `null` when it does not, or not readably. */
+function obtainedAtOf(config: Record<string, unknown>): number | null {
+  const at = Date.parse(textOf(config, 'obtained') ?? '')
+  return Number.isNaN(at) ? null : at
+}
+
+/** The expiry as the page reads it, from a moment in milliseconds; `null` is unknown, not expired. */
+function expiryOf(at: number | null): Pick<TokenState, 'expiresAt' | 'expiresInDays' | 'expiringSoon' | 'expired'> {
+  const days = at === null ? null : Math.floor((at - Date.now()) / DAY_MS)
+  return {
+    expiresAt: at === null ? null : new Date(at).toISOString(),
+    expiresInDays: days,
+    expiringSoon: days !== null && days >= 0 && days <= EXPIRING_SOON_DAYS,
+    expired: days !== null && days < 0,
+  }
+}
+
+/**
+ * The checks both kinds of token share, before anything is written.
+ *
+ * The prefix before the length: a value pasted from another dashboard is
+ * short, and saying "must start with the prefix" is the sentence that shows
+ * where to take it from (the full message names the prefix, but on the page,
+ * not here). Nothing about the value is echoed back in the refusal.
+ */
+function checkToken(value: unknown, prefix: string, refusals: { readonly empty: MessageKey; readonly prefix: MessageKey }): string {
+  const token = typeof value === 'string' ? value.trim() : ''
+  if (token === '') throw new Error(message(refusals.empty))
+  if (/\s/.test(token)) throw new Error(message('social.tokenWhitespace'))
+  if (!token.startsWith(prefix)) throw new Error(message(refusals.prefix, { prefix }))
+  if (token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) {
+    throw new Error(message('social.tokenLength', { min: MIN_TOKEN_LENGTH, max: MAX_TOKEN_LENGTH }))
+  }
+  return token
+}
+
+/** Refuse a lifetime in seconds Meta cannot have issued; absent is fine. */
+function checkExpiresIn(expiresIn: number | undefined): void {
+  if (expiresIn !== undefined && (!Number.isInteger(expiresIn) || expiresIn <= 0 || expiresIn > MAX_EXPIRES_IN)) {
+    throw new Error(message('social.tokenExpiresInvalid'))
+  }
+}
+
+/**
+ * Write a token file after a dated copy of the one it replaces, then drop the
+ * oldest copies.
+ *
+ * The copy is taken before the write, so a failed write still leaves the old
+ * token recoverable beside it. The write is atomic and keeps the file at
+ * `0600`, which is what an OAuth flow leaves behind.
+ * @param path - the token file.
+ * @param next - its new content.
+ * @returns the copy's path, or null when there was no file to copy.
+ */
+async function replaceTokenFile(path: string, next: Record<string, unknown>): Promise<string | null> {
+  const existed = await stat(path).then(() => true, () => false)
+  const backup = existed ? `${path}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}` : null
+  if (backup !== null) await copyFile(path, backup)
+  await writeFileAtomic(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+  if (backup !== null) await pruneBackups(path)
+  return backup
+}
+
 /**
  * The token's state, masked.
  *
@@ -137,23 +205,15 @@ async function readConfig(dir: string, file: string = TOKEN_FILE): Promise<Recor
  */
 export async function readTokenState(dir: string = configDir()): Promise<TokenState> {
   const config = await readConfig(dir)
-  const token = textOf(config, 'access_token')
-  const obtained = textOf(config, 'obtained')
+  const obtainedAt = obtainedAtOf(config)
   const expiresIn = typeof config['expires_in'] === 'number' && config['expires_in'] > 0 ? config['expires_in'] : null
-  const obtainedAt = obtained === null ? Number.NaN : Date.parse(obtained)
-  const expiresAtMs = Number.isNaN(obtainedAt) || expiresIn === null ? null : obtainedAt + expiresIn * 1000
-  const expiresInDays = expiresAtMs === null ? null : Math.floor((expiresAtMs - Date.now()) / DAY_MS)
-  const igUserId = textOf(config, 'ig_user_id')
   return {
-    hasToken: token !== null,
+    hasToken: textOf(config, 'access_token') !== null,
     username: textOf(config, 'username'),
     accountType: textOf(config, 'account_type'),
-    igUserIdTail: igUserId === null ? null : igUserId.slice(-4),
-    obtained: Number.isNaN(obtainedAt) ? null : new Date(obtainedAt).toISOString(),
-    expiresAt: expiresAtMs === null ? null : new Date(expiresAtMs).toISOString(),
-    expiresInDays,
-    expiringSoon: expiresInDays !== null && expiresInDays >= 0 && expiresInDays <= EXPIRING_SOON_DAYS,
-    expired: expiresInDays !== null && expiresInDays < 0,
+    igUserIdTail: tailOf(textOf(config, 'ig_user_id')),
+    obtained: obtainedAt === null ? null : new Date(obtainedAt).toISOString(),
+    ...expiryOf(obtainedAt === null || expiresIn === null ? null : obtainedAt + expiresIn * 1000),
   }
 }
 
@@ -162,35 +222,17 @@ export async function readTokenState(dir: string = configDir()): Promise<TokenSt
  *
  * Held to what the live file looks like: the prefix of a long-lived
  * Instagram-Login token, no whitespace (a copied line often carries a newline),
- * and a length a token could plausibly have. Nothing about the value is
- * echoed back in the refusal.
+ * and a length a token could plausibly have.
  * @param value - what the page sent.
  * @returns the trimmed token.
  * @throws {Error} when the shape is wrong.
  */
 export function checkAccessToken(value: unknown): string {
-  const token = typeof value === 'string' ? value.trim() : ''
-  if (token === '') throw new Error(message('social.tokenEmpty'))
-  if (/\s/.test(token)) throw new Error(message('social.tokenWhitespace'))
-  /*
-   * The prefix before the length: a value pasted from another dashboard is
-   * short, and saying "must start with the prefix" is the sentence that shows
-   * where to take it from (the full message names the prefix, but on the
-   * page, not here).
-   */
-  if (!token.startsWith(TOKEN_PREFIX)) throw new Error(message('social.tokenPrefix', { prefix: TOKEN_PREFIX }))
-  if (token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) {
-    throw new Error(message('social.tokenLength', { min: MIN_TOKEN_LENGTH, max: MAX_TOKEN_LENGTH }))
-  }
-  return token
+  return checkToken(value, TOKEN_PREFIX, { empty: 'social.tokenEmpty', prefix: 'social.tokenPrefix' })
 }
 
 /**
  * Replace the access token, keeping everything else the file says.
- *
- * The copy is taken before the write, so a failed write still leaves the old
- * token recoverable beside it. The write itself is atomic and keeps the file
- * at `0600`, which is what an OAuth flow leaves behind.
  * @param update - the token, and optionally its lifetime and the account name.
  * @param dir - the config directory; the live one by default.
  * @returns the masked state after the write, and the backup's path.
@@ -199,9 +241,7 @@ export function checkAccessToken(value: unknown): string {
 export async function saveAccessToken(update: TokenUpdate, dir: string = configDir()): Promise<TokenUpdateResult> {
   const token = checkAccessToken(update.accessToken)
   const expiresIn = update.expiresIn
-  if (expiresIn !== undefined && (!Number.isInteger(expiresIn) || expiresIn <= 0 || expiresIn > MAX_EXPIRES_IN)) {
-    throw new Error(message('social.tokenExpiresInvalid'))
-  }
+  checkExpiresIn(expiresIn)
   const username = update.username === undefined ? undefined : update.username.trim()
   if (username !== undefined && (username === '' || username.length > 100 || /[\s]/.test(username))) {
     throw new Error(message('social.tokenUsernameInvalid'))
@@ -217,10 +257,6 @@ export async function saveAccessToken(update: TokenUpdate, dir: string = configD
      */
     const unchanged = textOf(config, 'access_token') === token
     const keepStamp = unchanged && expiresIn === undefined && textOf(config, 'obtained') !== null
-    const existed = await stat(path).then(() => true, () => false)
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const backup = existed ? `${path}.bak-${stamp}` : null
-    if (backup !== null) await copyFile(path, backup)
     const next: Record<string, unknown> = {
       ...config,
       access_token: token,
@@ -228,8 +264,7 @@ export async function saveAccessToken(update: TokenUpdate, dir: string = configD
       ...expiresIn === undefined ? {} : { expires_in: expiresIn },
       ...username === undefined ? {} : { username },
     }
-    await writeFileAtomic(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
-    if (backup !== null) await pruneBackups(path, TOKEN_FILE)
+    const backup = await replaceTokenFile(path, next)
     return { state: await readTokenState(dir), backup }
   })
 }
@@ -241,8 +276,8 @@ export async function saveAccessToken(update: TokenUpdate, dir: string = configD
  * Best effort: a copy that cannot be removed stays, and the save goes on.
  * @param path - the token file.
  */
-async function pruneBackups(path: string, file: string = TOKEN_FILE): Promise<void> {
-  const prefix = `${file}.bak-`
+async function pruneBackups(path: string): Promise<void> {
+  const prefix = `${basename(path)}.bak-`
   const dir = dirname(path)
   try {
     const names = (await readdir(dir)).filter(name => name.startsWith(prefix)).sort()
@@ -294,11 +329,6 @@ export interface FacebookTokenUpdateResult {
   readonly backup: string | null
 }
 
-/** The last four digits of an id, enough to tell two accounts apart. */
-function tailOf(id: string | null): string | null {
-  return id === null ? null : id.slice(-4)
-}
-
 /**
  * The two tokens as they are, for the only caller that has to send them
  * somewhere: the check against Meta. Everything else in this app reads the
@@ -327,12 +357,10 @@ export async function readFacebookTokenState(dir: string = configDir()): Promise
   const config = await readConfig(dir, COMMENTS_TOKEN_FILE)
   const page = textOf(config, 'page_access_token')
   const user = textOf(config, 'user_access_token')
-  const obtained = textOf(config, 'obtained')
-  const obtainedAt = obtained === null ? Number.NaN : Date.parse(obtained)
+  const obtainedAt = obtainedAtOf(config)
   const declared = typeof config['user_token_expires_at'] === 'number' && config['user_token_expires_at'] > 0
     ? config['user_token_expires_at'] * 1000
     : null
-  const expiresInDays = declared === null ? null : Math.floor((declared - Date.now()) / DAY_MS)
   return {
     hasToken: page !== null || user !== null,
     hasPageToken: page !== null,
@@ -341,11 +369,8 @@ export async function readFacebookTokenState(dir: string = configDir()): Promise
     igUsername: textOf(config, 'ig_username'),
     fbUserIdTail: tailOf(textOf(config, 'fb_user_id')),
     pageIdTail: tailOf(textOf(config, 'page_id')),
-    obtained: Number.isNaN(obtainedAt) ? null : new Date(obtainedAt).toISOString(),
-    expiresAt: declared === null ? null : new Date(declared).toISOString(),
-    expiresInDays,
-    expiringSoon: expiresInDays !== null && expiresInDays >= 0 && expiresInDays <= EXPIRING_SOON_DAYS,
-    expired: expiresInDays !== null && expiresInDays < 0,
+    obtained: obtainedAt === null ? null : new Date(obtainedAt).toISOString(),
+    ...expiryOf(declared),
   }
 }
 
@@ -356,14 +381,7 @@ export async function readFacebookTokenState(dir: string = configDir()): Promise
  * @throws {Error} when the shape is wrong.
  */
 export function checkFacebookToken(value: unknown): string {
-  const token = typeof value === 'string' ? value.trim() : ''
-  if (token === '') throw new Error(message('social.fbTokenEmpty'))
-  if (/\s/.test(token)) throw new Error(message('social.tokenWhitespace'))
-  if (!token.startsWith(FACEBOOK_PREFIX)) throw new Error(message('social.fbTokenPrefix', { prefix: FACEBOOK_PREFIX }))
-  if (token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) {
-    throw new Error(message('social.tokenLength', { min: MIN_TOKEN_LENGTH, max: MAX_TOKEN_LENGTH }))
-  }
-  return token
+  return checkToken(value, FACEBOOK_PREFIX, { empty: 'social.fbTokenEmpty', prefix: 'social.fbTokenPrefix' })
 }
 
 /**
@@ -387,9 +405,7 @@ export async function saveFacebookTokens(update: FacebookTokenUpdate, dir: strin
   const page = update.pageAccessToken === undefined ? undefined : checkFacebookToken(update.pageAccessToken)
   const user = update.userAccessToken === undefined ? undefined : checkFacebookToken(update.userAccessToken)
   const expiresIn = update.expiresIn
-  if (expiresIn !== undefined && (!Number.isInteger(expiresIn) || expiresIn <= 0 || expiresIn > MAX_EXPIRES_IN)) {
-    throw new Error(message('social.tokenExpiresInvalid'))
-  }
+  checkExpiresIn(expiresIn)
   const path = join(dir, COMMENTS_TOKEN_FILE)
   return await serialized(path, async () => {
     const config = await readConfig(dir, COMMENTS_TOKEN_FILE)
@@ -398,10 +414,6 @@ export async function saveFacebookTokens(update: FacebookTokenUpdate, dir: strin
     const pageChanged = page !== undefined && page !== currentPage
     const userChanged = user !== undefined && user !== currentUser
     const changed = pageChanged || userChanged
-    const existed = await stat(path).then(() => true, () => false)
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const backup = existed ? `${path}.bak-${stamp}` : null
-    if (backup !== null) await copyFile(path, backup)
     const next: Record<string, unknown> = {
       /*
        * The file is created with these three keys when it is missing: the
@@ -421,8 +433,7 @@ export async function saveFacebookTokens(update: FacebookTokenUpdate, dir: strin
       if (expiresIn === undefined) delete next['user_token_expires_at']
       else next['user_token_expires_at'] = Math.floor((Date.now() + expiresIn * 1000) / 1000)
     }
-    await writeFileAtomic(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
-    if (backup !== null) await pruneBackups(path, COMMENTS_TOKEN_FILE)
+    const backup = await replaceTokenFile(path, next)
     return { state: await readFacebookTokenState(dir), backup }
   })
 }

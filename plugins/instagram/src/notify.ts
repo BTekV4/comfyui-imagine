@@ -8,6 +8,7 @@
  * @module social/notify
  */
 import { currentLanguage, languageKind, message } from '../../../server/src/messages.ts'
+import { shortMoment } from './clock.ts'
 import { carries, notify } from './context.ts'
 import { previewOf } from './preview.ts'
 
@@ -193,20 +194,6 @@ export interface PublishedNext {
   readonly nextAt?: string
   /** When the story made from this reel will run, if one was queued. */
   readonly storyAt?: string
-}
-
-/** A moment in the host's zone, short. */
-function shortMoment(at: string): string {
-  const date = new Date(at)
-  if (Number.isNaN(date.getTime())) return at
-  return date.toLocaleString(languageKind(currentLanguage()) === 'it' ? 'it-IT' : 'en-GB', {
-    timeZone: 'Europe/Rome',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 /**

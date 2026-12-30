@@ -5,6 +5,7 @@
  * owner's day, not the container's: the box may run in UTC, the owner does not.
  * @module social/clock
  */
+import { currentLanguage, languageKind } from '../../../server/src/messages.ts'
 
 /** The parts of a moment the notices read. */
 export interface RomeClock {
@@ -40,4 +41,22 @@ export function romeClock(at: Date): RomeClock {
     hour: Number(parts['hour'] ?? 0),
     weekday: Math.max(0, WEEKDAYS.indexOf(parts['weekday'] ?? '')),
   }
+}
+
+/**
+ * A moment in Rome as the notices write it, short: «dom 16 nov, 19:00».
+ * @param at - the moment, a time stamp or an ISO date.
+ * @returns the text in the notice's language; a date nobody can read comes back as it was.
+ */
+export function shortMoment(at: number | string): string {
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return String(at)
+  return date.toLocaleString(languageKind(currentLanguage()) === 'it' ? 'it-IT' : 'en-GB', {
+    timeZone: 'Europe/Rome',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
