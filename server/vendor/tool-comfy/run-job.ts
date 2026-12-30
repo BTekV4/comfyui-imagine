@@ -106,6 +106,40 @@ function chainsItsOwnClips(job: ImagineJob, workflow: LoadedWorkflow): boolean {
   return job.action === 'swapPerson' || loopsItsOwnWindows(workflow)
 }
 
+/** How often a waiting queue asks whether ComfyUI is back, and how long one question may take. */
+const COMFY_RETRY_MS = 5000
+const COMFY_PROBE_MS = 10_000
+
+/** How many jobs are in the chain, the running one included. */
+let inChain = 0
+
+/**
+ * Hold a job's turn until ComfyUI answers.
+ *
+ * When the machine restarts, this server is up minutes before ComfyUI, or
+ * ComfyUI is started by hand: without this every job in the queue failed in a
+ * few seconds, one after the other (2026-12-30, 26 of them).
+ * @param ctx - plugin context.
+ * @param id - the job; one cancelled meanwhile stops the wait.
+ * @param retryMs - the pause between two questions.
+ */
+export async function waitForComfy(ctx: ImagineHost, id: string, retryMs = COMFY_RETRY_MS): Promise<void> {
+  let waiting = false
+  while (getImagineJob(id) !== undefined && !isSettled(id)) {
+    try {
+      await ctx.comfy.serverReport(AbortSignal.timeout(COMFY_PROBE_MS))
+      if (waiting) console.log('[imagine] ComfyUI answers again, the queue goes on')
+      return
+    } catch (error: unknown) {
+      // Any other failure is the run's to report.
+      if (!(error instanceof ComfyError) || (error.code !== 'COMFY_UNREACHABLE' && error.code !== 'COMFY_TIMEOUT')) return
+    }
+    if (!waiting) console.warn('[imagine] ComfyUI does not answer: the queue waits for it')
+    waiting = true
+    await new Promise((resolve) => { globalThis.setTimeout(resolve, retryMs) })
+  }
+}
+
 /**
  * Put one job at the back of the GPU queue, with its own deadline.
  *
@@ -117,6 +151,9 @@ function chainsItsOwnClips(job: ImagineJob, workflow: LoadedWorkflow): boolean {
  * @param workflows - every graph this deployment loaded.
  * @param outputDir - the validated media output directory.
  * @param job - the queued job.
+ * @param resumed - whether a restart interrupted it. Such a job, and one that
+ *   was behind others, waits for a ComfyUI that does not answer; one asked for
+ *   on an idle queue fails at once, so whoever asked reads why.
  */
 export function enqueueJob(
   ctx: ImagineHost,
@@ -124,7 +161,10 @@ export function enqueueJob(
   workflows: ImagineWorkflows,
   outputDir: string,
   job: ImagineJob,
+  resumed = false,
 ): void {
+  const waits = resumed || inChain > 0
+  inChain += 1
   /*
    * The run writes its reasons in the base language, whoever queued it: a
    * promise callback inherits the language of the request that chained it,
@@ -133,6 +173,7 @@ export function enqueueJob(
    * an Italian reader. Stored in Italian, every reader gets their own.
    */
   queue = withLanguage(undefined, () => queue.then(async () => {
+    if (waits) await waitForComfy(ctx, job.id)
     let timer: ReturnType<typeof globalThis.setTimeout> | undefined
     const deadline = new Promise<void>((resolve) => {
       timer = globalThis.setTimeout(() => {
@@ -174,7 +215,7 @@ export function enqueueJob(
     if (live !== undefined && (live.status === 'queued' || live.status === 'running')) {
       patchJob(job.id, { status: 'error', error: message('job.queueStopped'), updatedAt: Date.now() })
     }
-  }))
+  }).finally(() => { inChain -= 1 }))
 }
 
 /**

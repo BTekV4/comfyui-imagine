@@ -32,6 +32,8 @@ versions follow [semantic versioning](https://semver.org/).
   reported instead of started again. It follows the existing switch in
   Settings, now «Resume interrupted work» (`IMAGINE_RESUME_SWEEP=1`), which
   still also continues music videos.
+  When ComfyUI is not there yet, or goes away, the jobs in line wait for it
+  instead of failing one after the other.
 - **MCP: Trash and clip tools.** `imagine_trash`, `imagine_trash_files` and
   `imagine_restore`; `imagine_trim_video`, `imagine_merge_videos` and
   `imagine_extract_frame`.
