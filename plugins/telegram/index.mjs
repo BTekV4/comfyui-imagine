@@ -64,14 +64,7 @@ async function send(token, chatId, text) {
     body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  const answer = await response.json().catch(() => undefined)
-  if (answer === undefined || answer.ok !== true) {
-    const why = answer !== undefined && typeof answer.description === 'string'
-      ? answer.description
-      : `HTTP ${response.status}`
-    throw new Error(`Telegram: ${why}`)
-  }
-  return { messageId: answer.result?.message_id ?? null, elapsedMs: Date.now() - started }
+  return { messageId: await answerOf(response), elapsedMs: Date.now() - started }
 }
 
 /** Telegram's answer: the message id, or an error with its own description. */
