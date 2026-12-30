@@ -113,7 +113,6 @@ toolComfy:
         field: steps
         high: 8
 
-    # Image to image (the "remix" action): an anchored Krea 2 edit.
     # Image to image (the "remix" action): a Qwen-Image 2.1 edit. The source
     # goes into `images.image_1` of the encoder, the prompt names it
     # `<image1>`, and the encoder hands back the latent the sampler starts

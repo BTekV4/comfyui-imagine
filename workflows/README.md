@@ -50,9 +50,9 @@ uses its 6-step sigma schedule and the core `QwenImage21Cache` node. Spark
 | `comfyui_generazione_krea2_API.json` | `generateImage`, `recreateFrame` (default) | Text to image (Krea 2 Turbo) with the 3-step distillation LoRA (3 steps, cfg 1, euler/simple) and Kitchen int8 attention (`ModelAttentionBackend`). |
 | `comfyui_generazione_krea2_quality_API.json` | `generateImage`, `recreateFrame` (`pathHigh`) | The 8-step Krea 2 Turbo teacher with the LC Speed Boost KSampler (LC123 node pack) and Kitchen int8 attention: half-size layout steps, then full size. |
 | `comfyui_edit_qwen21_API.json` | `editImage` (default) | Image to image: a Qwen-Image 2.1 edit of a photo. The source goes into `images.image_1`, the prompt names it `<image1>`, 25 steps, CFG 1, euler/simple. |
-| `comfyui_edit_krea2_API.json` | `editImage` ( | Image to image: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps) and Kitchen int8 attention. |
-| `comfyui_edit_krea2_quality_API.json` | `editImage` (`pathHigh`) | The same edit on the 8-step teacher with the LC Speed Boost KSampler. |
-| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The same edit confined to a masked zone, in 3 steps with Kitchen int8 attention; the rest of the photo keeps its own pixels. |
+| `comfyui_edit_krea2_API.json` | (alternative) | The `editImage` default until 0.5.3, kept for the configurations that name it: an anchored Krea 2 edit of a photo with the 3-step distillation LoRA (3 steps) and Kitchen int8 attention. |
+| `comfyui_edit_krea2_quality_API.json` | (alternative) | Its `pathHigh`, kept for the same configurations: the same edit on the 8-step teacher with the LC Speed Boost KSampler. |
+| `comfyui_edit_krea2_region_API.json` | `editImageRegion` (default) | The Krea 2 edit confined to a masked zone, in 3 steps with Kitchen int8 attention; the rest of the photo keeps its own pixels. |
 | `comfyui_edit_krea2_region_quality_API.json` | `editImageRegion` (`pathHigh`) | The masked edit on the 8-step teacher (plain euler/simple, 8 steps). |
 | `qwen_compose_refs_API.json` | `composeRefs` (default) | Two photos into one (Qwen-Image 2.1) with the viggle turbo LoRA, its 6-step shifted sigma schedule (euler, BasicGuider) and the `QwenImage21Cache` int8 prefix cache. |
 | `comfyui_edit_flux3_relight_API.json` | `relight` (default) | Relights a photo (FLUX.3 Klein, 16 steps) with the chosen lighting look; `ForecastCache` skips steps without changing the setup. |
@@ -96,9 +96,14 @@ inputs.
 | File | Config key(s) | What it does |
 |---|---|---|
 | `comfyui_video_i2v_pika_API.json` | `createVideo`, `recreateVideo` (default) | Image to video, with an optional end frame. Fast recipe: pi-H3 DWD 2-step + Spark (no VAE pass); quality recipe: pi-H3 DWD 4-step + Spark (no VAE pass). |
+| `comfyui_video_i2v_chain_API.json` | `createVideoChain` (default) | Image to video past six seconds: scenes of at most 6 s, each starting from the last frames of the one before, joined inside ComfyUI. |
 | `comfyui_video_loop_pika_API.json` | `loopVideo` (default) | Animated loop: the latent's end wraps onto its start (`MiniMaxH3Loop`), the photo is a reference. Spark attention on both recipes. |
+| `comfyui_video_loop_chain_API.json` | `loopVideoChain` (default) | The loop past six seconds: the same chain, whose last scene ends on the still. |
 | `comfyui_video_extend_pika_API.json` | `extendVideo` (default) | Continues an existing clip from its tail. Spark attention on both recipes. |
+| `comfyui_video_extend_chain_API.json` | `extendVideoChain` (default) | Continues a clip past six seconds: the clip is the context of the first scene and is laid in front of the new ones. |
 | `comfyui_video_song_pika_API.json` | `videoOnSong` (default) | A clip that sings a given track: the song slice is anchored at a frame, so the mouth follows it; shots chain into each other. Spark attention on both recipes. |
+| `comfyui_video_character_swap_API.json` | `swapPerson` (default) | "Character swap": the main person of the clip becomes the one in the photo, and the mouth follows the clip's audio. |
+| `comfyui_video_character_swap_nolipsync_API.json` | `swapPersonNoLipSync` (default) | The same swap with "Lip-sync" off: H3 hears silence and nobody sings. |
 | `comfyui_video_object_swap_API.json` | `objectSwap` (default) | "Edit object", mode *change*: the tracked object is replaced, optionally from a photo. |
 | `comfyui_video_object_swap_remove_API.json` | `objectSwapRemove` (default) | Mode *remove*: the masked object is regenerated as the surrounding scene. |
 | `comfyui_video_object_swap_background_API.json` | `objectSwapBackground` (default) | Mode *background*: the mask is inverted, the surroundings are redrawn and the subject stays. No photo. |
