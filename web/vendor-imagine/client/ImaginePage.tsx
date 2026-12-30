@@ -284,7 +284,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     if (reference === undefined) { go(undefined); return }
     uploadGalleryItem(reference).then(
       (uploaded) => { go(uploaded) },
-      (error: unknown) => { setNote(error instanceof Error ? error.message : String(error)) },
+      (error: unknown) => { setNote(noteFromError(error)) },
     )
   }
   const patch = (project: ImagineProject): ImagineProject => {
@@ -1294,7 +1294,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
               const name = `sketch-${photo.name.replace(/\.[^.]+$/, '').slice(0, 40)}-${Date.now().toString(36)}.png`
               uploadGalleryItem(new File([sketch], name, { type: 'image/png' })).then(
                 (uploaded) => { void run('remix', uploaded, { prompt, mask }) },
-                (error: unknown) => { setNote(error instanceof Error ? error.message : String(error)) },
+                (error: unknown) => { setNote(noteFromError(error)) },
               )
             }}
             onAsk={(text) => { const file = selected; setSelected(undefined); askAbout(file, text) }}

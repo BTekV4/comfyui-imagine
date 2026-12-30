@@ -76,29 +76,9 @@
 
 .searchClear:hover { background: #454545; }
 
-.round,
-.chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 40px;
-  border: none;
-  border-radius: var(--imagine-radius-pill);
-  background: var(--imagine-chip);
-  color: var(--imagine-ink-soft);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.round { width: 40px; }
-.chip { padding: 0 16px; }
-.round:hover,
-.chip:hover:not(:disabled) { background: var(--imagine-chip-on); }
+.round { composes: barRound from './imagine-shared.module.css'; }
+.chip { composes: barChip from './imagine-shared.module.css'; }
 .chip[data-on] { background: var(--imagine-ink-soft); color: var(--imagine-surface); }
-.chip:disabled { opacity: 0.4; cursor: default; }
-.chip[data-danger]:not(:disabled) { color: var(--imagine-danger); }
 
 .menuBox { position: relative; }
 

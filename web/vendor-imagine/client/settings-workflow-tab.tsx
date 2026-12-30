@@ -146,6 +146,24 @@ export interface WorkflowValues {
 }
 
 /**
+ * Run one write of the graph with the panel following it: busy while it runs,
+ * the failure under the fields, and the failure again for the page's "Apply".
+ * @param dispatch - the panel's reducer.
+ * @param work - the write.
+ */
+async function inPanel(dispatch: (event: WorkflowPanelEvent) => void, work: () => Promise<void>): Promise<void> {
+  dispatch({ type: 'applying' })
+  try {
+    await work()
+  } catch (error: unknown) {
+    dispatch({ type: 'failed', error: messageOf(error) })
+    throw error
+  } finally {
+    dispatch({ type: 'settled' })
+  }
+}
+
+/**
  * The "Workflow" tab's state, kept by the page.
  * @param view - the settings as the host reports them.
  * @returns the picked workflow, its graph, the staged values and the write.
@@ -227,20 +245,14 @@ export function useWorkflowValues(view: ImagineSettingsView | undefined): Workfl
   /** The changed graph values: planned and written in one go, without a preview. */
   const applyValues = useCallback(async (): Promise<void> => {
     if (listedKey === undefined || staged.changes.length === 0) return
-    dispatch({ type: 'applying' })
-    try {
+    await inPanel(dispatch, async () => {
       const planned = await planWorkflowValues(listedKey, staged.changes)
       dispatch({ type: 'planned', plan: planned })
       if (planned.diff.length === 0) throw new Error(planned.errors[0] ?? translate('imagine.settings.nothingToApply'))
       const result = await applyWorkflowChanges(listedKey, planned.diff)
       dispatch({ type: 'applied', count: result.applied, backup: result.backup, diff: planned.diff })
       dispatch({ type: 'reloaded', detail: await fetchWorkflowDetail(listedKey) })
-    } catch (error: unknown) {
-      dispatch({ type: 'failed', error: messageOf(error) })
-      throw error
-    } finally {
-      dispatch({ type: 'settled' })
-    }
+    })
   }, [listedKey, staged])
 
   /**
@@ -250,16 +262,10 @@ export function useWorkflowValues(view: ImagineSettingsView | undefined): Workfl
    */
   const restoreDefault = useCallback(async (): Promise<void> => {
     if (listedKey === undefined) return
-    dispatch({ type: 'applying' })
-    try {
+    await inPanel(dispatch, async () => {
       await restoreWorkflow(listedKey)
       dispatch({ type: 'restored', detail: await fetchWorkflowDetail(listedKey) })
-    } catch (error: unknown) {
-      dispatch({ type: 'failed', error: messageOf(error) })
-      throw error
-    } finally {
-      dispatch({ type: 'settled' })
-    }
+    })
   }, [listedKey])
 
   const askedOptions = useRef<Set<string>>(new Set())

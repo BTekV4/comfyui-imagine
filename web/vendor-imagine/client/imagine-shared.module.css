@@ -29,6 +29,30 @@
   letter-spacing: 0.3px;
 }
 
+/* The bar of a full page (Media, Trash): its round buttons and its chips. */
+.barRound,
+.barChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  border: none;
+  border-radius: var(--imagine-radius-pill);
+  background: var(--imagine-chip);
+  color: var(--imagine-ink-soft);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.barRound { width: 40px; }
+.barChip { padding: 0 16px; }
+.barRound:hover,
+.barChip:hover:not(:disabled) { background: var(--imagine-chip-on); }
+.barChip:disabled { opacity: 0.4; cursor: default; }
+.barChip[data-danger]:not(:disabled) { color: var(--imagine-danger); }
+
 /*
  * Focus ring for keyboard navigation, composed by the panels' controls: the
  * shared `--imagine-focus` token, falling back to the element's own colour.
