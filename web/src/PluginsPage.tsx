@@ -18,6 +18,7 @@ import { messageOf } from '../vendor-imagine/client/message-of.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getJson, send } from '../vendor-imagine/client/http.ts'
 import { en } from '../vendor-imagine/client/locales.ts'
+import { momentLabel } from '../vendor-imagine/client/dates.ts'
 import { loadPacks } from '../vendor-imagine/client/locale-store.ts'
 import { translate, useLocale } from '../vendor-imagine/client/locale-store.ts'
 import { PluginMark } from '../vendor-imagine/client/plugin-mark.tsx'
@@ -573,7 +574,7 @@ function PluginDetail({ open, plugins, locale }: { open: PluginView; plugins: Pl
           {open.installedAt !== null && (
             <div className={css.fact}>
               <dt>{translate('imagine.plugins.installedOn')}</dt>
-              <dd>{new Date(open.installedAt).toLocaleString(locale)}</dd>
+              <dd>{momentLabel(open.installedAt, 'full')}</dd>
             </div>
           )}
         </dl>

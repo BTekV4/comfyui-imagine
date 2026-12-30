@@ -10,6 +10,7 @@ import { translate } from './locale-store.ts'
 import { DRAW_STYLES, PALETTE_PRESETS, mainColors, type DrawStyleId } from '../../../shared/imagine-post-tools.ts'
 import { Segmented } from './Pills.tsx'
 import { IconPencil } from './canvas-icons.tsx'
+import { BrushSlider } from './BrushSlider.tsx'
 import css from './PostPanel.module.css'
 
 /* ── «Colors» ─────────────────────────────────────────────────────────────── */
@@ -247,12 +248,7 @@ export function DrawTool({ brush, onBrush, erase, onErase, color, onColor, style
   const dropper = typeof window !== 'undefined' && 'EyeDropper' in window
   return (
     <div className={css.section} style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto' }}>
-      <span className={css.sectionTitle}>{translate('imagine.brushSize')}</span>
-      <div className={css.slider}>
-        <span className={css.dotSmall} aria-hidden="true" />
-        <input type="range" min={2} max={48} step={1} value={brush} aria-label={translate('imagine.brushSize')} onChange={(event) => { onBrush(Number(event.currentTarget.value)) }} />
-        <span className={css.dotLarge} aria-hidden="true" />
-      </div>
+      <BrushSlider min={2} max={48} brush={brush} onBrush={onBrush} />
       <Segmented
         label={translate('imagine.drawTool')}
         values={DRAW_TOOLS}

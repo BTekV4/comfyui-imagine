@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TrashEntryView } from '../../../shared/imagine-trash.ts'
 import { translate } from './locale-store.ts'
+import { messageOf } from './message-of.ts'
 import { deleteTrashEntry, emptyTrash, fetchTrash, restoreTrash, trashThumbUrl } from './gallery-api.ts'
 import { dateStamp } from './dates.ts'
 import { sizeLabel } from './labels.ts'
@@ -37,7 +38,7 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
       setCorrupt(list.corrupt === true)
       setChosen(current => new Set([...current].filter(id => list.entries.some(entry => entry.id === id))))
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     } finally {
       setLoading(false)
     }
@@ -83,7 +84,7 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
       }
       await load()
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     } finally {
       setBusy(undefined)
     }
@@ -106,7 +107,7 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
       })
       await load()
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     } finally {
       setBusy(undefined)
     }
@@ -124,7 +125,7 @@ export function TrashPage({ onBack, onRestored }: TrashPageProps) {
       setChosen(new Set())
       await load()
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     } finally {
       setBusy(undefined)
     }

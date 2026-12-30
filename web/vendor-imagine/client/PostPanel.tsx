@@ -18,6 +18,7 @@ import { mediaUrlOf } from './gallery-api.ts'
 import { translate } from './locale-store.ts'
 import { MediaActionIcon, type MediaAction, type MediaActionKind } from './media-actions.tsx'
 import { useDismiss } from './use-dismiss.ts'
+import { BrushSlider } from './BrushSlider.tsx'
 import css from './PostPanel.module.css'
 
 /** The tools of a photo, in Grok's order. */
@@ -153,12 +154,7 @@ export function PreciseTool({ brush, onBrush, painted, onClear }: {
 }) {
   return (
     <div className={css.section}>
-      <span className={css.sectionTitle}>{translate('imagine.brushSize')}</span>
-      <div className={css.slider}>
-        <span className={css.dotSmall} aria-hidden="true" />
-        <input type="range" min={12} max={66} step={1} value={brush} aria-label={translate('imagine.brushSize')} onChange={(event) => { onBrush(Number(event.currentTarget.value)) }} />
-        <span className={css.dotLarge} aria-hidden="true" />
-      </div>
+      <BrushSlider min={12} max={66} brush={brush} onBrush={onBrush} />
       <p className={css.hint}>{painted ? translate('imagine.preciseReady') : translate('imagine.precisePaint')}</p>
       {painted && <button type="button" className={css.link} onClick={onClear}>{translate('imagine.clearAll')}</button>}
     </div>

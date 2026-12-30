@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from './http.ts'
+import { messageOf } from './message-of.ts'
 import { useVisibleInterval } from './use-visible-interval.ts'
 import { segmentFileUrl, type ImagineSegment, type ImagineSegmentsIndex, type ImagineSegmentsStatus } from '../../../shared/imagine-segments.ts'
 
@@ -37,7 +38,7 @@ export function useSegments(photo: string | undefined): {
     if (asked.current === name) setStatus(next)
   }
   const fail = (name: string, caught: unknown): void => {
-    if (asked.current === name) setError(caught instanceof Error ? caught.message : String(caught))
+    if (asked.current === name) setError(messageOf(caught))
   }
   const start = (name: string, again: boolean): void => {
     setError(undefined)
