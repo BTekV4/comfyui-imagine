@@ -150,8 +150,8 @@ function validSteps(graph: ComfyGraph, steps: CustomWorkflowMeta['steps']): Cust
 }
 
 /**
- * What the two loaders below share — they differ only in reading the files
- * synchronously or not.
+ * What the loaders below share — they differ only in reading the files
+ * synchronously or not, and in which recipe of the card they read.
  *
  * `meta` turns the text of `meta.json` into the card, or undefined when it
  * does not describe one; `graph` turns the text of `graph.json` into the graph
@@ -160,7 +160,8 @@ function validSteps(graph: ComfyGraph, steps: CustomWorkflowMeta['steps']): Cust
  * addressed by the config, `path: custom:<id>`, not a broken upload) or no
  * folder at all is not a card, and must not clutter the journal at every
  * start; anything else is a card skipped and said, because one bad upload
- * must not stop the studio.
+ * must not stop the studio. A card without the quality recipe is ordinary,
+ * and says nothing.
  */
 const CARD = {
   meta: (id: string, text: string): CustomWorkflowMeta | undefined => metaOf(id, JSON.parse(text)),
@@ -172,16 +173,24 @@ const CARD = {
   },
 }
 
+/** The file of each recipe a card may hold. */
+const RECIPE_FILES = { main: 'graph.json', high: 'graph_quality.json' } as const
+
+/** Which recipe of a card is read. */
+type Recipe = keyof typeof RECIPE_FILES
+
 /**
- * The same map, read synchronously, for the boot.
+ * One recipe of every card, by {@link customKey}, read synchronously for the
+ * boot.
  *
  * `apply()` is synchronous — it is called while the host is still starting and
  * its return value is the media directory — so the graphs it merges in cannot
  * be awaited. One sync read of a handful of small files at startup is cheaper
  * than making the whole boot path async.
+ * @param recipe - which graph of each card.
  * @returns the graphs by key.
  */
-export function loadCustomWorkflowsSync(): Record<string, LoadedWorkflow> {
+function loadRecipesSync(recipe: Recipe): Record<string, LoadedWorkflow> {
   let ids: string[]
   try {
     ids = readdirSync(dataPath('custom-workflows'))
@@ -199,12 +208,28 @@ export function loadCustomWorkflowsSync(): Record<string, LoadedWorkflow> {
     }
     if (meta === undefined) continue
     try {
-      out[customKey(id)] = CARD.graph(meta, readFileSync(join(dir, 'graph.json'), 'utf8'))
+      out[customKey(id)] = CARD.graph(meta, readFileSync(join(dir, RECIPE_FILES[recipe]), 'utf8'))
     } catch (error: unknown) {
-      CARD.failed(id, error, 'graph')
+      if (recipe === 'main') CARD.failed(id, error, 'graph')
     }
   }
   return out
+}
+
+/**
+ * Every card's graph on disk, read synchronously for the boot.
+ * @returns the loaded graphs by {@link customKey}.
+ */
+export function loadCustomWorkflowsSync(): Record<string, LoadedWorkflow> {
+  return loadRecipesSync('main')
+}
+
+/**
+ * Every card's quality graph on disk, read synchronously for the boot.
+ * @returns the loaded graphs by {@link customKey}.
+ */
+export function loadCustomHighWorkflowsSync(): Record<string, LoadedWorkflow> {
+  return loadRecipesSync('high')
 }
 
 /**
@@ -393,26 +418,23 @@ function asLoaded(meta: CustomWorkflowMeta, graph: ComfyGraph): LoadedWorkflow {
   } as LoadedWorkflow
 }
 
-/**
- * Every custom graph, keyed by {@link customKey}, for the workflows map: the
- * boot's {@link loadCustomWorkflowsSync}, read without blocking.
- *
- * A folder whose meta or graph does not parse is skipped instead of thrown:
- * one bad upload must not stop the studio.
- * @returns the graphs by key.
- */
-export async function loadCustomWorkflows(): Promise<Record<string, LoadedWorkflow>> {
-  let ids: string[]
+/** One recipe of one card, read without blocking; see the two loaders below. */
+async function loadRecipe(id: string, recipe: Recipe): Promise<LoadedWorkflow | undefined> {
+  if (!isCustomId(id)) return undefined
+  const dir = customDir(id)
+  let meta: CustomWorkflowMeta | undefined
   try {
-    ids = await readdir(dataPath('custom-workflows'))
-  } catch {
-    return {}
+    meta = CARD.meta(id, await readFile(join(dir, 'meta.json'), 'utf8'))
+  } catch (error: unknown) {
+    CARD.failed(id, error, 'meta')
   }
-  const cards = await Promise.all(ids.filter(isCustomId).map(async (id) => {
-    const loaded = await loadCustomWorkflow(id)
-    return loaded === undefined ? [] : [[customKey(id), loaded] as const]
-  }))
-  return Object.fromEntries(cards.flat())
+  if (meta === undefined) return undefined
+  try {
+    return CARD.graph(meta, await readFile(join(dir, RECIPE_FILES[recipe]), 'utf8'))
+  } catch (error: unknown) {
+    if (recipe === 'main') CARD.failed(id, error, 'graph')
+    return undefined
+  }
 }
 
 /**
@@ -425,21 +447,7 @@ export async function loadCustomWorkflows(): Promise<Record<string, LoadedWorkfl
  *   or its files do not parse.
  */
 export async function loadCustomWorkflow(id: string): Promise<LoadedWorkflow | undefined> {
-  if (!isCustomId(id)) return undefined
-  const dir = customDir(id)
-  let meta: CustomWorkflowMeta | undefined
-  try {
-    meta = CARD.meta(id, await readFile(join(dir, 'meta.json'), 'utf8'))
-  } catch (error: unknown) {
-    CARD.failed(id, error, 'meta')
-  }
-  if (meta === undefined) return undefined
-  try {
-    return CARD.graph(meta, await readFile(join(dir, 'graph.json'), 'utf8'))
-  } catch (error: unknown) {
-    CARD.failed(id, error, 'graph')
-    return undefined
-  }
+  return await loadRecipe(id, 'main')
 }
 
 /**
@@ -449,50 +457,7 @@ export async function loadCustomWorkflow(id: string): Promise<LoadedWorkflow | u
  * @returns the loaded quality graph, or undefined.
  */
 export async function loadCustomHighWorkflow(id: string): Promise<LoadedWorkflow | undefined> {
-  if (!isCustomId(id)) return undefined
-  const dir = customDir(id)
-  let meta: CustomWorkflowMeta | undefined
-  try {
-    meta = CARD.meta(id, await readFile(join(dir, 'meta.json'), 'utf8'))
-  } catch (error: unknown) {
-    CARD.failed(id, error, 'meta')
-  }
-  if (meta === undefined) return undefined
-  try {
-    return CARD.graph(meta, await readFile(join(dir, 'graph_quality.json'), 'utf8'))
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Every card's quality graph on disk, read synchronously for the boot.
- * @returns the loaded graphs by {@link customKey}.
- */
-export function loadCustomHighWorkflowsSync(): Record<string, LoadedWorkflow> {
-  let ids: string[]
-  try {
-    ids = readdirSync(dataPath('custom-workflows'))
-  } catch {
-    return {}
-  }
-  const out: Record<string, LoadedWorkflow> = {}
-  for (const id of ids.filter(isCustomId)) {
-    const dir = customDir(id)
-    let meta: CustomWorkflowMeta | undefined
-    try {
-      meta = CARD.meta(id, readFileSync(join(dir, 'meta.json'), 'utf8'))
-    } catch (error: unknown) {
-      CARD.failed(id, error, 'meta')
-    }
-    if (meta === undefined) continue
-    try {
-      out[customKey(id)] = CARD.graph(meta, readFileSync(join(dir, 'graph_quality.json'), 'utf8'))
-    } catch {
-      // No quality graph on this card.
-    }
-  }
-  return out
+  return await loadRecipe(id, 'high')
 }
 
 /** How many values a batch field has, asked of ComfyUI by the caller. */

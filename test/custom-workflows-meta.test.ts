@@ -19,7 +19,7 @@ await mkdir(join(dataDir, 'custom-workflows'), { recursive: true })
 // `dataPath` reads the data root when the module loads, so it is set first:
 // a variable in the environment can never send the test to real data.
 process.env.IMAGINE_HOME = dataDir
-const { listCustomWorkflows, loadCustomWorkflows, saveCustomWorkflow } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
+const { listCustomWorkflows, loadCustomWorkflow, saveCustomWorkflow } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
 const { runWorkflow, writeWorkflowPrompt, writeWorkflowSeed } = await import('../server/vendor/tool-comfy/index.ts')
 const { configureComfySetup } = await import('../server/vendor/tool-comfy/comfy-setup.ts')
 
@@ -46,7 +46,7 @@ test('the meta declares which field gets the prompt and the seed', async () => {
   const meta = (await listCustomWorkflows()).find(entry => entry.id === LOOKBOOK)
   assert.equal(meta?.promptField, 'title')
   assert.equal(meta?.seedField, 'value')
-  const loaded = (await loadCustomWorkflows())[`custom:${LOOKBOOK}`]
+  const loaded = await loadCustomWorkflow(LOOKBOOK)
   assert.equal(loaded?.promptField, 'title')
   assert.equal(loaded?.seedField, 'value')
 })
@@ -162,7 +162,7 @@ test('a card\'s high-quality recipe reaches the runner', async () => {
   })
   const pin = { nodeId: '9', field: 'steps', high: 16 }
   assert.deepEqual((await listCustomWorkflows()).find(entry => entry.id === ID)?.steps, pin)
-  assert.deepEqual((await loadCustomWorkflows())[`custom:${ID}`]?.steps, pin)
+  assert.deepEqual((await loadCustomWorkflow(ID))?.steps, pin)
   const { loadCustomWorkflowsSync } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
   assert.deepEqual(loadCustomWorkflowsSync()[`custom:${ID}`]?.steps, pin)
 })
@@ -173,7 +173,7 @@ test('a malformed recipe does not reach the runner', async () => {
     title: 'Broken recipe', description: '', output: 'image', outputExt: 'webp',
     steps: { nodeId: '9', field: 'steps', high: 0 }, hasCover: false,
   }, { '9': { class_type: 'KSampler', inputs: { steps: 8 } } })
-  assert.equal((await loadCustomWorkflows())[`custom:${ID}`]?.steps, undefined)
+  assert.equal((await loadCustomWorkflow(ID))?.steps, undefined)
 })
 
 test('re-uploading the card with the same title keeps the recipe', async () => {
@@ -220,7 +220,7 @@ test('the card list sees a meta changed on disk, and both loaders skip a card wi
   await store(ID, { title: 'After the edit', description: '', output: 'image', outputExt: 'webp', hasCover: false }, graph)
   assert.equal((await listCustomWorkflows()).find(entry => entry.id === ID)?.title, 'After the edit')
   await rm(join(dataDir, 'custom-workflows', ID, 'graph.json'))
-  assert.equal((await loadCustomWorkflows())[`custom:${ID}`], undefined)
+  assert.equal(await loadCustomWorkflow(ID), undefined)
   const { loadCustomWorkflowsSync } = await import('../server/vendor/tool-comfy/custom-workflows.ts')
   assert.equal(loadCustomWorkflowsSync()[`custom:${ID}`], undefined)
 })
