@@ -8,8 +8,10 @@
  */
 import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { message, translateMessage, type MessageKey } from './messages.ts'
 import { parse } from 'node:path'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+import { message, translateMessage, type MessageKey } from './messages.ts'
 import { galleryItemOf, kindOf, safeBasename } from '../vendor/tool-comfy/gallery.ts'
 import { rememberOrigin, type ImagineFileOrigin } from '../vendor/tool-comfy/imagine-notes.ts'
 import type { GalleryItem } from '../../shared/imagine-types.ts'
@@ -407,7 +409,22 @@ export function galleryEditRoute(outputDir: string, edit: {
 }
 
 /** The last body served under each tagged slot, with its tag. */
-const lastTags = new Map<string, { readonly body: string; readonly tag: string }>()
+const lastTags = new Map<string, { readonly body: string; readonly tag: string; packed?: Promise<Buffer> }>()
+
+const gzipAsync = promisify(gzip)
+
+/** Shorter answers go out as they are: packing them saves nothing worth a pass. */
+const MIN_PACKED = 10_000
+
+/**
+ * Whether the client already holds the version `tag` names. A proxy that
+ * packs an answer weakens its tag (`W/"…"`), and the browser sends that back:
+ * compared as it was, it never matched, and behind nginx every reload
+ * downloaded the whole gallery and the whole studio again.
+ */
+function sameTag(sent: string | undefined, tag: string): boolean {
+  return sent?.split(',').some(one => one.trim().replace(/^W\//, '') === tag) === true
+}
 
 /**
  * A JSON answer that a client may revalidate instead of re-downloading.
@@ -416,7 +433,8 @@ const lastTags = new Map<string, { readonly body: string; readonly tag: string }
  * deployment, and the page asks for both again after every finished job: with
  * no validator, "nothing changed" cost the whole body each time. The tag is a
  * hash of what the body says, so it only changes when the answer does; a client
- * that sends it back gets a 304 with no body.
+ * that sends it back gets a 304 with no body. A long answer goes out as gzip to
+ * whoever takes it.
  *
  * The tag is kept beside the last body served under the same `slot`: an
  * unchanged answer (the store hands back the very same string, the gallery an
@@ -435,25 +453,40 @@ export function writeJsonTagged(
   method: string | undefined,
   body: string,
 ): void {
-  const known = lastTags.get(slot)
-  const tag = known !== undefined && known.body === body
-    ? known.tag
-    : `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`
-  if (known?.tag !== tag) lastTags.set(slot, { body, tag })
+  let known = lastTags.get(slot)
+  if (known?.body !== body) {
+    known = { body, tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"` }
+    lastTags.set(slot, known)
+  }
+  const { tag } = known
   const headers = {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'private, no-cache',
+    vary: 'accept-encoding',
     etag: tag,
   }
-  if (req.headers['if-none-match'] === tag) {
+  if (sameTag(req.headers['if-none-match'], tag)) {
     res.writeHead(304, headers)
     res.end()
     return
   }
-  res.writeHead(200, { ...headers, 'content-length': Buffer.byteLength(body) })
   if (method === 'HEAD') {
+    res.writeHead(200, headers)
     res.end()
     return
   }
-  res.end(body)
+  const plain = (): void => {
+    res.writeHead(200, { ...headers, 'content-length': Buffer.byteLength(body) })
+    res.end(body)
+  }
+  if (body.length < MIN_PACKED || !/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+    plain()
+    return
+  }
+  // Packed once per version, off the main thread; a failure sends it plain.
+  known.packed ??= gzipAsync(body, { level: 5 })
+  known.packed.then((bytes) => {
+    res.writeHead(200, { ...headers, 'content-encoding': 'gzip', 'content-length': bytes.byteLength })
+    res.end(bytes)
+  }, plain)
 }
