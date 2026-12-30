@@ -30,7 +30,7 @@ import { dataPath } from '../home-paths/index.ts'
 import { programDirFrom } from '../../src/boot-env.ts'
 import { list, number, object, string, type Check } from '../../src/config-schema.ts'
 import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, kindOf, pixelsOfVideoBytes } from './gallery.ts'
-import { resumeUnfinishedStories } from './imagine-jobs.ts'
+import { closeJobStore, dropSavedJobs, resumeQueuedJobs, resumeUnfinishedStories } from './imagine-jobs.ts'
 import type { RegionEdges } from './region-mask.ts'
 import type { ImagineQuality, ImagineSpeed, MediaKind } from '../../../shared/imagine-types.ts'
 import { h3Frame, selectorFrame } from '../../../shared/imagine-sizing.ts'
@@ -1231,12 +1231,15 @@ export async function runWorkflow(
  */
 const RESUME_SWEEP_DELAY_MS = 8000
 
+/** The longest the resumed queue waits for that sweep. */
+const ORPHAN_SWEEP_TIMEOUT_MS = 30_000
+
 /** The host's switches, read at the moment they act. */
 interface ApplyOptions {
   /**
-   * Whether this process resumes interrupted music videos at boot (the
-   * settings page, else IMAGINE_RESUME_SWEEP=1): only one process may resume
-   * stories and drop orphans against a given ComfyUI.
+   * Whether this process resumes the interrupted queue and music videos at
+   * boot (the settings page, else IMAGINE_RESUME_SWEEP=1): only one process
+   * may resume work and drop orphans against a given ComfyUI.
    */
   readonly resumeSweep?: () => boolean
   /**
@@ -1423,9 +1426,9 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
   })
 
   /*
-   * Pick up a music video a restart left half-made. The job queue lives in
-   * memory, so a crash, an update or an out-of-memory kill during a long video
-   * loses every shot still to render; the record on disk is what survives. The
+   * Pick up what a restart interrupted: the jobs still queued, from their
+   * files (`job-store.ts`), and a music video left half-made. A video's shots
+   * are not in those files; its record on disk is what survives. The
    * sweep continues each unfinished story from it — the user asked for exactly
    * this, "when it gets stuck it must resume from where it stopped" — unless
    * they threw it away, in which case there is no record to resume. Deferred a
@@ -1433,27 +1436,37 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
    * queued, and cancelled on dispose so a shutdown does not fire it.
    *
    * The host's `resumeSweep` setting (IMAGINE_RESUME_SWEEP=1 or the settings
-   * page) switches it: only one process may resume stories and drop orphans
+   * page) switches it: only one process may resume work and drop orphans
    * against a given ComfyUI.
    */
-  if (videoOnSong !== undefined && host.resumeSweep?.() === true) {
-    const timer = globalThis.setTimeout(() => {
-      /*
-       * The queue this process inherited comes first. A run the previous process
-       * was waiting on is still executing on the host, with nobody left to
-       * collect it: resuming on top of it queues the same shot twice and the
-       * card does the work again behind a result that goes nowhere. Dropping
-       * it is best effort — a host that will not answer is the resume's
-       * problem to report, not this line's.
-       */
-      void ctx.comfy.dropOrphans().then((dropped) => {
-        if (dropped > 0) console.log(`[imagine] removed ${String(dropped)} orphan runs from the ComfyUI queue`)
-      }, () => undefined).then(() => resumeUnfinishedStories(ctx, imagineWorkflows, outputDir)).then((resumed) => {
+  if (host.resumeSweep?.() === true) {
+    /*
+     * The queue this process inherited comes first. A run the previous process
+     * was waiting on is still executing on the host, with nobody left to
+     * collect it: resuming on top of it queues the same work twice and the
+     * card does it again behind a result that goes nowhere. Dropping it is
+     * best effort — a host that will not answer is the resume's problem to
+     * report, not this line's.
+     */
+    const swept = new Promise<void>((resolve) => {
+      const timer = globalThis.setTimeout(() => {
+        void ctx.comfy.dropOrphans(AbortSignal.timeout(ORPHAN_SWEEP_TIMEOUT_MS)).then((dropped) => {
+          if (dropped > 0) console.log(`[imagine] removed ${String(dropped)} orphan runs from the ComfyUI queue`)
+        }, () => undefined).then(resolve)
+      }, RESUME_SWEEP_DELAY_MS)
+      ctx.effect(() => () => { globalThis.clearTimeout(timer) }, 'tool-comfy: resume sweep')
+    })
+    const queued = resumeQueuedJobs(ctx, imagineWorkflows, outputDir, swept)
+    if (queued > 0) console.log(`[imagine] resumed ${String(queued)} queued jobs after the restart`)
+    if (videoOnSong !== undefined) {
+      void swept.then(() => resumeUnfinishedStories(ctx, imagineWorkflows, outputDir)).then((resumed) => {
         if (resumed.length > 0) console.log(`[imagine] resumed ${String(resumed.length)} interrupted music videos after the restart`)
       }, () => undefined)
-    }, RESUME_SWEEP_DELAY_MS)
-    ctx.effect(() => () => { globalThis.clearTimeout(timer) }, 'tool-comfy: resume sweep')
+    }
+  } else {
+    dropSavedJobs()
   }
+  ctx.effect(() => closeJobStore, 'tool-comfy: job store')
 
   return { outputDir }
 }

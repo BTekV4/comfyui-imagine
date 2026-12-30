@@ -25,6 +25,13 @@ versions follow [semantic versioning](https://semver.org/).
   page turns it back on; permanent deletion always asks. Existing
   installations start with an empty Trash and need no manual step. The Trash
   page and messages ship in English and Italian (`locales/it.json`).
+- **The queue survives a restart.** Generations still queued when the server
+  stops are kept in `<data>/comfy/queue/` and go back in the queue at startup,
+  in the same order and on the same tiles; the one that was rendering starts
+  over. They are resumed for 24 hours, and one interrupted three times is
+  reported instead of started again. It follows the existing switch in
+  Settings, now «Resume interrupted work» (`IMAGINE_RESUME_SWEEP=1`), which
+  still also continues music videos.
 
 ### Fixed
 
