@@ -52,6 +52,9 @@ header.
 | `imagine_remove_object` | Erase segments or a rectangle and fill from around them (LaMa, via the IOPaint plugin) |
 | `imagine_crop` | Keep a rectangle of a photo as a new file |
 | `imagine_make_video` | Picture to video (aspect, speed, last frame); up to 60 s, past 6 s one take of chained scenes |
+| `imagine_generate_music`, `imagine_speak` | A song or an instrumental; a text read aloud |
+| `imagine_change_voice`, `imagine_add_audio` | Another voice on a track that exists; a track laid over a clip |
+| `imagine_trim_video`, `imagine_merge_videos`, `imagine_extract_frame` | Cut a clip, join clips, save one frame as a photo |
 | `imagine_swap_person` | Character swap: the main person of a video becomes the one in a photo (lip-sync on or off, 480p/720p/1080p) |
 | `imagine_object_swap` | Change, remove or add an object in a video, or change its setting (480p/720p/1080p) |
 | `imagine_run_action` | Any other studio action (upscale, background, music, voice, loop and extend up to 60 s, …) |
@@ -61,6 +64,7 @@ header.
 | `imagine_job` | A job's state, waiting up to 50 s per call; finished jobs return their files |
 | `imagine_list_jobs` | Queued and running jobs |
 | `imagine_cancel_job` | Stop a job |
+| `imagine_trash`, `imagine_trash_files`, `imagine_restore` | Move files to the 30-day Trash, list it, bring files back; deleting for good is left to the page |
 
 Zones go from the model to the studio in two ways: as **segments** (call
 `imagine_segments` on the photo, then pass the indexes — "the jacket", "the

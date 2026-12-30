@@ -31,6 +31,7 @@ import {
 } from '../shared/imagine-sizing.ts'
 import { segmentFileUrl, type ImagineSegmentsIndex, type ImagineSegmentsStatus } from '../shared/imagine-segments.ts'
 import { HISTORY_PROJECT_ID, type ImagineProject } from '../shared/imagine-projects.ts'
+import type { TrashList, TrashRestoreResult } from '../shared/imagine-trash.ts'
 import type { Template, TemplateField } from '../shared/imagine-templates.ts'
 import { checkedZone, growMask, joinMasks, maskDataUrl, readMask, rectangleMask, type Fractions } from '../shared/masks.ts'
 
@@ -394,6 +395,7 @@ export function buildServer(): McpServer {
       'Videos past 6 seconds are rendered as one continuous take, a chain of scenes of at most 6 s each (make video, extend, loop, up to 60 s): longer runs, so poll imagine_job patiently.',
       'Files are referred to by their gallery name. Jobs are asynchronous: start one, then poll imagine_job (it can wait).',
       'Put work in a project (the `project` argument) so it shows on the studio board. Prompts are written in English.',
+      'imagine_trash moves files to the 30-day Trash, and only when the user asked for it; imagine_restore brings them back. Deleting for good is left to the studio page.',
       'To look at a result yourself, call imagine_view: it returns the picture (or a video frame).',
     ].join(' '),
   })
@@ -673,6 +675,48 @@ export function buildServer(): McpServer {
     return await fileIntoProject(made, project)
   }))
 
+  server.registerTool('imagine_trim_video', {
+    title: 'Cut a clip',
+    description: 'Keep one stretch of a video, from `start` to `end` in seconds, as a new file beside the original. No render: a few seconds.',
+    inputSchema: {
+      video: fileName('The clip'),
+      start: z.number().min(0).describe('Where the kept part begins, in seconds.'),
+      end: z.number().positive().describe('Where it ends, in seconds; past the end of the clip means its end.'),
+      project: projectArg,
+    },
+  }, async ({ video, start, end, project }) => guarded(async () => {
+    await requireFiles([video])
+    const made = await api<GalleryItem>('/api/trim', { method: 'POST', body: JSON.stringify({ name: video, start, end }), signal: AbortSignal.timeout(620_000) })
+    return await fileIntoProject(made, project)
+  }))
+
+  server.registerTool('imagine_merge_videos', {
+    title: 'Join clips',
+    description: 'Join 2 to 20 videos one after the other, in the order given, into a new file. The first clip decides the frame size; the originals stay.',
+    inputSchema: {
+      videos: z.array(z.string()).min(2).max(20).describe('Gallery names of the clips, in order.'),
+      project: projectArg,
+    },
+  }, async ({ videos, project }) => guarded(async () => {
+    await requireFiles(videos)
+    const made = await api<GalleryItem>('/api/merge', { method: 'POST', body: JSON.stringify({ names: videos }), signal: AbortSignal.timeout(1_220_000) })
+    return await fileIntoProject(made, project)
+  }))
+
+  server.registerTool('imagine_extract_frame', {
+    title: 'Take a frame of a video',
+    description: 'Save one frame of a video as a photo of the library, at full size: to edit it, or to start another clip from it. To only look at a video, use imagine_view.',
+    inputSchema: {
+      video: fileName('The clip'),
+      time: z.number().min(0).describe('The moment, in seconds.'),
+      project: projectArg,
+    },
+  }, async ({ video, time, project }) => guarded(async () => {
+    await requireFiles([video])
+    const made = await api<GalleryItem>('/api/extract-frame', { method: 'POST', body: JSON.stringify({ name: video, time }) })
+    return await fileIntoProject(made, project)
+  }))
+
   server.registerTool('imagine_make_video', {
     title: 'Make a video from a picture',
     description: 'Animate a picture into a video (image to video). Up to 6 s it is one clip; past that, up to 60 s, one continuous take rendered as chained scenes of at most 6 s, each continuing the last (the studio writes one prompt per scene). With last_frame the clip arrives at a second picture (one clip, up to 6 s).',
@@ -863,7 +907,7 @@ export function buildServer(): McpServer {
     for (;;) {
       const job = await jobById(job_id)
       if (job === undefined) {
-        return { id: job_id, status: 'unknown', note: 'The job is no longer listed: finished jobs stay for half an hour, and a restart of Imagine empties the queue. Look for its file with imagine_recent_media.' }
+        return { id: job_id, status: 'unknown', note: 'The job is no longer listed: finished jobs stay for half an hour. Look for its file with imagine_recent_media.' }
       }
       const settled = !['queued', 'running'].includes(job.status)
       if (settled || Date.now() >= until) return describeJob(job)
@@ -890,6 +934,62 @@ export function buildServer(): McpServer {
     await response.body?.cancel()
     if (!response.ok && response.status !== 404) throw new Error(`cancel: ${String(response.status)}`)
     return { id: job_id, cancelled: response.status !== 404 }
+  }))
+
+  server.registerTool('imagine_trash', {
+    title: 'Move files to the Trash',
+    description: 'Move files out of the library into the studio\'s Trash, where they stay restorable for 30 days (imagine_restore). Only for files the user asked to delete. A file an Instagram post still needs is refused.',
+    inputSchema: { files: z.array(z.string()).min(1).max(100).describe('Gallery file names.') },
+    annotations: { destructiveHint: true },
+  }, async ({ files }) => guarded(async () => {
+    const trashed: { name: string; trashId?: string }[] = []
+    const errors: { name: string; error: string }[] = []
+    // One after the other: the Trash writes its register once per file.
+    for (const name of new Set(files)) {
+      try {
+        const done = await api<{ trashed: boolean; id?: string }>(`/comfy-media/${encodeURIComponent(name)}`, { method: 'DELETE' })
+        if (done.trashed) trashed.push({ name, ...done.id === undefined ? {} : { trashId: done.id } })
+        else errors.push({ name, error: 'not in the library' })
+      } catch (error: unknown) {
+        errors.push({ name, error: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    return { trashed, ...errors.length === 0 ? {} : { errors } }
+  }))
+
+  server.registerTool('imagine_trash_files', {
+    title: 'What is in the Trash',
+    description: 'The files in the Trash, most recently deleted first, with the id imagine_restore takes and the days left before they are removed.',
+    inputSchema: { query: z.string().optional().describe('Filter on the file name or the project.'), limit: z.number().int().min(1).max(200).default(50) },
+    annotations: { readOnlyHint: true },
+  }, async ({ query, limit }) => guarded(async () => {
+    const list = await api<TrashList>('/comfy-trash')
+    if (list.corrupt === true) throw new Error('the Trash register cannot be read')
+    const key = query?.trim().toLowerCase() ?? ''
+    const found = list.entries
+      .filter(entry => `${entry.name} ${entry.projectTitle ?? ''}`.toLowerCase().includes(key))
+      .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
+    return {
+      total: found.length,
+      files: found.slice(0, limit).map(entry => ({
+        trashId: entry.id, name: entry.name, kind: entry.kind, sizeKB: Math.round(entry.size / 1024),
+        ...entry.deletedAt === null ? {} : { deleted: new Date(entry.deletedAt).toISOString() },
+        ...entry.daysLeft === null ? {} : { daysLeft: entry.daysLeft },
+        ...entry.projectTitle === undefined ? {} : { project: entry.projectTitle },
+      })),
+    }
+  }))
+
+  server.registerTool('imagine_restore', {
+    title: 'Restore files from the Trash',
+    description: 'Bring files back from the Trash to the library, and to the project and place they had.',
+    inputSchema: { trash_ids: z.array(z.string()).min(1).max(100).describe('The ids, from imagine_trash_files or imagine_trash.') },
+  }, async ({ trash_ids }) => guarded(async () => {
+    const done = await api<TrashRestoreResult>('/comfy-trash/restore', { method: 'POST', body: JSON.stringify({ ids: trash_ids }) })
+    return {
+      restored: done.restored.map(entry => ({ trashId: entry.id, name: entry.restoredName ?? entry.name })),
+      ...done.errors.length === 0 ? {} : { errors: done.errors },
+    }
   }))
 
   return server
