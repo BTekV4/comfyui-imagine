@@ -1982,8 +1982,8 @@ function extrasOf(value: unknown): Readonly<Record<string, unknown>> | string {
 }
 
 /** Whether a line asks for the previous request again. */
-function isRetry(asked: string): boolean {
-  return /^(riprova|riprova\b|rifallo|fallo (di nuovo|ancora)|try again|do it again)\b/i.test(asked.trim())
+export function isRetryLine(asked: string): boolean {
+  return /^(riprova|rifallo|fallo (di nuovo|ancora)|try again|do it again)\b/i.test(asked.trim())
 }
 
 /**
@@ -1998,7 +1998,7 @@ function isRetry(asked: string): boolean {
  */
 function countOf(args: Readonly<Record<string, unknown>>, deps: AgentToolDeps): number {
   const asked = numbersInLine(deps.asked).count
-  const repeated = isRetry(deps.asked) && deps.previous !== undefined ? numbersInLine(deps.previous).count : undefined
+  const repeated = isRetryLine(deps.asked) && deps.previous !== undefined ? numbersInLine(deps.previous).count : undefined
   const named = asked ?? repeated
   const given = args['count'] === undefined ? undefined : Number(args['count'])
   if (named === undefined) return given ?? 1
