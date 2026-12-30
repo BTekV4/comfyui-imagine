@@ -613,3 +613,26 @@ function fakeRequest(method: string, url: string, body?: unknown): IncomingMessa
   const stream = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))])
   return Object.assign(stream, { method, url, headers: {} }) as unknown as IncomingMessage
 }
+
+test('the analysis and the edit state stay while a file can come back, and go with it', async () => {
+  const dir = await freshMedia()
+  const side = (name: string): readonly string[] => [
+    join(home, 'comfy', 'segments', name, 'index.json'), join(home, 'comfy', 'edits', `${name}.json`),
+  ]
+  const now = Date.now()
+  for (const name of ['by-hand.png', 'expired.png']) {
+    await mediaFile(dir, name, 1_700_000_000)
+    await mkdir(join(home, 'comfy', 'segments', name), { recursive: true })
+    await mkdir(join(home, 'comfy', 'edits'), { recursive: true })
+    for (const path of side(name)) await writeFile(path, '{}')
+    await trash.trashGalleryItem(dir, name)
+    for (const path of side(name)) assert.ok(await exists(path), `${path} is kept in the trash`)
+  }
+  const entry = (await trash.listTrash(dir)).entries.find(item => item.name === 'by-hand.png')
+  assert.ok(entry)
+  await trash.deleteTrashEntries(dir, [entry.id])
+  for (const path of side('by-hand.png')) assert.ok(!await exists(path), `${path} goes with the file`)
+  for (const path of side('expired.png')) assert.ok(await exists(path))
+  await trash.purgeExpiredTrash(dir, now + 31 * DAY)
+  for (const path of side('expired.png')) assert.ok(!await exists(path), `${path} goes when the trash expires`)
+})

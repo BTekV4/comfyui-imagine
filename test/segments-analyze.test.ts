@@ -1,7 +1,8 @@
 /**
  * «Segmenti» end to end against a fake ComfyUI and vision model: the setup
  * check, the vision pass and the upload start together, a failed check stops
- * the vision pass, and the masks and cut-outs come down a few at a time.
+ * the vision pass, and the masks come down a few at a time (the cut-outs stay
+ * behind: segment-cuts.ts makes them on request).
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -89,7 +90,7 @@ test('the check, the look and the upload start together; the files come down six
   assert.equal(fake.events[3], 'run')
   assert.ok(fake.peak() > 1 && fake.peak() <= 6, `peak ${String(fake.peak())}`)
   const files = await readdir(join(home, 'comfy', 'segments', 'photo.png'))
-  assert.equal(files.length, SEGMENTS.length * 2 + 1)
+  assert.deepEqual(files.sort(), ['index.json', ...SEGMENTS.map(segment => segment.mask)].sort())
 })
 
 test('a ComfyUI that cannot run the graph stops the vision pass', async () => {

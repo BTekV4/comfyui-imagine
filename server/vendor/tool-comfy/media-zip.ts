@@ -81,9 +81,21 @@ export async function streamMediaZip(
   names: readonly string[],
   res: ServerResponse,
   now: Date = new Date(),
-  options: { readonly entries?: readonly string[]; readonly filename?: string } = {},
+  options: {
+    readonly entries?: readonly string[]
+    readonly filename?: string
+    /**
+     * Makes the file of a name when its turn comes, for an archive of files
+     * that are not on disk; its answer is the path to read, and every name is
+     * taken as present.
+     */
+    readonly fileOf?: (name: string) => Promise<string>
+  } = {},
 ): Promise<void> {
-  const found = await mapWithConcurrency(names, 16, async name => (await stat(join(outputDir, name))).isFile())
+  const { fileOf } = options
+  const found = fileOf !== undefined
+    ? names.map(() => true)
+    : await mapWithConcurrency(names, 16, async name => (await stat(join(outputDir, name))).isFile())
   const present = names.filter((_name, index) => found[index] === true)
   // The name inside the archive: the file's own unless the caller gave one per file.
   const entryOf = new Map(names.map((name, index) => [name, options.entries?.[index] ?? name]))
@@ -122,9 +134,10 @@ export async function streamMediaZip(
       try {
         for (const name of present) {
           if (closed) break
+          const path = fileOf === undefined ? join(outputDir, name) : await fileOf(name)
           const entry = new ZipPassThrough(entryOf.get(name) ?? name)
           zip.add(entry)
-          for await (const chunk of createReadStream(join(outputDir, name))) {
+          for await (const chunk of createReadStream(path)) {
             if (closed) break
             entry.push(chunk as Uint8Array, false)
             if (draining !== undefined) await Promise.race([draining, closing])

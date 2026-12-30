@@ -97,7 +97,7 @@ export function SegmentsPanel({
   }, [reveal])
 
   const thumb = (segment: ImagineSegment): ReactNode => index !== undefined && (
-    <span className={css.thumb}><img src={segmentFileUrl(index, segment.cut)} alt={segment.label} loading="lazy" /></span>
+    <span className={css.thumb}><img src={segmentFileUrl(index, segment.cut, true)} alt={segment.label} loading="lazy" /></span>
   )
   const names = (segment: ImagineSegment, label: string): ReactNode => (
     <span className={css.names}>
