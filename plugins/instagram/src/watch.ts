@@ -17,8 +17,8 @@
  */
 import { join } from 'node:path'
 import { readJsonFile } from '../../../server/vendor/atomic-write/index.ts'
-import { currentLanguage, languageKind, message } from '../../../server/src/messages.ts'
-import { romeClock } from './clock.ts'
+import { message } from '../../../server/src/messages.ts'
+import { romeClock, shortMoment } from './clock.ts'
 import { errorText, log, notify, recordFile, stateDir } from './context.ts'
 import { postsStore } from './posts.ts'
 import { storiesStore } from './stories.ts'
@@ -58,18 +58,6 @@ async function load(): Promise<WatchState> {
   return state
 }
 
-/** A moment in Rome, short: «dom 16 nov, 19:00». */
-function moment(at: number): string {
-  return new Date(at).toLocaleString(languageKind(currentLanguage()) === 'it' ? 'it-IT' : 'en-GB', {
-    timeZone: 'Europe/Rome',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 /**
  * The evening notice about the queues, or undefined when both have room.
  * @param posts - when each scheduled post is due (ISO).
@@ -87,13 +75,13 @@ export function queueLowText(posts: readonly string[], stories: readonly string[
   } else if (lastPost - now < POSTS_LOW_HOURS * 3_600_000) {
     const tomorrow = romeClock(new Date(now + 86_400_000)).day
     const count = nextPosts.filter(at => romeClock(new Date(at)).day === tomorrow).length
-    lines.push(message('social.queueLow', { count: String(nextPosts.length), when: moment(lastPost) }))
+    lines.push(message('social.queueLow', { count: String(nextPosts.length), when: shortMoment(lastPost) }))
     lines.push(message('social.queueTomorrow', { count: String(count) }))
   }
   const nextStories = future(stories)
   const lastStory = nextStories.at(-1)
   if (lastStory === undefined) lines.push(message('social.storiesEmpty'))
-  else if (lastStory - now < STORIES_LOW_HOURS * 3_600_000) lines.push(message('social.storiesLow', { when: moment(lastStory) }))
+  else if (lastStory - now < STORIES_LOW_HOURS * 3_600_000) lines.push(message('social.storiesLow', { when: shortMoment(lastStory) }))
   if (lines.length === 0) return undefined
   return [message('social.queueTitle'), '', ...lines].join('\n')
 }
