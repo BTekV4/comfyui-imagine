@@ -12,8 +12,8 @@
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { renameWithRetry } from '../retry-fs/index.ts'
-import { ffmpegTo } from './media-tools.ts'
+import { renameWithRetry, rmWithRetry } from '../retry-fs/index.ts'
+import { ffmpegRead, ffmpegTo } from './media-tools.ts'
 import { segmentsDir } from './segments.ts'
 import type { ImagineSegment } from '../../../shared/imagine-segments.ts'
 
@@ -23,8 +23,15 @@ const THUMB_SIDE = 160
 /** How long one cut may take. */
 const CUT_TIMEOUT_MS = 60_000
 
-/** Cuts made at once: opening the panel asks for every row of a photo. */
+/** ffmpeg runs at once, over every photo. */
 const CUTS_AT_ONCE = 3
+
+/**
+ * Small copies made by one ffmpeg run. The photo is decoded once per run, and
+ * at 5K that is most of the work: one run each took 15 s for 57 rows, eight to
+ * a run 6 s. More to a run costs memory, 600 MB at sixteen.
+ */
+const THUMBS_PER_RUN = 8
 
 let cutting = 0
 const waiting: (() => void)[] = []
@@ -42,15 +49,9 @@ async function inTurn<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The ffmpeg arguments that lay a mask over its photo. */
-function cutArgs(photo: string, mask: string, { x, y, w, h }: ImagineSegment['bbox'], out: string, small: boolean): string[] {
-  const crop = `crop=${String(w)}:${String(h)}:${String(x)}:${String(y)}:exact=1`
-  const fit = small ? `,scale=${String(THUMB_SIDE)}:${String(THUMB_SIDE)}:force_original_aspect_ratio=decrease` : ''
-  return [
-    '-v', 'error', '-y', '-i', photo, '-i', mask,
-    '-filter_complex', `[0:v]format=gbrp,${crop}[p];[1:v]format=gray,${crop}[m];[p][m]alphamerge,format=rgba${fit}[o]`,
-    '-map', '[o]', '-frames:v', '1', ...small ? ['-c:v', 'libwebp', '-quality', '80', '-f', 'webp'] : ['-f', 'image2', '-c:v', 'png'], out,
-  ]
+/** The ffmpeg crop of a segment's box. */
+function cropOf({ x, y, w, h }: ImagineSegment['bbox']): string {
+  return `crop=${String(w)}:${String(h)}:${String(x)}:${String(y)}:exact=1`
 }
 
 /** Whether a path is a file. */
@@ -72,26 +73,71 @@ export async function cutOf(outputDir: string, photo: string, segment: ImagineSe
   const stored = join(segmentsDir(photo), segment.cut)
   if (await isFile(stored)) return stored
   const mask = join(segmentsDir(photo), segment.mask)
-  return await inTurn(async () => await ffmpegTo(out, cutArgs(join(outputDir, photo), mask, segment.bbox, out, false), CUT_TIMEOUT_MS))
+  const crop = cropOf(segment.bbox)
+  return await inTurn(async () => await ffmpegTo(out, [
+    '-v', 'error', '-y', '-i', join(outputDir, photo), '-i', mask,
+    '-filter_complex', `[0:v]format=gbrp,${crop}[p];[1:v]format=gray,${crop}[m];[p][m]alphamerge,format=rgba[o]`,
+    // Level 1 over the "up" filter: faster than the defaults, and smaller.
+    '-map', '[o]', '-frames:v', '1', '-c:v', 'png', '-compression_level', '1', '-pred', 'up', '-f', 'image2', out,
+  ], CUT_TIMEOUT_MS))
 }
 
+/** Where a segment's small copy is kept. */
+function thumbPath(photo: string, segment: ImagineSegment): string {
+  return join(segmentsDir(photo), segment.cut.replace(/\.png$/, '.thumb.webp'))
+}
+
+/** Make the small copies of a few segments in one run. */
+async function makeThumbs(outputDir: string, photo: string, segments: readonly ImagineSegment[]): Promise<void> {
+  const fit = `scale=${String(THUMB_SIDE)}:${String(THUMB_SIDE)}:force_original_aspect_ratio=decrease`
+  const suffix = `.${randomUUID().slice(0, 8)}.part`
+  const outs = segments.map(segment => thumbPath(photo, segment))
+  const graph = [
+    `[0:v]split=${String(segments.length)}${segments.map((_segment, at) => `[s${String(at)}]`).join('')}`,
+    ...segments.map(({ bbox }, index) => {
+      const at = String(index)
+      return `[s${at}]${cropOf(bbox)},${fit},format=gbrp[p${at}];[${String(index + 1)}:v]${cropOf(bbox)},${fit},format=gray[m${at}];[p${at}][m${at}]alphamerge,format=rgba[o${at}]`
+    }),
+  ].join(';')
+  try {
+    await ffmpegRead([
+      '-v', 'error', '-y', '-i', join(outputDir, photo),
+      ...segments.flatMap(segment => ['-i', join(segmentsDir(photo), segment.mask)]),
+      '-filter_complex', graph,
+      ...outs.flatMap((out, at) => ['-map', `[o${String(at)}]`, '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', '-f', 'webp', `${out}${suffix}`]),
+    ], CUT_TIMEOUT_MS)
+    for (const out of outs) await renameWithRetry(`${out}${suffix}`, out)
+  } catch (error: unknown) {
+    await Promise.all(outs.map(async (out) => { await rmWithRetry(`${out}${suffix}`, { force: true }).catch(() => undefined) }))
+    throw error
+  }
+}
+
+/** The runs under way, by photo and by place in its list: rows ask together. */
+const making = new Map<string, Promise<void>>()
+
 /**
- * The small WebP copy of a cut-out, made once and kept beside the mask (a few
- * KB each).
+ * The small WebP copy of a cut-out, made with its neighbours the first time and
+ * kept beside the mask (a few KB each).
  * @param outputDir - the gallery folder.
  * @param photo - the photo's basename, already checked.
- * @param segment - the segment, from the photo's stored index.
+ * @param segments - the photo's stored segments.
+ * @param segment - the one asked for.
  * @returns the path to read.
- * @throws when the photo or the mask is gone, or ffmpeg fails.
+ * @throws when the photo or a mask is gone, or ffmpeg fails.
  */
-export async function cutThumbOf(outputDir: string, photo: string, segment: ImagineSegment): Promise<string> {
-  const dir = segmentsDir(photo)
-  const kept = join(dir, segment.cut.replace(/\.png$/, '.thumb.webp'))
-  return await inTurn(async () => {
-    if (await isFile(kept)) return kept
-    const partial = `${kept}.${randomUUID().slice(0, 8)}.part`
-    await ffmpegTo(partial, cutArgs(join(outputDir, photo), join(dir, segment.mask), segment.bbox, partial, true), CUT_TIMEOUT_MS)
-    await renameWithRetry(partial, kept)
-    return kept
-  })
+export async function cutThumbOf(outputDir: string, photo: string, segments: readonly ImagineSegment[], segment: ImagineSegment): Promise<string> {
+  const kept = thumbPath(photo, segment)
+  if (await isFile(kept)) return kept
+  const first = Math.floor(segments.indexOf(segment) / THUMBS_PER_RUN) * THUMBS_PER_RUN
+  const key = `${photo}\0${String(first)}`
+  let run = making.get(key)
+  if (run === undefined) {
+    run = inTurn(async () => {
+      if (!await isFile(kept)) await makeThumbs(outputDir, photo, segments.slice(first, first + THUMBS_PER_RUN))
+    }).finally(() => { making.delete(key) })
+    making.set(key, run)
+  }
+  await run
+  return kept
 }

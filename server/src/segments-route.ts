@@ -21,6 +21,9 @@ import { message } from './messages.ts'
 import { galleryName, methods, readObject, restOf, sendJson } from './route-kit.ts'
 import type { ImagineHost, WebRoute } from './host.ts'
 
+/** Cut-outs made while the archive writes the one before them. */
+const ZIP_AHEAD = 3
+
 /** Run a task with a scratch folder of its own, removed when it ends. */
 async function withScratch<T>(task: (dir: string) => Promise<T>): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), 'imagine-cuts-'))
@@ -62,12 +65,31 @@ export function createSegmentsRoutes(ctx: ImagineHost, outputDir: string): WebRo
           const parts = index.segments.filter(segment => isSegmentFile(segment.cut))
           const byCut = new Map(parts.map(segment => [segment.cut, segment]))
           await withScratch(async (scratch) => {
+            // A few made ahead of the archive, which writes them in order.
+            const cuts = [...byCut.values()]
+            const made = new Map<string, Promise<string>>()
+            const make = (at: number): Promise<string> | undefined => {
+              const segment = cuts[at]
+              if (segment === undefined) return undefined
+              let cut = made.get(segment.cut)
+              if (cut === undefined) {
+                cut = cutOf(outputDir, photo, segment, join(scratch, segment.cut))
+                // Awaited when its turn comes; until then a failure is not unhandled.
+                cut.catch(() => undefined)
+                made.set(segment.cut, cut)
+              }
+              return cut
+            }
             await streamMediaZip(segmentsDir(photo), [...byCut.keys()], res, new Date(), {
               entries: segmentZipNames([...byCut.values()].map(segment => segment.label)),
               filename: 'segments.zip',
-              // One at a time, as the archive reaches it: a photo has dozens.
-              fileOf: async cut => await cutOf(outputDir, photo, byCut.get(cut)!, join(scratch, 'cut.png')),
+              fileOf: async (cut) => {
+                const at = cuts.findIndex(segment => segment.cut === cut)
+                for (let ahead = 1; ahead <= ZIP_AHEAD; ahead += 1) void make(at + ahead)
+                return await make(at)!
+              },
             })
+            await Promise.allSettled(made.values())
           })
         },
       }),
@@ -87,11 +109,12 @@ export function createSegmentsRoutes(ctx: ImagineHost, outputDir: string): WebRo
           const small = new URL(req.url ?? '/', 'http://x').searchParams.has('thumb')
           let bytes: Buffer
           try {
-            const segment = (await storedSegments(photo!))?.segments.find(item => item.cut === file)
+            const segments = (await storedSegments(photo!))?.segments ?? []
+            const segment = segments.find(item => item.cut === file)
             bytes = segment === undefined
               ? await readFile(join(segmentsDir(photo!), file))
               : small
-                ? await readFile(await cutThumbOf(outputDir, photo!, segment))
+                ? await readFile(await cutThumbOf(outputDir, photo!, segments, segment))
                 : await withScratch(async scratch => await readFile(await cutOf(outputDir, photo!, segment, join(scratch, 'cut.png'))))
           } catch {
             sendJson(res, 404, { error: message('segments.fileMissing') })
