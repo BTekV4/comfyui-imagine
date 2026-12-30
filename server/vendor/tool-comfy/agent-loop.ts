@@ -96,8 +96,23 @@ export interface AgentTurnDeps {
   readonly say: (event: ImagineChatEvent) => void
 }
 
-/** The probe's answer, cached for the life of the process, per route. */
-const probeAnswers = new Map<string, Promise<boolean>>()
+/** One route's probe: its answer, and when it failed if it did. */
+interface ToolProbe {
+  answer: Promise<boolean>
+  failedAt?: number
+}
+
+/** The probes' answers, cached for the life of the process, per route. */
+const probeAnswers = new Map<string, ToolProbe>()
+
+/**
+ * How long a probe that failed counts as a no. An error or a timeout says the
+ * model is not answering, not that it has no tools: remembered for good, one
+ * line written while the model was down kept the chat on the classic lane
+ * until a restart. Not asked again at every line either, because a model that
+ * hangs costs {@link PROBE_DEADLINE_MS} each time.
+ */
+const PROBE_RETRY_MS = 2 * 60_000
 
 /** How long the capability probe may take before the classic lane wins. */
 const PROBE_DEADLINE_MS = 40_000
@@ -118,10 +133,13 @@ const WAIT_TICK_MS = 800
 /**
  * Read one written line in the agent lane, or in the classic one when the
  * switch and the model say so.
- * @param deps - the turn's state.
+ * @param asked - the turn's state.
  * @returns the answer, in whichever lane read it.
  */
-export async function readAgentChat(deps: AgentTurnDeps): Promise<AgentChatAnswer> {
+export async function readAgentChat(asked: AgentTurnDeps): Promise<AgentChatAnswer> {
+  const deps: AgentTurnDeps = asked.inventory === undefined
+    ? asked
+    : { ...asked, inventory: inventoryForTurn(asked.inventory) }
   // An answer to a confirmation resumes the turn it belongs to, not a new one.
   if (deps.request.confirmation !== undefined) return await resumeAgentChat(deps)
   const mode = deps.surface.mode()
@@ -141,6 +159,33 @@ export async function readAgentChat(deps: AgentTurnDeps): Promise<AgentChatAnswe
     console.warn(`[imagine] agent ${chosen.route.provider}/${chosen.route.model}: ${error instanceof Error ? error.message : String(error)}`)
     deps.say({ kind: 'step', step: 'fallback', detail: 'agent-failed' })
     return await classicAnswer(deps, 'failed')
+  }
+}
+
+/**
+ * The inventory with the personal cards read once for the whole turn.
+ *
+ * `cards` reads every card's meta from the disk on each access, and one turn
+ * asks for it once per card and again per tool. A confirmation is a turn of
+ * its own, so the card it runs is read again there.
+ * @param inventory - the studio's live inventory.
+ * @returns the same inventory, its cards as they are now.
+ */
+function inventoryForTurn(inventory: WorkflowInventory): WorkflowInventory {
+  const { cards, cardsDetailed, ...rest } = inventory
+  if (cardsDetailed === undefined) return { ...rest, ...cards === undefined ? {} : { cards } }
+  let detailed: ReturnType<typeof cardsDetailed> | undefined
+  return {
+    ...rest,
+    ...cards === undefined ? {} : { cards },
+    cardsDetailed: () => {
+      detailed ??= cardsDetailed().catch((error: unknown) => {
+        // A read that failed is not the turn's answer: the next one asks again.
+        detailed = undefined
+        throw error
+      })
+      return detailed
+    },
   }
 }
 
@@ -173,7 +218,8 @@ async function chooseRoute(
  *
  * For a model that publishes no capabilities — a local llama.cpp or Strata's
  * own endpoint — this is the only honest answer. Cached per route for the life
- * of the process, so the cost is paid once.
+ * of the process, so the cost is paid once; a probe that failed is asked again
+ * after {@link PROBE_RETRY_MS}.
  * @param client - the tool-aware model client.
  * @param route - the route to probe.
  * @returns whether the route called the probe tool.
@@ -181,8 +227,10 @@ async function chooseRoute(
 export function probeTools(client: AgentModelCapable, route: ModelRoute): Promise<boolean> {
   const key = `${route.provider}\u001f${route.model}`
   const known = probeAnswers.get(key)
-  if (known !== undefined) return known
-  const started = (async (): Promise<boolean> => {
+  if (known !== undefined && (known.failedAt === undefined || Date.now() - known.failedAt < PROBE_RETRY_MS)) return known.answer
+  const probe: ToolProbe = { answer: Promise.resolve(false) }
+  probeAnswers.set(key, probe)
+  probe.answer = (async (): Promise<boolean> => {
     try {
       for await (const event of client.chat({
         provider: route.provider,
@@ -199,11 +247,11 @@ export function probeTools(client: AgentModelCapable, route: ModelRoute): Promis
       }
       return false
     } catch {
+      probe.failedAt = Date.now()
       return false
     }
   })()
-  probeAnswers.set(key, started)
-  return started
+  return probe.answer
 }
 
 /**
