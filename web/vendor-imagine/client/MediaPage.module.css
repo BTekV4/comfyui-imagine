@@ -303,7 +303,8 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .chip { padding: 0 12px; }
+  /* Named with the bar: another page's stylesheet can bring barChip in again after this one. */
+  .bar .chip:not([data-compact]) { padding: 0 12px; }
   /* The "…" pill sits on the left of the bar: its menu opens rightwards. */
   .menu[data-start] { right: auto; left: 0; }
 }
