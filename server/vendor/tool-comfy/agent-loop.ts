@@ -42,7 +42,7 @@ import { replyNeedsRewrite, rewriteAsk } from './reply-language.ts'
 import { join } from 'node:path'
 import { probeMedia } from './media-tools.ts'
 import {
-  agentToolSchemas, confirmationFor, numbersInLine, runAgentTool, type AgentPendingOffer, type AgentToolDeps,
+  agentToolSchemas, confirmationFor, isRetryLine, numbersInLine, runAgentTool, type AgentPendingOffer, type AgentToolDeps,
   type AgentToolOutcome,
   graphNotes,
 } from './agent-tools.ts'
@@ -381,11 +381,6 @@ export function jobBudgetFor(limits: AgentLimits, asked: string, previous?: stri
     ? numbersInLine(previous).count
     : undefined
   return Math.min(AGENT_JOBS_CEILING, Math.max(limits.maxJobs, own ?? repeated ?? 0))
-}
-
-/** Whether the line asks for the previous request again. */
-function isRetryLine(asked: string): boolean {
-  return /^(riprova|rifallo|fallo (di nuovo|ancora)|try again|do it again)\b/i.test(asked.trim())
 }
 
 /**
