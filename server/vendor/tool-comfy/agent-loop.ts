@@ -23,6 +23,7 @@ import type {
   AgentModelCapable, AgentModelEvent, AgentPending, AgentToolCall,
 } from '../../../shared/agent-chat.ts'
 import type { ImagineChatEvent } from '../../../shared/imagine-chat.ts'
+import { labelRatio, ratioName } from '../../../shared/imagine-media.ts'
 import type { ImagineJobView, MediaFileRef, ModelRoute } from '../../../shared/imagine-types.ts'
 import {
   fitHistory, historyDroppedNote, readImagineChat, type ImagineChatRequest, type WorkflowInventory,
@@ -1162,27 +1163,10 @@ async function measured(
   }
 }
 
-/** The nearest common ratio, as the studio spells it. */
-function ratioName(width: number, height: number): string {
-  const shapes = ['1:1', '9:16', '16:9', '3:4', '4:3', '2:3', '3:2', '4:5', '5:4', '21:9']
-  const value = width / height
-  let best = shapes[0] ?? '1:1'
-  for (const shape of shapes) {
-    if (Math.abs(Math.log(value / shapeValue(shape))) < Math.abs(Math.log(value / shapeValue(best)))) best = shape
-  }
-  return best
-}
-
-/** A ratio's value, width over height. */
-function shapeValue(shape: string): number {
-  const [w, h] = shape.split(':').map(Number)
-  return w !== undefined && h !== undefined && h > 0 ? w / h : 1
-}
-
 /** Whether a file has the asked shape, within 3%. */
 function sameShape(width: number | undefined, height: number | undefined, asked: string): boolean {
   if (width === undefined || height === undefined || height <= 0) return true
-  return Math.abs(Math.log((width / height) / shapeValue(asked))) < 0.03
+  return Math.abs(Math.log((width / height) / (labelRatio(asked) ?? 1))) < 0.03
 }
 
 /** What a run's setup plan is missing, as the model should say it. */

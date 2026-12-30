@@ -10,7 +10,7 @@
 import './helpers/test-home.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -1114,6 +1114,29 @@ test('an edit that changes the frame the line did not ask to change is refused',
   assert.equal(started.length, 0)
   const refusal = JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}') as { error?: string }
   assert.match(refusal.error ?? '', /did not ask to change the frame/)
+})
+
+test('a 5:2 banner keeps its shape when only the resolution changes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'imagine-agent-banner-'))
+  // The one-pixel PNG with a banner's size in its header.
+  const banner = Buffer.from(ONE_PIXEL_PNG)
+  banner.writeUInt32BE(1800, 16)
+  banner.writeUInt32BE(720, 20)
+  await writeFile(join(dir, 'banner.png'), banner)
+  const resized = turn([
+    toolCall('edit_image', { prompt: 'schiarisci il cielo', source: 'banner.png', resolution: '1080p' }),
+    text('Fatto.'),
+  ], { outputDir: dir, text: 'schiarisci il cielo a 1080p' })
+  await readAgentChat(resized.deps)
+  assert.equal(resized.started[0]?.size, sizeFor('5:2', '1080p'))
+  // Asking for the shape it already has is not a change of frame.
+  const same = turn([
+    toolCall('edit_image', { prompt: 'schiarisci il cielo', source: 'banner.png', aspect: '5:2' }),
+    text('Fatto.'),
+  ], { outputDir: dir, text: 'schiarisci il cielo' })
+  await readAgentChat(same.deps)
+  assert.equal(same.started.length, 1)
+  await rm(dir, { recursive: true, force: true })
 })
 
 test('an edit carries its spec and a verdict, and the report is built from the verdict', async () => {
