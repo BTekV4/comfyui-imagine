@@ -211,31 +211,103 @@ function sniffMime(bytes: Buffer, path: string): string {
   return named !== undefined && NAMED_MIMES.has(named) ? named : 'image/png'
 }
 
-/** One parsed `data:` line of a chat-completions stream. */
-type StreamLine = { readonly done: true } | { readonly done: false; readonly chunks: readonly StreamChunk[] }
+/** A fragment of a tool call, as the stream writes it. */
+type AgentToolCallEvent = Extract<AgentModelEvent, { readonly type: 'tool-call' }>
+
+/** What one frame of a chat-completions stream carries. */
+interface StreamFrame {
+  /** The deltas, in the order the wire writes them. */
+  readonly events: readonly (StreamChunk | AgentToolCallEvent)[]
+  /** Why the model stopped, on the frame that says it. */
+  readonly finish?: string
+}
 
 /**
- * Read one line of the server-sent stream.
- * @param raw - the line, untrimmed.
- * @returns the deltas it carries (none for a comment or a broken line), or done at `[DONE]`.
+ * The server-sent stream of one answer, as the JSON of its `data:` lines.
+ *
+ * It ends at `[DONE]` or with the body, and a comment or a broken line is
+ * skipped. A stream that ends without `[DONE]` may leave its last line without
+ * a newline, and the decoder may hold the end of a multi-byte character: both
+ * are read here, once for every caller.
+ * @param body - the response body.
+ * @param onPiece - told about every piece that arrives (the silence clock).
  */
-function readStreamLine(raw: string): StreamLine {
-  const line = raw.trim()
-  if (!line.startsWith('data:')) return { done: false, chunks: [] }
-  const data = line.slice(5).trim()
-  if (data === '[DONE]') return { done: true }
-  let parsed: { choices?: { delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } }[] }
-  try {
-    parsed = JSON.parse(data) as typeof parsed
-  } catch {
-    return { done: false, chunks: [] }
+async function* readSse(body: ReadableStream<Uint8Array>, onPiece: () => void): AsyncGenerator<unknown> {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  /** One line's JSON, `[DONE]` as `done`, undefined for anything else. */
+  const read = (raw: string): { readonly done: boolean; readonly value?: unknown } | undefined => {
+    const line = raw.trim()
+    if (!line.startsWith('data:')) return undefined
+    const data = line.slice(5).trim()
+    if (data === '[DONE]') return { done: true }
+    try {
+      return { done: false, value: JSON.parse(data) as unknown }
+    } catch {
+      return undefined
+    }
   }
-  const delta = parsed.choices?.[0]?.delta
+  for await (const piece of body as unknown as AsyncIterable<Uint8Array>) {
+    onPiece()
+    buffer += decoder.decode(piece, { stream: true })
+    // One cut per piece: slicing the buffer at every line was quadratic when
+    // a piece carried many lines.
+    let start = 0
+    let newline = buffer.indexOf('\n', start)
+    while (newline >= 0) {
+      const line = read(buffer.slice(start, newline))
+      start = newline + 1
+      newline = buffer.indexOf('\n', start)
+      if (line?.done === true) return
+      if (line !== undefined) yield line.value
+    }
+    buffer = buffer.slice(start)
+  }
+  const last = read(buffer + decoder.decode())
+  if (last !== undefined && !last.done) yield last.value
+}
+
+/**
+ * The deltas of one frame, read the same way for the text passes and for the
+ * agent. The finish reason is read on its own: some gateways send it on a
+ * choice that carries no delta at all.
+ * @param value - the frame's JSON.
+ * @returns what it carries; no events for a frame of another shape.
+ */
+function readFrame(value: unknown): StreamFrame {
+  const choice = (value as {
+    choices?: {
+      delta?: {
+        content?: unknown
+        reasoning_content?: unknown
+        reasoning?: unknown
+        tool_calls?: unknown
+      } | null
+      finish_reason?: unknown
+    }[]
+  } | null)?.choices?.[0]
+  const delta = choice?.delta
   const reasoning = delta?.reasoning_content ?? delta?.reasoning
-  const chunks: StreamChunk[] = []
-  if (typeof reasoning === 'string' && reasoning.length > 0) chunks.push({ type: 'reasoning-delta', text: reasoning })
-  if (typeof delta?.content === 'string' && delta.content.length > 0) chunks.push({ type: 'text-delta', text: delta.content })
-  return { done: false, chunks }
+  const events: (StreamChunk | AgentToolCallEvent)[] = []
+  if (typeof reasoning === 'string' && reasoning.length > 0) events.push({ type: 'reasoning-delta', text: reasoning })
+  if (typeof delta?.content === 'string' && delta.content.length > 0) events.push({ type: 'text-delta', text: delta.content })
+  if (Array.isArray(delta?.tool_calls)) {
+    for (const call of delta.tool_calls as readonly {
+      index?: unknown
+      id?: unknown
+      function?: { name?: unknown; arguments?: unknown }
+    }[]) {
+      events.push({
+        type: 'tool-call',
+        index: typeof call.index === 'number' ? call.index : 0,
+        ...typeof call.id === 'string' && call.id.length > 0 ? { id: call.id } : {},
+        ...typeof call.function?.name === 'string' && call.function.name.length > 0 ? { name: call.function.name } : {},
+        ...typeof call.function?.arguments === 'string' ? { arguments: call.function.arguments } : {},
+      })
+    }
+  }
+  const finish = choice?.finish_reason
+  return { events, ...typeof finish === 'string' && finish.length > 0 ? { finish } : {} }
 }
 
 /**
@@ -372,32 +444,10 @@ export function createLlm(
       const detail = await response.text().catch(() => '')
       throw new Error(`LLM ${options.provider}/${options.model}: HTTP ${String(response.status)} ${detail.slice(0, 300)}`)
     }
-    const decoder = new TextDecoder()
-    let buffer = ''
-    for await (const piece of response.body as unknown as AsyncIterable<Uint8Array>) {
-      silence.touch()
-      buffer += decoder.decode(piece, { stream: true })
-      // One cut per chunk: slicing the buffer at every line was quadratic
-      // when a chunk carried many lines.
-      let start = 0
-      let newline = buffer.indexOf('\n', start)
-      while (newline >= 0) {
-        const line = readStreamLine(buffer.slice(start, newline))
-        start = newline + 1
-        newline = buffer.indexOf('\n', start)
-        if (line.done) return
-        yield* line.chunks
+    for await (const value of readSse(response.body, silence.touch)) {
+      for (const event of readFrame(value).events) {
+        if (event.type !== 'tool-call') yield event
       }
-      buffer = buffer.slice(start)
-    }
-    // A stream that ends without `[DONE]` may leave its last line without a
-    // newline, and the decoder may hold the end of a multi-byte character:
-    // both were dropped until 2026-10-25.
-    buffer += decoder.decode()
-    for (const raw of buffer.split('\n')) {
-      const line = readStreamLine(raw)
-      if (line.done) return
-      yield* line.chunks
     }
   }
 
@@ -463,89 +513,10 @@ export function createLlm(
         const detail = await response.text().catch(() => '')
         throw new Error(`LLM ${options.provider}/${options.model}: HTTP ${String(response.status)} ${detail.slice(0, 300)}`)
       }
-      const decoder = new TextDecoder()
-      let buffer = ''
-      let done = false
-      for await (const piece of response.body as unknown as AsyncIterable<Uint8Array>) {
-        silence.touch()
-        buffer += decoder.decode(piece, { stream: true })
-        let start = 0
-        let newline = buffer.indexOf('\n', start)
-        while (newline >= 0) {
-          const raw = buffer.slice(start, newline).trim()
-          start = newline + 1
-          newline = buffer.indexOf('\n', start)
-          if (!raw.startsWith('data:')) continue
-          const data = raw.slice(5).trim()
-          if (data === '[DONE]') { done = true; break }
-          let parsed: {
-            choices?: {
-              delta?: {
-                content?: unknown
-                reasoning_content?: unknown
-                reasoning?: unknown
-                tool_calls?: readonly {
-                  index?: unknown
-                  id?: unknown
-                  function?: { name?: unknown; arguments?: unknown }
-                }[]
-              }
-              finish_reason?: unknown
-            }[]
-          }
-          try {
-            parsed = JSON.parse(data) as typeof parsed
-          } catch {
-            continue
-          }
-          const choice = parsed.choices?.[0]
-          const delta = choice?.delta
-          if (delta === undefined) continue
-          const reasoning = delta.reasoning_content ?? delta.reasoning
-          if (typeof reasoning === 'string' && reasoning.length > 0) {
-            yield { type: 'reasoning-delta', text: reasoning }
-          }
-          if (typeof delta.content === 'string' && delta.content.length > 0) {
-            yield { type: 'text-delta', text: delta.content }
-          }
-          if (Array.isArray(delta.tool_calls)) {
-            for (const call of delta.tool_calls) {
-              const fragment: { type: 'tool-call'; index: number; id?: string; name?: string; arguments?: string } = {
-                type: 'tool-call',
-                index: typeof call.index === 'number' ? call.index : 0,
-              }
-              if (typeof call.id === 'string' && call.id.length > 0) fragment.id = call.id
-              if (typeof call.function?.name === 'string' && call.function.name.length > 0) fragment.name = call.function.name
-              if (typeof call.function?.arguments === 'string') fragment.arguments = call.function.arguments
-              yield fragment
-            }
-          }
-          const reason = choice?.finish_reason
-          if (typeof reason === 'string' && reason.length > 0) finish = reason
-        }
-        if (done) break
-        buffer = buffer.slice(start)
-      }
-      /*
-       * A stream that ends without `[DONE]` may leave its last line without a
-       * newline; read it before the finish frame, as the classic stream does.
-       */
-      buffer += decoder.decode()
-      if (!done) {
-        for (const raw of buffer.split('\n')) {
-          const line = raw.trim()
-          if (!line.startsWith('data:')) continue
-          const data = line.slice(5).trim()
-          if (data === '[DONE]') { done = true; break }
-          let parsed: { choices?: { finish_reason?: unknown }[] }
-          try {
-            parsed = JSON.parse(data) as typeof parsed
-          } catch {
-            continue
-          }
-          const reason = parsed.choices?.[0]?.finish_reason
-          if (typeof reason === 'string' && reason.length > 0) finish = reason
-        }
+      for await (const value of readSse(response.body, silence.touch)) {
+        const frame = readFrame(value)
+        yield* frame.events
+        finish = frame.finish ?? finish
       }
       yield { type: 'finish', ...finish === undefined ? {} : { reason: finish } }
     } finally {

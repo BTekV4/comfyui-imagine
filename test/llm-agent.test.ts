@@ -109,3 +109,58 @@ test('what the gateway declares about tool calling is read from /models', async 
   assert.deepEqual(await modelCapabilities({ provider: 'fake', model: 'silent' }), {})
   assert.deepEqual(await modelCapabilities({ provider: 'fake', model: 'unknown' }), {})
 })
+
+/** Everything one tool-aware call says over the given raw pieces. */
+async function eventsOver(pieces: readonly (string | Uint8Array)[]): Promise<AgentModelEvent[]> {
+  const encoder = new TextEncoder()
+  fake.answerWith(() => new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const piece of pieces) controller.enqueue(typeof piece === 'string' ? encoder.encode(piece) : piece)
+      controller.close()
+    },
+  }), { status: 200 }))
+  const events: AgentModelEvent[] = []
+  for await (const event of client().llm.chat({ provider: 'fake', model: 'm', messages: [{ role: 'user', content: 'go' }] })) {
+    events.push(event)
+  }
+  return events
+}
+
+/** The words of a list of events, joined. */
+const wordsIn = (events: readonly AgentModelEvent[]): string =>
+  events.map(event => event.type === 'text-delta' ? event.text : '').join('')
+
+test('a stream that ends without [DONE] and without a newline keeps its last text', async () => {
+  const events = await eventsOver([frame({ content: 'uno ' }), frame({ content: 'due' }, 'stop').trimEnd()])
+  assert.equal(wordsIn(events), 'uno due')
+  assert.deepEqual(events.at(-1), { type: 'finish', reason: 'stop' })
+})
+
+test('a stream that ends without a newline keeps the end of a tool call', async () => {
+  const events = await eventsOver([
+    frame({ tool_calls: [{ index: 0, id: 'call_1', function: { name: 'look', arguments: '{"a":' } }] }),
+    frame({ tool_calls: [{ index: 0, function: { arguments: '1}' } }] }).trimEnd(),
+  ])
+  const written = events.map(event => event.type === 'tool-call' ? event.arguments ?? '' : '').join('')
+  assert.deepEqual(JSON.parse(written), { a: 1 })
+})
+
+test('a finish reason is read from a frame that carries no delta', async () => {
+  const events = await eventsOver([
+    frame({ content: 'ciao' }),
+    `data: ${JSON.stringify({ choices: [{ finish_reason: 'length' }] })}\n\n`,
+    'data: [DONE]\n\n',
+  ])
+  assert.deepEqual(events.at(-1), { type: 'finish', reason: 'length' })
+})
+
+test('a character split between two pieces is read whole, on both surfaces', async () => {
+  const bytes = new TextEncoder().encode(frame({ content: 'perché' }).trimEnd())
+  // In the middle of the two bytes of the accented letter.
+  const cut = bytes.indexOf(0xc3) + 1
+  const pieces = [bytes.slice(0, cut), bytes.slice(cut)]
+  assert.equal(wordsIn(await eventsOver(pieces)), 'perché')
+  let text = ''
+  for await (const chunk of client().llm.stream({ provider: 'fake', model: 'm', messages: [{ role: 'user', content: 'go' }] })) text += chunk.text
+  assert.equal(text, 'perché')
+})
