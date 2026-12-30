@@ -5,42 +5,10 @@
  */
 
 import { createStore, type StoreInstance } from '../../shims/store/index.ts'
+import { CHAT_DEFAULT, clampChatWidth, settledChatWidth } from './chat-width.ts'
 import { HISTORY_FILTERS_DEFAULT, type HistoryFilters } from './imagine-filters.ts'
 import { sameRect, type ImagineTombstones } from './imagine-projects.ts'
 import type { CanvasRect, ImagineProject } from '../../../shared/imagine-projects.ts'
-
-/*
- * Chat column bounds, as Grok Imagine's (`atlas-chat-width`, read 2026-11-15):
- * 360 to 560, 400 to start with. It went down to 200 from September (asked
- * then to leave the board more room), but squeezed that far the column looked
- * broken, and the user asked for Grok's floor (2026-11-15). On a narrow window
- * the page caps it lower (CHAT_NARROW_MAX). `min-width` on `.chatCol` mirrors
- * CHAT_MIN.
- */
-/** Narrowest the project chat column is drawn. */
-export const CHAT_MIN = 360
-/** Widest the project chat column is drawn on a wide window. */
-export const CHAT_MAX = 560
-/** Width of the chat column before the user drags it. */
-export const CHAT_DEFAULT = 400
-
-/** The default before 2026-11-15: a width still at it was never chosen, and takes the new one. */
-export const CHAT_OLD_DEFAULT = 360
-
-/**
- * A chat column width within [CHAT_MIN, cap].
- *
- * Exported with the cap as a parameter so the page, which caps the column
- * lower on a narrow window, can clamp with the same rule instead of its own
- * inline `Math.min(cap, Math.max(CHAT_MIN, …))`.
- * @param width - the width asked for, in CSS pixels.
- * @param cap - the widest allowed; CHAT_MAX unless the window is narrow.
- * @returns the rounded width in bounds; the default for a non-finite input.
- */
-export function clampChatWidth(width: number, cap: number = CHAT_MAX): number {
-  if (!Number.isFinite(width)) return Math.min(cap, CHAT_DEFAULT)
-  return Math.min(cap, Math.max(CHAT_MIN, Math.round(width)))
-}
 
 /** Which Imagine stage is visible. */
 export type ImagineView = 'home' | 'project' | 'projects' | 'social' | 'settings' | 'plugins' | 'library' | 'media' | 'trash'
@@ -59,8 +27,10 @@ type GalleryState = {
   projectId: string | undefined
   projects: readonly ImagineProject[]
   railCollapsed: boolean
-  /** The expanded rail's dragged width; the collapsed strip ignores it. */
+  /** The project chat column's dragged width. */
   chatWidth: number
+  /** Whether the old default width was already turned into the new one: see settledChatWidth. */
+  chatWidthSettled?: boolean
   /**
    * Whether the project view hides its chat column and gives the board the
    * whole width. Persisted with the rest of the store, so it is per browser:
@@ -89,6 +59,7 @@ type GalleryActions = {
   setDeleted: (draft: GalleryState, deleted: ImagineTombstones) => void
   setRailCollapsed: (draft: GalleryState, collapsed: boolean) => void
   setChatWidth: (draft: GalleryState, width: number) => void
+  settleChatWidth: (draft: GalleryState) => void
   setChatHidden: (draft: GalleryState, hidden: boolean) => void
   setCanvasTool: (draft: GalleryState, tool: ImagineCanvasTool) => void
   setHistoryFilters: (draft: GalleryState, filters: HistoryFilters) => void
@@ -109,13 +80,14 @@ type GalleryActions = {
  * @returns the live store.
  */
 export function createGalleryStore(): StoreInstance<GalleryState, GalleryActions> {
-  return createStore({
+  const store = createStore({
     init: (): GalleryState => ({
       view: 'home',
       projectId: undefined,
       projects: [],
       railCollapsed: false,
       chatWidth: CHAT_DEFAULT,
+      chatWidthSettled: true,
       chatHidden: false,
       canvasTool: 'select',
       historyFilters: HISTORY_FILTERS_DEFAULT,
@@ -175,6 +147,10 @@ export function createGalleryStore(): StoreInstance<GalleryState, GalleryActions
         // outlived the page's move to 200 and kept the drag from going under.
         d.chatWidth = clampChatWidth(width)
       },
+      settleChatWidth: (d) => {
+        d.chatWidth = settledChatWidth(d.chatWidth, d.chatWidthSettled === true)
+        d.chatWidthSettled = true
+      },
       setCanvasTool: (d, tool: ImagineCanvasTool) => { d.canvasTool = tool },
       setHistoryFilters: (d, filters: HistoryFilters) => { d.historyFilters = filters },
       /*
@@ -210,4 +186,6 @@ export function createGalleryStore(): StoreInstance<GalleryState, GalleryActions
       },
     },
   })
+  if (store.getSnapshot().chatWidthSettled !== true) store.actions.settleChatWidth()
+  return store
 }

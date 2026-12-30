@@ -695,6 +695,9 @@
     min-width: 240px;
     max-width: 320px;
   }
+
+  /* One width here: nothing to drag. */
+  .chatResize { display: none; }
 }
 
 /*
