@@ -149,6 +149,14 @@ const validators = new Map<string, string>()
 const validatorOrder = new Map<string, { asked: number; taken: number }>()
 
 /**
+ * Drop what is known of a route, so its next read brings the body back.
+ * @param url - the host route.
+ */
+export function forgetValidator(url: string): void {
+  validators.delete(url)
+}
+
+/**
  * GET a JSON answer the host may revalidate.
  *
  * The response is cached by nothing on this side: `no-store` is not sent, but
