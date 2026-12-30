@@ -365,6 +365,19 @@ cd "$(dirname "$0")" || exit 1
 export IMAGINE_CONFIG="$PWD/config.yaml"
 export IMAGINE_HOME="$PWD/data"
 export PATH="$PWD/runtime/node:$PWD/runtime/ffmpeg:$PATH"
+# The desktop entry names absolute paths, so it is written here, where the
+# folder really is, and again after the folder has been moved. In a quoted
+# `Exec` argument \ " ` $ take a backslash, % is doubled, and every backslash of
+# a value is itself doubled. `bash` is the program, not the script: a desktop
+# looks the program up before undoing the %%. A read-only folder just goes
+# without the entry.
+entry_program=$(printf '%s' "$PWD/Imagine.sh" | sed -e 's/[\"`$]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g')
+entry_icon=$(printf '%s' "$PWD/dist/web/icon-512.png" | sed -e 's/\\/\\\\/g')
+{
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Imagine' \
+    'Comment=A local studio for ComfyUI' "Exec=bash \"$entry_program\"" \
+    'Terminal=true' "Icon=$entry_icon"
+} 2>/dev/null > Imagine.desktop && chmod +x Imagine.desktop
 PORT=$(node -e "try{const y=require('yaml');console.log(y.parse(require('fs').readFileSync('config.yaml','utf8')).port||3090)}catch{console.log(3090)}" 2>/dev/null || echo 3090)
 # Second launch: Imagine is already running, only the page is opened. Without
 # this, double-clicking twice ended in EADDRINUSE with a stack trace.
@@ -385,15 +398,6 @@ fi
 exec "$PWD/runtime/node/node" dist/server.mjs
 SH
   chmod +x "$APP/Imagine.sh"
-  cat > "$APP/Imagine.desktop" <<DESK
-[Desktop Entry]
-Type=Application
-Name=Imagine
-Comment=A local studio for ComfyUI
-Exec=sh -c 'cd "$APP" && ./Imagine.sh'
-Terminal=true
-Icon=$APP/web/favicon-512.png
-DESK
 }
 write_windows() {
   cat > "$APP/Start Imagine.bat" <<'BAT'
