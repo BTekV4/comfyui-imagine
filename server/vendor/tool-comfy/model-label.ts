@@ -97,14 +97,3 @@ export function modelLabelOfGraph(graph: ComfyGraph): string | undefined {
   if (Object.values(graph).some(node => node.class_type === 'ImagineTextToSpeech')) names.push('Piper')
   return names.length === 0 ? undefined : names.join(' · ')
 }
-
-/**
- * The label of a model named only in the configuration (the text-to-speech
- * service), with the same public-name mapping as the graph files.
- * @param model - the configured model id.
- * @returns the label.
- */
-export function modelLabelOfName(model: string): string | undefined {
-  const trimmed = model.trim()
-  return trimmed === '' ? undefined : modelNameOfFile(trimmed)
-}
