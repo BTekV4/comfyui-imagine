@@ -19,13 +19,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
       - name: ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zip
-      - run: npm ci --no-audit --no-fund
+      - uses: ./.github/actions/prepare
+        with:
+          build: 'false'
       - name: Types
         run: npm run typecheck
       - name: Tests
@@ -43,52 +41,28 @@ jobs:
           if-no-files-found: error
 
   portable:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: linux-x64
-          # Windows joins when the tests run green there (18 assertions still
-          # use POSIX separators): 0.1.2. A package that was never started is
-          # not attached to a release.
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
       - name: ffmpeg
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then choco install ffmpeg -y --no-progress
-          else sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zip; fi
-      - run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      # The pinned archive, kept between runs: a release build must not wait on
-      # the one third-party host that went silent on 2026-11-18. The script
-      # still checks the SHA-256, so a cache entry from another pin is dropped.
-      - name: The pinned ffmpeg archive (cache)
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/imagine-runtime-cache
-          key: imagine-runtime-ffmpeg-7.0.2-abda8d77ce830914
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zip
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/ffmpeg-archive
       - name: Package
         env:
           CACHE_DIR: ${{ runner.temp }}/imagine-runtime-cache
-        run: OUT_DIR=release bash scripts/package-portable.sh ${{ matrix.target }}
+        run: OUT_DIR=release bash scripts/package-portable.sh linux-x64
       # The check that matters: the package opens and the page answers.
       - name: Boot it
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
-          python -c "import zipfile,glob;zipfile.ZipFile(glob.glob('$GITHUB_WORKSPACE/release/Imagine-*-${{ matrix.target }}.zip')[0]).extractall('.')"
-          cd Imagine-*-${{ matrix.target }}
+          python -c "import zipfile,glob;zipfile.ZipFile(glob.glob('$GITHUB_WORKSPACE/release/Imagine-*-linux-x64.zip')[0]).extractall('.')"
+          cd Imagine-*-linux-x64
           node -e "const y=require('yaml'),fs=require('fs');const c=y.parse(fs.readFileSync('config.example.yaml','utf8'));c.port=3095;fs.writeFileSync('config.yaml',y.stringify(c))"
           node dist/server.mjs > boot.log 2>&1 &
           for i in $(seq 1 40); do
@@ -98,7 +72,7 @@ jobs:
           curl -fsS http://127.0.0.1:3095/setup-status
       - uses: actions/upload-artifact@v7
         with:
-          name: portable-${{ matrix.target }}
+          name: portable-linux-x64
           path: |
             release/Imagine-*.zip
             release/Imagine-*.zip.sha256
@@ -111,26 +85,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - name: The libraries a window needs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            xvfb xauth imagemagick libnss3 libnspr4 libgbm1 libxss1 \
-            libgtk-3-0t64 libasound2t64 libcups2t64 libdrm2 libxkbcommon0 \
-            libatspi2.0-0t64 libatk-bridge2.0-0t64 libxcomposite1 libxdamage1 \
-            libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 squashfs-tools
-      - run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      - name: The pinned ffmpeg archive (cache)
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/imagine-runtime-cache
-          key: imagine-runtime-ffmpeg-7.0.2-abda8d77ce830914
+      - uses: ./.github/actions/window-libraries
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/ffmpeg-archive
       - name: The AppImage
         env:
           CACHE_DIR: ${{ runner.temp }}/imagine-runtime-cache
@@ -156,39 +113,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      - name: The installer
-        run: OUT_DIR=release bash scripts/package-electron.sh windows-x64
-      # The upgrade the check installs over this one: the same tag's tree built
-      # as the next patch version, which is what an update will be.
-      - name: The next version (for the upgrade check)
-        run: |
-          set -euo pipefail
-          NEXT=$(node -e "const v = require('./package.json').version.split('.'); v[2] = String(Number(v[2]) + 1); console.log(v.join('.'))")
-          echo "the next version for the upgrade check: $NEXT"
-          OUT_DIR="$(cygpath -u "$RUNNER_TEMP")/pkg-next" VERSION="$NEXT" bash scripts/package-electron.sh windows-x64
-      - name: Install it, run it, upgrade it, uninstall it
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installer = Get-ChildItem "$env:GITHUB_WORKSPACE\release\Imagine-*-windows-x64-setup.exe" | Select-Object -First 1
-          $next = Get-ChildItem "$env:RUNNER_TEMP\pkg-next\Imagine-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $installer) { throw 'the packaging step produced no installer' }
-          if (-not $next) { Write-Warning 'no next-version installer: the upgrade check is skipped' }
-          $upgrade = if ($next) { $next.FullName } else { '' }
-          ./scripts/check-windows.ps1 -Installer $installer.FullName -UpgradeTo $upgrade
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/windows-installer
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-windows
           path: |
-            release/Imagine-*-windows-x64-setup.exe
-            release/Imagine-*-windows-x64-setup.exe.sha256
+            ${{ runner.temp }}/pkg/Imagine-*-windows-x64-setup.exe
+            ${{ runner.temp }}/pkg/Imagine-*-windows-x64-setup.exe.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: always()

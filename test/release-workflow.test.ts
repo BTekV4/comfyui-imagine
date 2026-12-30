@@ -64,6 +64,33 @@ for (const file of ['ci.yml', 'release.yml']) {
   })
 }
 
+test('the local actions the workflows use exist, and each of their commands names its shell', () => {
+  for (const file of ['ci.yml', 'release.yml']) {
+    for (const job of Object.values(workflow(file).jobs ?? {})) {
+      for (const step of (job.steps ?? []).filter(usesLocalAction)) {
+        const path = new URL(`../${step.uses ?? ''}/action.yml`, import.meta.url)
+        const action = parse(readFileSync(path, 'utf8')) as { runs?: { using?: string; steps?: (Step & { shell?: string })[] } }
+        assert.equal(action.runs?.using, 'composite', `${step.uses ?? ''} is not a composite action`)
+        for (const inner of action.runs.steps ?? []) {
+          // GitHub refuses a composite `run` without one, and only when it runs.
+          if (inner.run !== undefined) assert.equal(typeof inner.shell, 'string', `${step.uses ?? ''}: "${inner.run}" has no shell`)
+        }
+      }
+    }
+  }
+})
+
+test('the ffmpeg cache keys carry the digests scripts/package-portable.sh pins', () => {
+  const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+  const action = read('.github/actions/ffmpeg-archive/action.yml')
+  const script = read('scripts/package-portable.sh')
+  for (const name of ['FFMPEG_LINUX_SHA256', 'FFMPEG_WIN_SHA256']) {
+    const digest = new RegExp(`^${name}=([0-9a-f]{64})$`, 'm').exec(script)?.[1]
+    assert.ok(digest, `${name} is not in the script`)
+    assert.ok(action.includes(`-${digest.slice(0, 16)}`), `no cache key carries ${name}`)
+  }
+})
+
 test('release.yml: the publish job gates the downloaded packages, then attaches only them', () => {
   const job = workflow('release.yml').jobs?.publish
   assert.ok(job?.steps, 'release.yml has no publish job')
