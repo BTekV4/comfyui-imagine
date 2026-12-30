@@ -29,7 +29,8 @@ import type { HostAccessView } from '../../../shared/host-access.ts'
 import { getJson, send } from './http.ts'
 import { readDismissedScans, rememberDismissedScan } from './dismissed-scans.ts'
 import { approveImagineSetup, uploadGalleryItem, startMusicClip, type SocialPost } from './gallery-api.ts'
-import { CHAT_DEFAULT, CHAT_OLD_DEFAULT, CHAT_MAX, CHAT_MIN, type ImagineView } from './gallery-store.ts'
+import { CHAT_MAX, clampChatWidth } from './chat-width.ts'
+import type { ImagineView } from './gallery-store.ts'
 import {
   HISTORY_PAGE, createProject, lastUsedOf, nextUntitledTitle,
 } from './imagine-projects.ts'
@@ -258,10 +259,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
    * untouched, so widening the window gives it back.
    */
   const chatCap = narrow ? CHAT_NARROW_MAX : CHAT_MAX
-  // Grok starts its chat at 400px (atlas-chat-width); 360 was this studio's old default.
-  const liveChatWidth = Number.isFinite(storedChatWidth) && storedChatWidth !== CHAT_OLD_DEFAULT
-    ? Math.min(chatCap, Math.max(CHAT_MIN, storedChatWidth))
-    : Math.min(chatCap, CHAT_DEFAULT)
+  const liveChatWidth = clampChatWidth(storedChatWidth, chatCap)
   /*
    * While the edge is dragged the width goes straight into the CSS variable
    * of the boxes that carry it (the studio and the bar above it), rounded and
@@ -269,7 +267,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
    */
   const chat = useWidthDrag(
     (width) => {
-      const shown = `${String(Math.min(chatCap, Math.max(CHAT_MIN, Math.round(width))))}px`
+      const shown = `${String(clampChatWidth(width, chatCap))}px`
       for (const node of pageRef.current?.querySelectorAll<HTMLElement>('[data-imagine-chat-w]') ?? []) {
         node.style.setProperty('--imagine-chat-w', shown)
       }
@@ -742,11 +740,11 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
   /** Give up on a reading that is not coming back. */
   const onStopReading = useEvent(() => { readingRef.current?.abort() })
   /*
-   * Clamped to the same cap the column is rendered at, or the handle stops
-   * following the pointer: on a narrow window the store would keep taking
-   * wider numbers while the box stayed at CHAT_NARROW_MAX.
+   * Only on a wide window: a narrow one has a single width (CHAT_NARROW_MAX,
+   * under CHAT_MIN), and a drag there moved nothing on screen but replaced the
+   * width chosen for the wide one. The stylesheet hides the handle there too.
    */
-  const onChatResize = useEvent((event: WidthDragStart) => { chat.start(event, liveChatWidth, width => Math.min(chatCap, width)) })
+  const onChatResize = useEvent((event: WidthDragStart) => { if (!narrow) chat.start(event, liveChatWidth) })
   // A click on the rail leaves the full-screen viewer and still does what it
   // was aimed at, so the viewer never hides the page it opened.
   const onLogout = useEvent(() => {

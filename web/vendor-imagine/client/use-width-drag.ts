@@ -55,22 +55,21 @@ function dragWidth(
  * @param apply - shows a width while the drag is on, without a render.
  * @param commit - stores the final width.
  * @returns the handler that starts a drag from the width the column is drawn
- * at. `limit` clamps every width the drag produces, on screen and in the
- * store alike.
+ * at.
  */
 export function useWidthDrag(apply: (width: number) => void, commit: (width: number) => void): {
-  readonly start: (event: WidthDragStart, from: number, limit?: (width: number) => number) => void
+  readonly start: (event: WidthDragStart, from: number) => void
 } {
   /** The drag in progress, so an unmount mid-drag takes its listeners off. */
   const detachRef = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => { detachRef.current?.() }, [])
-  const start = (event: WidthDragStart, from: number, limit: (width: number) => number = width => width): void => {
+  const start = (event: WidthDragStart, from: number): void => {
     detachRef.current?.()
     detachRef.current = dragWidth(
       event,
       from,
-      (width) => { apply(limit(width)) },
-      (width) => { detachRef.current = undefined; commit(limit(width)) },
+      apply,
+      (width) => { detachRef.current = undefined; commit(width) },
     )
   }
   return { start }
