@@ -183,6 +183,7 @@ export async function createHostSettings(options: {
       take('resumeSweep', value => typeof value === 'boolean')
       take('requireLogin', value => typeof value === 'boolean')
       take('autoSetup', value => typeof value === 'boolean')
+      take('trashComfyCopies', value => typeof value === 'boolean')
       take('agentChat', isAgentChatMode)
       take('agentMaxSteps', value => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 40)
       take('agentMaxJobs', value => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 40)

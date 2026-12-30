@@ -723,6 +723,8 @@ export const en = {
   "imagine.host.setupTitle": "ComfyUI setup",
   "imagine.host.autoSetup": "Install automatically",
   "imagine.host.autoSetupHelp": "When a request needs node packs or models ComfyUI does not have, install them without asking (comfyui-imagine pack). Off: the chat asks first.",
+  "imagine.host.trashCopies": "Trash ComfyUI's copy too",
+  "imagine.host.trashCopiesHelp": "Moving a file to the Trash also takes it out of ComfyUI's output folder (and of the cloud, when that folder is synced). Restoring it puts it back. Needs the comfyui-imagine pack; applies to files generated from now on.",
   "imagine.host.hfToken": "Hugging Face token",
   "imagine.host.hfTokenSet": "set — leave empty to keep it",
   "imagine.host.hfTokenNone": "only for models that need an account",

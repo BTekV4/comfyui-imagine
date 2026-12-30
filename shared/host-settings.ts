@@ -90,6 +90,11 @@ export interface HostSettingsValues {
    */
   readonly autoSetup: boolean
   /**
+   * Moving a file to the Trash also takes ComfyUI's own copy out of its output
+   * folder (comfyui-imagine pack); restoring the file puts it back.
+   */
+  readonly trashComfyCopies: boolean
+  /**
    * Which lane reads a written line: the agent when the model calls tools
    * (`auto`), the classic one-call reading (`off`), or the agent whatever the
    * model declares (`on`). See `docs/agent-chat.md`.

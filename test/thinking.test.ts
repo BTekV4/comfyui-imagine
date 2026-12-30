@@ -133,6 +133,7 @@ function baseSettings(): HostSettingsValues {
     requireLogin: false,
     hfToken: '',
     autoSetup: false,
+    trashComfyCopies: false,
     agentChat: 'auto',
     agentMaxSteps: 8,
     agentMaxJobs: 6,

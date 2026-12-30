@@ -185,6 +185,7 @@ const settings = await createHostSettings({
     requireLogin: false,
     hfToken: '',
     autoSetup: false,
+    trashComfyCopies: false,
     agentChat: 'auto',
     agentMaxSteps: AGENT_LIMITS_DEFAULT.maxSteps,
     agentMaxJobs: AGENT_LIMITS_DEFAULT.maxJobs,
@@ -293,6 +294,7 @@ const ctx: ImagineHost = {
 const { outputDir } = toolComfy.apply(ctx, toolComfy.Config(config.toolComfy), {
   // Read when the sweep would run, so the settings page's switch counts.
   resumeSweep: () => now().resumeSweep,
+  trashComfyCopies: () => now().trashComfyCopies,
   exampleWorkflows,
   agent: {
     mode: (): AgentChatMode => now().agentChat,

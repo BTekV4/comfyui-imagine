@@ -25,11 +25,13 @@ import { extname, join } from 'node:path'
 import type { ImagineHost } from '../../src/host.ts'
 import { message } from '../../src/messages.ts'
 import { ComfyError, newMetaBatchId, type ComfyGraph } from '../comfyui/index.ts'
+import type { ComfyMediaRef } from '../comfyui/types.ts'
 import { imageInputNode, promptNode, seedNode, sizeNode, videoInputNode } from '../comfyui/graph.ts'
 import { dataPath } from '../home-paths/index.ts'
 import { programDirFrom } from '../../src/boot-env.ts'
 import { list, number, object, string, type Check } from '../../src/config-schema.ts'
 import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, kindOf, pixelsOfVideoBytes } from './gallery.ts'
+import { configureComfyCopies, learnCopies } from './comfy-copies.ts'
 import { closeJobStore, dropSavedJobs, resumeQueuedJobs, resumeUnfinishedStories } from './imagine-jobs.ts'
 import type { RegionEdges } from './region-mask.ts'
 import type { ImagineQuality, ImagineSpeed, MediaKind } from '../../../shared/imagine-types.ts'
@@ -1199,6 +1201,7 @@ export async function runWorkflow(
   const run = await ctx.comfy.run(graph, { signal, onPrompt, onRestart, timeoutMs })
   await mkdir(outputDir, { recursive: true })
   const files: ComfyProducedFile[] = []
+  const produced: { path: string; ref: ComfyMediaRef }[] = []
   let index = 0
   for (const media of run.media) {
     const ext = (media.format ?? media.filename.split('.').pop() ?? 'bin').toLowerCase()
@@ -1218,7 +1221,9 @@ export async function runWorkflow(
     index += 1
     const kind = IMAGE_EXTENSIONS.has(ext) ? 'image' : kindOf(target) ?? (AUDIO_EXTENSIONS.has(ext) ? 'audio' : 'video')
     files.push({ path: target, kind })
+    produced.push({ path: target, ref: media })
   }
+  await learnCopies(ctx.comfy, run.promptId, produced)
   return { files, promptId: run.promptId }
 }
 
@@ -1242,6 +1247,8 @@ interface ApplyOptions {
    * may resume work and drop orphans against a given ComfyUI.
    */
   readonly resumeSweep?: () => boolean
+  /** Whether the Trash also takes ComfyUI's own copies (`comfy-copies.ts`). */
+  readonly trashComfyCopies?: () => boolean
   /**
    * The workflow entries of `config.example.yaml`, when the file ships beside
    * the app: the defaults of the included graphs, and the keys an old config
@@ -1413,6 +1420,7 @@ export function apply(ctx: ImagineHost, config: Config, host: ApplyOptions = {})
     path: '/comfy-trash',
     handler: trashHandler(outputDir),
   })
+  ctx.effect(() => configureComfyCopies(ctx.comfy, () => host.trashComfyCopies?.() === true), 'tool-comfy: ComfyUI copies')
   ctx.effect(() => startTrashCleanup(outputDir), 'tool-comfy: trash cleanup')
   ctx.webServer.register({
     kind: 'prefix',

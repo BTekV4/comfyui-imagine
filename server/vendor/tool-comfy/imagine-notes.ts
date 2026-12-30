@@ -17,6 +17,7 @@
 
 import { readFile, unlink } from 'node:fs/promises'
 import { serialized, writeFileAtomic } from '../atomic-write/index.ts'
+import { copiesOf, takeCopies, type ComfyCopy } from './comfy-copies.ts'
 import { producedFilePath } from './written-prompts.ts'
 import type { HostEdit, ImagineAction } from '../../../shared/imagine-types.ts'
 
@@ -77,6 +78,8 @@ export interface ImagineFileNote {
   readonly origin?: ImagineFileOrigin
   /** What a vision model saw in it, in the user's language. */
   readonly sight?: string
+  /** What ComfyUI kept of it in its own output folder (`comfy-copies.ts`). */
+  readonly copies?: readonly ComfyCopy[]
 }
 
 /** Longest description kept: past this it is a story, not a caption. */
@@ -159,7 +162,8 @@ export async function recallNotes(names: readonly string[]): Promise<ReadonlyMap
  * @param origin - the run that produced it.
  */
 export async function rememberOrigin(name: string, origin: ImagineFileOrigin): Promise<void> {
-  await amend(name, note => ({ ...note, origin }))
+  const copies = takeCopies(name)
+  await amend(name, note => ({ ...note, origin, ...copies === undefined ? {} : { copies } }))
 }
 
 /**
@@ -243,9 +247,11 @@ function noteOf(value: unknown): ImagineFileNote | undefined {
   const origin = originOf(record.origin)
   const sight = typeof record.sight === 'string' && record.sight.trim().length > 0 ? record.sight : undefined
   if (origin === undefined && sight === undefined) return undefined
+  const copies = copiesOf(record.copies)
   return {
     ...origin === undefined ? {} : { origin },
     ...sight === undefined ? {} : { sight },
+    ...copies.length === 0 ? {} : { copies },
   }
 }
 

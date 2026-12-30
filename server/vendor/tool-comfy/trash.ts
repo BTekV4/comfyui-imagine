@@ -36,6 +36,7 @@ import { HttpError, allowOnly, notAllowed, readObject, restOf, sendJson } from '
 import { message } from '../../src/messages.ts'
 import { forgetGalleryListing, kindOf, safeBasename } from './gallery.ts'
 import { captureNoteRaw, forgetNote, restoreNoteRaw } from './imagine-notes.ts'
+import { holdCopies, settleCopies } from './comfy-copies.ts'
 import { forgetEditState } from './edit-state.ts'
 import { forgetSeen } from './imagine-sight.ts'
 import { forgetSegments } from './segments.ts'
@@ -541,6 +542,7 @@ export async function trashGalleryItem(
       // The pending entry is already durable and the next read finalizes it.
     }
     await finishTrashMetadata(outputDir, safe)
+    holdCopies(id, noteRaw)
     return { trashed: true, id, name: safe }
   })
 }
@@ -638,6 +640,7 @@ export async function restoreTrashEntries(
         continue
       }
       await finishRestoreMetadata(outputDir, restoring, restoredName)
+      settleCopies(id, entry.noteRaw, 'restore')
       entries.splice(index, 1)
       await writeRegistry(dirs, entries).catch(() => undefined)
       changed = true
@@ -667,6 +670,7 @@ async function deleteEntryLocked(
       if (!isMissing(error)) return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   }
+  settleCopies(entry.id, entry.noteRaw, 'purge')
   const stamp = thumbStampOf(entry.size, entry.mtime)
   await forgetThumbsForStamp(entry.name, stamp).catch(() => undefined)
   // Only when no newer file took the name: its note/prompt/position are its own.

@@ -32,6 +32,16 @@ versions follow [semantic versioning](https://semver.org/).
   reported instead of started again. It follows the existing switch in
   Settings, now «Resume interrupted work» (`IMAGINE_RESUME_SWEEP=1`), which
   still also continues music videos.
+- **The Trash can take ComfyUI's copy too.** ComfyUI keeps its own copy of
+  every generation in its output folder. With «Trash ComfyUI's copy too»
+  (Settings, off by default) a file moved to the Trash leaves that folder as
+  well — also the pictures a graph saved without reporting them — comes back
+  when it is restored and is removed when it is deleted for good. A ComfyUI
+  that is off is asked again until it answers. Needs the comfyui-imagine pack
+  updated, and applies to files generated from this version on.
+- **MCP: Trash and clip tools.** `imagine_trash`, `imagine_trash_files` and
+  `imagine_restore`; `imagine_trim_video`, `imagine_merge_videos` and
+  `imagine_extract_frame`.
 
 ### Fixed
 

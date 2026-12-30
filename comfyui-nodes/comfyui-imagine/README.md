@@ -91,3 +91,12 @@ LFS object id is the SHA-256). `treeSha256` is the SHA-256 of the archive's
 files listed as `path\0sha256\n`, sorted by path, with the archive's top folder
 left out. Prefer official repos (Comfy-Org and the model's authors), registry
 packs over GitHub ones, and packs with no extra dependencies.
+
+## Outputs
+
+ComfyUI keeps its own copy of what Imagine generated in its output folder. With
+«Trash ComfyUI's copy too» on in Imagine's settings, `/imagine/outputs/*`
+(`outputs.py`) moves that copy to `<user folder>/imagine-held/` when the file
+goes to Imagine's Trash, puts it back when it is restored, and removes it when
+it is deleted for good or after 31 days. Only media files inside the output
+folder are touched, and only while their size and date are the ones the run left.

@@ -1319,6 +1319,8 @@
   "imagine.host.setupTitle": "Installazione su ComfyUI",
   "imagine.host.autoSetup": "Installa automaticamente",
   "imagine.host.autoSetupHelp": "Se una richiesta ha bisogno di nodi o modelli che ComfyUI non ha, li installa senza chiedere (pacchetto comfyui-imagine). Spento: prima chiede in chat.",
+  "imagine.host.trashCopies": "Cestina anche la copia di ComfyUI",
+  "imagine.host.trashCopiesHelp": "Spostando un file nel cestino lo toglie anche dalla cartella di uscita di ComfyUI (e dal cloud, se la cartella è sincronizzata). Ripristinandolo torna al suo posto. Serve il pacchetto comfyui-imagine; vale per i file generati da ora in poi.",
   "imagine.host.hfToken": "Chiave Hugging Face",
   "imagine.host.hfTokenSet": "impostata — lascia vuoto per tenerla",
   "imagine.host.hfTokenNone": "serve solo per i modelli che richiedono un account",

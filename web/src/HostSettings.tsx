@@ -588,7 +588,7 @@ function AccessSections({ host: { draft, value, set, load, setStatus }, view }: 
     }
   }
 
-  const toggle = (label: string, hint: string, key: 'resumeSweep' | 'requireLogin' | 'autoSetup') => (
+  const toggle = (label: string, hint: string, key: 'resumeSweep' | 'requireLogin' | 'autoSetup' | 'trashComfyCopies') => (
     <label className={own.toggleRow}>
       <input
         type="checkbox"
@@ -649,6 +649,7 @@ function AccessSections({ host: { draft, value, set, load, setStatus }, view }: 
       <section className={css.section}>
         <h3 className={css.sectionTitle}>{translate('imagine.host.setupTitle')}</h3>
         {toggle(translate('imagine.host.autoSetup'), translate('imagine.host.autoSetupHelp'), 'autoSetup')}
+        {toggle(translate('imagine.host.trashCopies'), translate('imagine.host.trashCopiesHelp'), 'trashComfyCopies')}
         <label className={own.row}>
           <span className={own.label}>{translate('imagine.host.hfToken')}</span>
           <input

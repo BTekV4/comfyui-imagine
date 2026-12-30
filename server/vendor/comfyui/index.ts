@@ -629,6 +629,26 @@ export class ComfyUi {
   }
 
   /**
+   * One call to the comfyui-imagine pack's routes on what runs saved
+   * (`/imagine/outputs/<route>`).
+   * @param route - `made`, `hold`, `restore` or `purge`.
+   * @param body - the JSON body.
+   * @param signal - caller cancellation.
+   * @returns the parsed answer, or undefined when this ComfyUI's pack does not
+   *   have the route (an older pack, or none).
+   * @throws {ComfyError} `COMFY_WAIT_FAILED` when the pack refuses.
+   */
+  async outputsCall(route: 'made' | 'hold' | 'restore' | 'purge', body: unknown, signal?: AbortSignal): Promise<unknown> {
+    const response = await this.request(`/imagine/outputs/${route}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    }, signal)
+    if (response.ok) return await this.json(response, 'COMFY_WAIT_FAILED')
+    await response.body?.cancel().catch(() => {})
+    if (response.status === 404 || response.status === 405) return undefined
+    throw new ComfyError(`ComfyUI outputs/${route}: HTTP ${String(response.status)}`, 'COMFY_WAIT_FAILED')
+  }
+
+  /**
    * The live progress snapshot for one prompt id, when preview tracking is
    * enabled and the prompt is still being tracked.
    * @param promptId - the prompt id returned by `submit`.
