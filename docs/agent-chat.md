@@ -39,8 +39,9 @@ a model that does not call tools.
 - A tool argument is validated, not rewritten. Measures, durations, the closed
   lists of workflows and "the prompt is the user's words" become checks that
   refuse with a reason the model can correct, never a server-side restyle.
-- The classic lane (`/comfy-imagine/chat`) keeps working exactly as it does
-  today, with its own tests, so switching back is a settings change.
+- The classic lane (`readImagineChat`) keeps working, with its own tests, so
+  switching back is a settings change. It has no route of its own any more:
+  `/comfy-imagine/agent` answers for both lanes.
 
 ## Shape
 
@@ -78,7 +79,7 @@ Why the loop lives on the server:
 | `server/vendor/tool-comfy/agent-tools.ts` | The tool catalogue: JSON schema, argument checks, executor per tool. |
 | `server/vendor/tool-comfy/agent-prompt.ts` | The system instruction: who the studio is, how a prompt is written, what the tools do not do. Thin, not a schema manual. |
 | `server/src/llm.ts` | Tool calling on the OpenAI-compatible client (see below). |
-| `server/vendor/tool-comfy/imagine-routes.ts` | `POST /comfy-imagine/agent` and the confirm route, reusing the SSE keep-alive and the abort wiring of the classic stream. |
+| `server/vendor/tool-comfy/imagine-routes.ts` | `POST /comfy-imagine/agent`, which also carries the confirmations, with the SSE keep-alive and the abort wiring. |
 | `web/vendor-imagine/client/use-runner.ts`, `ChatColumn.tsx`, `reading-trace.ts` | Submit to the agent when it is on, render tool steps, streamed reply, the confirmation card, stop. |
 
 ### Tool calling in the model client
@@ -298,7 +299,9 @@ setting: the composer's chip still names one model and every pass uses it.
 it; `off` = classic always; `on` = agent whatever the route declares. A route
 with neither a declaration nor a successful probe sends the line to the
 classic lane, and the answer says so (`skipped: "no-tools"`), instead of
-pretending to be an agent.
+pretending to be an agent. A probe the model answered is remembered for the
+life of the process; one that failed or timed out is asked again after two
+minutes.
 
 Vision does not depend on the chat model: `look` uses the configured vision
 route, as every sight pass does today. A chat model without image input still
@@ -333,7 +336,7 @@ eight. Agent mode:
 | Memory and cost | A full conversation plus files on every step | Character budget, digest instead of file lists repeated, cheap default model, step ceiling |
 | Host edits behind a plugin | The eraser is the IOPaint plugin's route; the agent runs in the server | The mask is built server-side (the mask code of `mcp/masks.ts` moves to `shared/`), and the plugin route is called over loopback, which skips the login check (`auth.ts`) |
 | Privacy | A "look" sends the file to the cloud model, as today's sights do | Same route and same setting as today; the agent adds no new data destination |
-| The classic lane | It must not regress while the agent is built | It keeps its route, its tests (`imagine-chat.test.ts`) and its fallback; the switch is the only new entry point |
+| The classic lane | It must not regress while the agent is built | It keeps its tests (`imagine-chat.test.ts`) and its place as the fallback; the switch chooses it |
 | Phase parity | With the switch on, an action that has no tool yet would be lost | F1 answers "not in this version yet" instead of inventing; F2 closes the gap with `run_action`, and the switch is the user's to turn off meanwhile |
 
 ## Phases
