@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { arrangeCanvas, canvasOrder, layoutCanvas, liveJobOrder } from '../web/vendor-imagine/client/canvas-layout.ts'
+import { arrangeCanvas, canvasOrder, layoutCanvas, liveJobOrder, moveTiles } from '../web/vendor-imagine/client/canvas-layout.ts'
 
 const COLUMN = 260
 const GAP = 12
@@ -310,4 +310,12 @@ test('seeded random rows keep saved tiles still, never overlap and continue the 
     })
     assert.ok(pendingIds.length >= 1)
   }
+})
+
+test('a selection moves together, and the tiles that stay are the same objects', () => {
+  const board = ['a', 'b', 'c'].map((id, index) => ({ id, x: index * PITCH, y: 0, w: COLUMN, h: COLUMN }))
+  const starts = new Map([['a', { x: 0, y: 0 }], ['c', { x: 2 * PITCH, y: 0 }], ['gone', { x: 5, y: 5 }]])
+  const moved = moveTiles(board, starts, 10, -4)
+  assert.deepEqual(moved.map(rect => [rect.x, rect.y]), [[10, -4], [PITCH, 0], [2 * PITCH + 10, -4]])
+  assert.equal(moved[1], board[1])
 })
