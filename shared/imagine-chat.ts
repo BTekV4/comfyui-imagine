@@ -1,5 +1,5 @@
 /**
- * The written lane (POST /comfy-imagine/chat) and the workflow changes it can
+ * The written lane (POST /comfy-imagine/agent) and the workflow changes it can
  * offer (POST /comfy-imagine/workflows…): what the page sends back and forth
  * with the server's reader. Types only, read by both sides.
  *
@@ -277,7 +277,7 @@ export interface ImagineChatWorking {
 }
 
 /**
- * What the page sends with one written line (POST /comfy-imagine/chat).
+ * What the page sends with one written line (POST /comfy-imagine/agent).
  *
  * The server reads the same body and adds what only the host knows (the
  * language from the header, the installed voices, the files' notes and

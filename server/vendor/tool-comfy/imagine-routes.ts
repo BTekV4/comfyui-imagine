@@ -14,7 +14,7 @@ import { allowOnly, languageOf, notAllowed, readObject, restOf, sendJson, writeJ
 import { expandTemplate, TEMPLATES, templateById, templateProblems } from '../../../shared/imagine-templates.ts'
 import { kindOf, safeBasename } from './gallery.ts'
 import { isPlainObject } from './guards.ts'
-import { readImagineChat, type ImagineChatRequest, type WorkflowInventory } from './imagine-chat.ts'
+import type { WorkflowInventory } from './imagine-chat.ts'
 import { readAgentChat, type AgentSurface, type AgentTurnDeps } from './agent-loop.ts'
 import { AGENT_LIMITS_DEFAULT, type AgentChatAnswer, type AgentChatAsk, type AgentModelCapable } from '../../../shared/agent-chat.ts'
 import { cancelImagineJob, getImagineJob, listImagineJobs, pruneOldJobs, type ImagineJob } from './imagine-jobs.ts'
@@ -359,44 +359,6 @@ const titleRoute: Route = async (req, res, { ctx }) => {
 }
 
 /**
- * The studio's written lane. It reads a line and answers with the runs it
- * asks for; the client starts them, so a misreading here can be corrected by
- * the next sentence instead of costing GPU time.
- */
-const chatRoute: Route = async (req, res, { ctx, inventory, workflows, outputDir }) => {
-  if (!allowOnly(req, res, 'POST')) return
-  let asked = await readObject<ImagineChatRequest>(req, CHAT_BODY_BYTES)
-  // The language comes from the header the client sends on every call: the
-  // request body must not carry it.
-  asked = { ...asked, language: languageOf(req) }
-  if (typeof asked.text !== 'string' || asked.text.trim().length === 0) {
-    sendJson(res, 400, { error: message('request.textRequired') })
-    return
-  }
-  /*
-   * The voices are the host's to know: they are the models installed on
-   * the ComfyUI box. Without the list the reader answers "certo, con la
-   * voce di Mariah Carey" and the run quietly uses the workflow's own.
-   */
-  if (workflows.changeVoice?.voices !== undefined) {
-    asked = { ...asked, voices: workflows.changeVoice.voices }
-  }
-  /*
-   * `stream: true` asks for the same answer with the steps that produced
-   * it, as they happen: the studio's chat is one call and not an agent
-   * turn, so without this the column can only show a spinner between the
-   * line and the runs — twelve seconds of reading and a reading that had
-   * already failed looked the same. The JSON form stays for every caller
-   * that does not ask.
-   */
-  if ((asked as { stream?: unknown }).stream === true) {
-    await streamImagineChat(ctx, res, asked, inventory, outputDir)
-    return
-  }
-  sendJson(res, 200, await readImagineChat(ctx, asked, inventory, outputDir))
-}
-
-/**
  * The agent lane: the line read by a model that calls tools, or the classic
  * reading when the switch (or the model) says no.
  *
@@ -466,8 +428,8 @@ const CLASSIC_ONLY: AgentSurface = {
 }
 
 /**
- * The agent's answer as server-sent events, like the classic reading: a step
- * per frame as it happens, then one `done` frame with the whole answer.
+ * The answer as server-sent events, whichever lane read the line: a step per
+ * frame as it happens, then one `done` frame with the whole answer.
  * @param res - the open response; this function ends it.
  * @param deps - the turn.
  * @returns nothing; a failure of the plumbing is sent as an answer, not as a
@@ -478,6 +440,9 @@ async function streamAgentChat(res: ServerResponse, deps: AgentTurnDeps): Promis
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-store',
     connection: 'keep-alive',
+    // Nginx sits in front of this deployment and buffers by default, which
+    // holds every step until the answer arrives — the exact thing the stream
+    // exists to avoid.
     'x-accel-buffering': 'no',
   })
   const send = (frame: unknown): void => {
@@ -669,7 +634,6 @@ const ROUTES: Readonly<Record<string, Route>> = {
   clip: clipRoute,
   sight: sightRoute,
   title: titleRoute,
-  chat: chatRoute,
   agent: agentRoute,
   templates: templatesRoute,
   template: templateRoute,
@@ -895,66 +859,6 @@ const SMALL_BODY_BYTES = 1024 * 1024
  * working. An SSE comment is ignored by the client and counts as traffic.
  */
 const CHAT_KEEPALIVE_MS = 15_000
-
-/**
- * Read one line with the steps sent as they happen, as server-sent events.
- *
- * One `data:` frame per event, and a last one carrying the finished answer in
- * exactly the shape the JSON route returns — the client reads the same reply
- * either way, and a browser that cannot keep the stream open loses the
- * thinking, never the answer.
- * @param ctx - plugin context, carrying the models the reading uses.
- * @param res - the open response; this function ends it.
- * @param asked - the line and the state it was written in.
- * @param inventory - the workflows this deployment loaded.
- * @param outputDir - where the staged stills live, for the vision pass.
- * @returns nothing; failures are sent as the answer, not as a status code.
- */
-async function streamImagineChat(
-  ctx: ImagineHost,
-  res: ServerResponse,
-  asked: ImagineChatRequest,
-  inventory: WorkflowInventory,
-  outputDir: string,
-): Promise<void> {
-  res.writeHead(200, {
-    'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-store',
-    connection: 'keep-alive',
-    // Nginx sits in front of this deployment and buffers by default, which
-    // holds every step until the answer arrives — the exact thing the stream
-    // exists to avoid.
-    'x-accel-buffering': 'no',
-  })
-  const send = (frame: unknown): void => {
-    if (!res.writableEnded) res.write(`data: ${JSON.stringify(frame)}\n\n`)
-  }
-  // The stop button closes the stream: the model call ends with it instead of
-  // thinking on, for nobody, until the ceiling.
-  const stopped = new AbortController()
-  res.on('close', () => { if (!res.writableEnded) stopped.abort() })
-  const beat = setInterval(() => { if (!res.writableEnded) res.write(': keep-alive\n\n') }, CHAT_KEEPALIVE_MS)
-  beat.unref()
-  try {
-    const answer = await readImagineChat(ctx, asked, inventory, outputDir, (event) => { send(event) }, stopped.signal)
-    send({ kind: 'done', answer })
-  } catch (error: unknown) {
-    // The reading itself never throws; anything here is the plumbing, and the
-    // chat still has to end up with a line rather than an open socket.
-    send({
-      kind: 'done',
-      answer: {
-        reply: error instanceof Error ? error.message : message('chat.readFailed'),
-        intents: [],
-        read: false,
-        failed: true,
-      },
-    })
-  } finally {
-    clearInterval(beat)
-  }
-  res.end()
-}
 
 /** The configuration layers the entry booted with, for the settings page. */
 export interface ImagineSettingsSurface {
