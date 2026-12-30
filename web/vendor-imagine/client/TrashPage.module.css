@@ -189,5 +189,6 @@
   .bar { flex-wrap: wrap; gap: 8px; padding: 10px 10px 11px; }
   .selectAll { display: none; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); padding: 4px 10px 40px; }
-  .chip { padding: 0 12px; font-size: 13px; }
+  /* Named with the bar: another page's stylesheet can bring barChip in again after this one. */
+  .bar .chip { padding: 0 12px; font-size: 13px; }
 }
