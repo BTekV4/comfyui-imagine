@@ -4,18 +4,32 @@
  * - `GET /api/segments?name=<photo>`: where the photo's analysis stands.
  * - `POST /api/segments` `{ name, again? }`: start it (or start it over with
  *   `again`); answers at once, the page asks the state until it is ready.
- * - `GET /api/segments/file/<photo>/<file>`: a mask or a cut-out.
+ * - `GET /api/segments/file/<photo>/<file>`: a mask or a cut-out; `?thumb`
+ *   answers the cut-out's small copy.
  * - `GET /api/segments/zip?name=<photo>`: every cut-out, as one ZIP («Download all»).
  * @module segments-route
  */
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { rmWithRetry } from '../vendor/retry-fs/index.ts'
 import { isSegmentFile, segmentsDir, segmentsStatus, startSegments, storedSegments } from '../vendor/tool-comfy/segments.ts'
+import { cutOf, cutThumbOf } from '../vendor/tool-comfy/segment-cuts.ts'
 import { streamMediaZip } from '../vendor/tool-comfy/media-zip.ts'
 import { segmentZipNames } from '../../shared/imagine-segments.ts'
 import { message } from './messages.ts'
 import { galleryName, methods, readObject, restOf, sendJson } from './route-kit.ts'
 import type { ImagineHost, WebRoute } from './host.ts'
+
+/** Run a task with a scratch folder of its own, removed when it ends. */
+async function withScratch<T>(task: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), 'imagine-cuts-'))
+  try {
+    return await task(dir)
+  } finally {
+    await rmWithRetry(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
 
 export function createSegmentsRoutes(ctx: ImagineHost, outputDir: string): WebRoute[] {
   const photoOf = (value: unknown): string | undefined => galleryName(value, 'image')
@@ -46,9 +60,14 @@ export function createSegmentsRoutes(ctx: ImagineHost, outputDir: string): WebRo
           const index = photo === undefined ? undefined : await storedSegments(photo)
           if (photo === undefined || index === undefined) { sendJson(res, 404, { error: message('segments.fileMissing') }); return }
           const parts = index.segments.filter(segment => isSegmentFile(segment.cut))
-          await streamMediaZip(segmentsDir(photo), parts.map(segment => segment.cut), res, new Date(), {
-            entries: segmentZipNames(parts.map(segment => segment.label)),
-            filename: 'segments.zip',
+          const byCut = new Map(parts.map(segment => [segment.cut, segment]))
+          await withScratch(async (scratch) => {
+            await streamMediaZip(segmentsDir(photo), [...byCut.keys()], res, new Date(), {
+              entries: segmentZipNames([...byCut.values()].map(segment => segment.label)),
+              filename: 'segments.zip',
+              // One at a time, as the archive reaches it: a photo has dozens.
+              fileOf: async cut => await cutOf(outputDir, photo, byCut.get(cut)!, join(scratch, 'cut.png')),
+            })
           })
         },
       }),
@@ -65,14 +84,20 @@ export function createSegmentsRoutes(ctx: ImagineHost, outputDir: string): WebRo
             sendJson(res, 404, { error: message('segments.fileMissing') })
             return
           }
+          const small = new URL(req.url ?? '/', 'http://x').searchParams.has('thumb')
           let bytes: Buffer
           try {
-            bytes = await readFile(join(segmentsDir(photo!), file))
+            const segment = (await storedSegments(photo!))?.segments.find(item => item.cut === file)
+            bytes = segment === undefined
+              ? await readFile(join(segmentsDir(photo!), file))
+              : small
+                ? await readFile(await cutThumbOf(outputDir, photo!, segment))
+                : await withScratch(async scratch => await readFile(await cutOf(outputDir, photo!, segment, join(scratch, 'cut.png'))))
           } catch {
             sendJson(res, 404, { error: message('segments.fileMissing') })
             return
           }
-          res.writeHead(200, { 'content-type': 'image/png', 'content-length': bytes.length, 'cache-control': 'private, max-age=86400' })
+          res.writeHead(200, { 'content-type': bytes.subarray(0, 4).toString('latin1') === 'RIFF' ? 'image/webp' : 'image/png', 'content-length': bytes.length, 'cache-control': 'private, max-age=86400' })
           res.end(req.method === 'HEAD' ? undefined : bytes)
         },
       }),

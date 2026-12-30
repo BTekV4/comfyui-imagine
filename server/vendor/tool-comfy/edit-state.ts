@@ -15,6 +15,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { rmWithRetry } from '../retry-fs/index.ts'
 import { serialized, writeFileAtomic } from '../atomic-write/index.ts'
 import { producedFilePath } from './written-prompts.ts'
 import type { EditSpec, PreserveItem } from './edit-spec.ts'
@@ -105,6 +106,12 @@ function specOf(value: unknown): EditSpec | undefined {
     preserve,
     intensity: record['intensity'] === 'one-step' ? 'one-step' : 'as-asked',
   }
+}
+
+/** Drop a picture's edit state: its file is gone for good. */
+export async function forgetEditState(name: string): Promise<void> {
+  const path = statePath(name)
+  if (path !== undefined) await rmWithRetry(path, { force: true })
 }
 
 /** Read a picture's edit state. */

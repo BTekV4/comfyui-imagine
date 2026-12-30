@@ -36,7 +36,9 @@ import { HttpError, allowOnly, notAllowed, readObject, restOf, sendJson } from '
 import { message } from '../../src/messages.ts'
 import { forgetGalleryListing, kindOf, safeBasename } from './gallery.ts'
 import { captureNoteRaw, forgetNote, restoreNoteRaw } from './imagine-notes.ts'
+import { forgetEditState } from './edit-state.ts'
 import { forgetSeen } from './imagine-sight.ts'
+import { forgetSegments } from './segments.ts'
 import { forgetPlacedItem, restoreTrashedItem, trashOriginOf } from './imagine-store.ts'
 import { carryThumbs, forgetThumbsForStamp, thumbnailOf, thumbStampOf, thumbWidthFor } from './media-thumbs.ts'
 import { forgetWrittenPrompt, recallWrittenPrompt, rememberWrittenPrompt } from './written-prompts.ts'
@@ -673,6 +675,9 @@ async function deleteEntryLocked(
     await Promise.all([
       forgetNote(entry.name),
       forgetWrittenPrompt(entry.name),
+      // Kept while the file could still come back: an analysis costs minutes.
+      forgetSegments(entry.name).catch(() => undefined),
+      forgetEditState(entry.name).catch(() => undefined),
     ])
     forgetSeen(entry.name)
   }
@@ -856,32 +861,12 @@ export async function purgeExpiredTrash(
         continue
       }
       if (entry.state === 'trashed') {
-        const dest = storedPath(dirsReady.files, entry.storedName)
-        if (dest === undefined || await fileKind(dest) === 'unsafe') {
+        const outcome = await deleteEntryLocked(outputDir, dirsReady, entry)
+        if (!outcome.ok) {
           skipped += 1
           kept.push(entry)
           continue
         }
-        const kind = await fileKind(dest)
-        if (kind === 'file') {
-          try {
-            await unlinkWithRetry(dest)
-          } catch (error: unknown) {
-            if (!isMissing(error)) {
-              skipped += 1
-              kept.push(entry)
-              continue
-            }
-          }
-        }
-        const stamp = thumbStampOf(entry.size, entry.mtime)
-        await forgetThumbsForStamp(entry.name, stamp).catch(() => undefined)
-        const original = sourcePath(outputDir, entry.name)
-        if (original !== undefined && await fileKind(original) === 'missing') {
-          await Promise.all([forgetNote(entry.name), forgetWrittenPrompt(entry.name)])
-          forgetSeen(entry.name)
-        }
-        forgetGalleryListing(outputDir)
         deleted.push(entry.id)
         changed = true
         continue
@@ -1036,31 +1021,5 @@ export function trashHandler(outputDir: string): (req: IncomingMessage, res: Ser
       return
     }
     notAllowed(res, 'DELETE')
-  }
-}
-
-/**
- * Move a file to the trash, or report why not. Kept as a tiny helper for the
- * tests and callers that want the error without the route layer.
- * @param outputDir - the media directory.
- * @param name - the gallery basename.
- * @returns the outcome.
- */
-export async function trashAndReport(outputDir: string, name: string): Promise<TrashOutcome> {
-  try {
-    return await trashGalleryItem(outputDir, name)
-  } catch (error: unknown) {
-    if (error instanceof HttpError) throw error
-    throw new HttpError(500, message('trash.cannotMove', { name }))
-  }
-}
-
-/** Whether a name refers to a file currently in the trash (never throws). */
-export async function isInTrash(outputDir: string, name: string): Promise<boolean> {
-  try {
-    const read = await readRegistry(dirsOf(outputDir))
-    return read.ok && read.entries.some(entry => entry.state === 'trashed' && entry.name === safeBasename(name))
-  } catch {
-    return false
   }
 }

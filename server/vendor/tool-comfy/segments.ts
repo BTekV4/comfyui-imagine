@@ -4,9 +4,12 @@
  * Three steps, the first two slow: the vision model lists what is in the
  * photo (segment-concepts.ts, about 50 s with the default model), the
  * `ImagineSegments` node on ComfyUI runs SAM 3 over that list (5-20 s), and
- * the masks, cut-outs and index it wrote to ComfyUI's temp folder are
- * downloaded under `<data>/comfy/segments/<photo>/`. A photo is analysed
- * once.
+ * the masks and the index it wrote to ComfyUI's temp folder are downloaded
+ * under `<data>/comfy/segments/<photo>/`. A photo is analysed once.
+ *
+ * The cut-outs stay behind: each is the photo under its mask, so segment-cuts.ts
+ * makes one when it is asked for. Kept, they were 99% of the folder (19 GB
+ * against 0.2 GB of masks on 2026-12-30).
  *
  * As on Grok, a photo is analysed before anyone asks: every still a run
  * delivers joins a queue (`segmentSoon`, one analysis at a time, so the
@@ -111,7 +114,7 @@ function segmentsGraph(image: string, concepts: string, texts: string, prefix: s
 /** A short time stamp, to keep two runs of the same photo apart. */
 const stamp = (): string => Date.now().toString(36)
 
-/** How many of a photo's masks and cut-outs are downloaded at once. */
+/** How many of a photo's masks are downloaded at once. */
 const DOWNLOAD_PARALLEL = 6
 
 /**
@@ -139,6 +142,45 @@ async function eachLimited<T>(items: readonly T[], limit: number, task: (item: T
   if (failure !== undefined) throw failure.error
 }
 
+/** A photo's name as ComfyUI is given it: no extension, no odd characters. */
+function stemOf(photo: string): string {
+  return photo.slice(0, photo.length - extname(photo).length).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 60)
+}
+
+/**
+ * Run the node's graph and bring its index and masks into `dir`. The folder is
+ * made here and removed again when anything fails.
+ * @param ctx - the host: ComfyUI.
+ * @param graph - the graph, its photo already uploaded.
+ * @param photo - the gallery photo the index belongs to.
+ * @param dir - the folder to fill.
+ * @param model - the vision model that listed the parts, when one did.
+ * @returns the index.
+ * @throws when the run fails or answers no index.
+ */
+async function runSegments(ctx: ImagineHost, graph: ComfyGraph, photo: string, dir: string, model?: string): Promise<ImagineSegmentsIndex> {
+  const run = await ctx.comfy.run(graph)
+  const indexRef = run.media.find(ref => ref.filename.endsWith('_index.json'))
+  if (indexRef === undefined) throw new Error(message('segments.noIndex'))
+  await mkdir(dir, { recursive: true })
+  try {
+    const nodeIndex = join(dir, 'node-index.json')
+    await ctx.comfy.fetchMediaTo(indexRef, nodeIndex)
+    const index = parseNodeIndex(await readFile(nodeIndex, 'utf8'), photo, model)
+    if (index === undefined) throw new Error(message('segments.noIndex'))
+    await rmWithRetry(nodeIndex)
+    const wanted = new Set(index.segments.map(segment => segment.mask))
+    // One PNG per segment, up to 40 concepts times their count: one request at
+    // a time made the download the slowest step after the vision pass.
+    await eachLimited(run.media.filter(ref => wanted.has(ref.filename)), DOWNLOAD_PARALLEL,
+      async (ref) => { await ctx.comfy.fetchMediaTo(ref, join(dir, ref.filename)) })
+    return index
+  } catch (error: unknown) {
+    await rmWithRetry(dir, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
 /**
  * Analyse one photo and store what came out, replacing an older analysis.
  * @param ctx - the host: vision and ComfyUI.
@@ -149,7 +191,7 @@ async function eachLimited<T>(items: readonly T[], limit: number, task: (item: T
  */
 async function analyzeSegments(ctx: ImagineHost, outputDir: string, photo: string, background = false): Promise<ImagineSegmentsIndex> {
   const path = join(outputDir, photo)
-  const stem = photo.slice(0, photo.length - extname(photo).length).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 60)
+  const stem = stemOf(photo)
   /*
    * Three independent steps, run together: the setup check (ComfyUI has the
    * Segments node and SAM 3, comfyui-imagine's setup; nobody is in the chat to
@@ -169,24 +211,11 @@ async function analyzeSegments(ctx: ImagineHost, outputDir: string, photo: strin
   })
   if (sight === undefined) throw new Error(message('segments.nothingListed'))
   const texts = JSON.stringify(sight.texts)
-  const run = await ctx.comfy.run(segmentsGraph(upload.name, conceptLines(sight.concepts), texts, `imagine-segments/${stem}`))
-  const indexRef = run.media.find(ref => ref.filename.endsWith('_index.json'))
-  if (indexRef === undefined) throw new Error(message('segments.noIndex'))
-
   const dir = segmentsDir(photo)
   const scratch = `${dir}.tmp-${stamp()}`
-  await mkdir(scratch, { recursive: true })
+  const graph = segmentsGraph(upload.name, conceptLines(sight.concepts), texts, `imagine-segments/${stem}`)
+  const index = await runSegments(ctx, graph, photo, scratch, sight.model)
   try {
-    const nodeIndex = join(scratch, 'node-index.json')
-    await ctx.comfy.fetchMediaTo(indexRef, nodeIndex)
-    const index = parseNodeIndex(await readFile(nodeIndex, 'utf8'), photo, sight.model)
-    if (index === undefined) throw new Error(message('segments.noIndex'))
-    await rmWithRetry(nodeIndex)
-    const wanted = new Set(index.segments.flatMap(segment => [segment.mask, segment.cut]))
-    // Two PNGs per segment, up to 40 concepts times their count: one request
-    // at a time made the download the slowest step after the vision pass.
-    await eachLimited(run.media.filter(ref => wanted.has(ref.filename)), DOWNLOAD_PARALLEL,
-      async (ref) => { await ctx.comfy.fetchMediaTo(ref, join(scratch, ref.filename)) })
     await writeFile(join(scratch, INDEX_FILE), JSON.stringify(index))
     await rmWithRetry(dir, { recursive: true, force: true })
     await renameWithRetry(scratch, dir)
@@ -219,7 +248,7 @@ export async function samRunForTarget(
   target: string,
 ): Promise<{ readonly index: ImagineSegmentsIndex; readonly dir: string }> {
   const path = join(outputDir, photo)
-  const stem = photo.slice(0, photo.length - extname(photo).length).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 60)
+  const stem = stemOf(photo)
   /*
    * `ImagineSegments` reads one concept per line or comma, and strips the
    * parentheses and colons its parser uses for the count: a name that came
@@ -229,25 +258,18 @@ export async function samRunForTarget(
   if (concept.length === 0) throw new Error('the target is empty')
   await ensureComfyReady(ctx, segmentsGraph('probe.png', 'object', '[]', 'imagine-region/probe'))
   const upload = await ctx.comfy.uploadImage(`region-${stem}-${stamp()}${extname(photo)}`, await readFile(path))
-  const run = await ctx.comfy.run(segmentsGraph(upload.name, concept, '[]', `imagine-region/${stem}`))
-  const indexRef = run.media.find(ref => ref.filename.endsWith('_index.json'))
-  if (indexRef === undefined) throw new Error(message('segments.noIndex'))
   const dir = join(tmpdir(), `imagine-sam-${stem}-${stamp()}-${randomUUID().slice(0, 8)}`)
-  await mkdir(dir, { recursive: true })
-  try {
-    const nodeIndex = join(dir, 'node-index.json')
-    await ctx.comfy.fetchMediaTo(indexRef, nodeIndex)
-    const index = parseNodeIndex(await readFile(nodeIndex, 'utf8'), photo)
-    if (index === undefined) throw new Error(message('segments.noIndex'))
-    await rmWithRetry(nodeIndex)
-    const wanted = new Set(index.segments.map(segment => segment.mask))
-    await eachLimited(run.media.filter(ref => wanted.has(ref.filename)), DOWNLOAD_PARALLEL,
-      async (ref) => { await ctx.comfy.fetchMediaTo(ref, join(dir, ref.filename)) })
-    return { index, dir }
-  } catch (error: unknown) {
-    await rmWithRetry(dir, { recursive: true, force: true }).catch(() => undefined)
-    throw error
-  }
+  const index = await runSegments(ctx, segmentsGraph(upload.name, concept, '[]', `imagine-region/${stem}`), photo, dir)
+  return { index, dir }
+}
+
+/**
+ * Drop a photo's analysis: its file is gone for good.
+ * @param photo - the photo's basename, already checked.
+ */
+export async function forgetSegments(photo: string): Promise<void> {
+  failed.delete(photo)
+  await rmWithRetry(segmentsDir(photo), { recursive: true, force: true })
 }
 
 /**

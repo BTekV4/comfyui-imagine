@@ -48,8 +48,8 @@ export type ImagineSegmentsStatus =
  * The URL of one of a photo's segment files. The analysis time rides along:
  * a new analysis can reuse a file name, and the browser keeps these a day.
  */
-export function segmentFileUrl(index: ImagineSegmentsIndex, file: string): string {
-  return `/api/segments/file/${encodeURIComponent(index.photo)}/${encodeURIComponent(file)}?v=${encodeURIComponent(index.createdAt)}`
+export function segmentFileUrl(index: ImagineSegmentsIndex, file: string, small = false): string {
+  return `/api/segments/file/${encodeURIComponent(index.photo)}/${encodeURIComponent(file)}?v=${encodeURIComponent(index.createdAt)}${small ? '&thumb' : ''}`
 }
 
 /** A run of segments with one label: Grok lists "ring" ×3 under one row. */
