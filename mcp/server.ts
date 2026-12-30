@@ -14,6 +14,7 @@
  * purged by the first browser that syncs (`purgeEmptyProjects`, 2026-10-18).
  * @module imagine-mcp
  */
+/// <reference path="../server/src/env.d.ts" />
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -37,6 +38,8 @@ const IMAGINE = (process.env.IMAGINE_URL ?? 'http://127.0.0.1:3090').replace(/\/
 /** Where the links handed to the model point: set it to an address the model's client can reach (defaults to IMAGINE_URL). */
 const PUBLIC = (process.env.IMAGINE_PUBLIC_URL ?? IMAGINE).replace(/\/+$/, '')
 const PORT = Number(process.env.MCP_PORT ?? 3097)
+/** The studio's version, stamped by the build; run from the source (the tests) there is none. */
+const VERSION = typeof __IMAGINE_VERSION__ === 'string' && __IMAGINE_VERSION__ !== '' ? __IMAGINE_VERSION__ : 'dev'
 const TOKEN = (() => {
   const file = process.env.MCP_TOKEN_FILE ?? './mcp-token'
   try {
@@ -385,7 +388,7 @@ const segmentsArg = z.array(z.number().int().min(0)).min(1)
   .describe('Segment indexes from imagine_segments: their masks are joined into the zone.')
 
 export function buildServer(): McpServer {
-  const server = new McpServer({ name: 'imagine', version: '1.0.0' }, {
+  const server = new McpServer({ name: 'imagine', version: VERSION }, {
     instructions: [
       'ComfyUI Imagine: a local studio that runs ComfyUI graphs (Krea 2 images, Pika/H3 videos, character and object swaps, music, voice, upscaling).',
       'Videos past 6 seconds are rendered as one continuous take, a chain of scenes of at most 6 s each (make video, extend, loop, up to 60 s): longer runs, so poll imagine_job patiently.',
