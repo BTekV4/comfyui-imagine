@@ -270,6 +270,12 @@ export function mediaHandler(
 function sendFile(res: ServerResponse, fd: FileHandle, start?: number, end?: number): void {
   // Off the descriptor the handler already opened and measured: reopening by
   // path could read a file replaced in between.
+  // A page left behind closes its answers while the handler still measures the
+  // file: `close` has already fired then, and nothing would end the stream.
+  if (res.destroyed) {
+    void fd.close().catch(() => undefined)
+    return
+  }
   const stream = fd.createReadStream(start === undefined ? {} : { start, end })
   stream.on('error', () => { res.end() })
   res.on('close', () => { stream.destroy() })
