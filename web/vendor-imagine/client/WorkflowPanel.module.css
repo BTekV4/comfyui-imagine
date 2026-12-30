@@ -278,6 +278,23 @@
 
 .galleryItem:hover { border-color: var(--imagine-ink); }
 
+/* A long gallery: the search over the grid, and the rest after it. */
+.choice { display: grid; gap: 6px; min-width: 0; }
+
+.galleryMore {
+  composes: secondary;
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.galleryNote {
+  grid-column: 1 / -1;
+  margin: 8px 0;
+  color: var(--imagine-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
 /* Absolute so a tall still cannot grow its cell past the square and spill
    over the next one (it did: the click landed on the neighbour). */
 .galleryThumb {

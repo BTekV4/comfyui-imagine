@@ -21,6 +21,9 @@ import { MAX_STAGED_FILES } from '../../../shared/imagine-chat.ts'
  */
 const UPLOAD_PREFIX = 'upload-'
 
+/** The files the upload route takes, for the file inputs that stage into the composer. */
+export const UPLOAD_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,audio/mpeg,audio/wav,audio/flac,audio/ogg,audio/mp4'
+
 /** Whether a gallery name is a file the user uploaded rather than drew. */
 export function isUploaded(name: string): boolean {
   return name.startsWith(UPLOAD_PREFIX)
@@ -83,6 +86,19 @@ export function pageSlice<T>(list: readonly T[], shown: number, page = PICKER_PA
  */
 export function moreShown(shown: number, total: number, page = PICKER_PAGE): number {
   return Math.min(total, Math.max(0, shown) + page)
+}
+
+/**
+ * Whether a file answers a search: the index knows the words it was made with,
+ * and a file it knows nothing of (a track) is still found by its name.
+ * @param name - the file's basename.
+ * @param query - what is in the search box.
+ * @param hits - the files the index found; undefined before its first answer.
+ * @returns true when the file is listed.
+ */
+export function matchesSearch(name: string, query: string, hits: ReadonlySet<string> | undefined): boolean {
+  const asked = query.trim().toLowerCase()
+  return asked === '' || hits === undefined || hits.has(name) || name.toLowerCase().includes(asked)
 }
 
 /** What toggling one file did. */

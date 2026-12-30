@@ -30,6 +30,7 @@ import { THUMB_SMALL, thumbUrlOf, uploadGalleryItem } from './gallery-api.ts'
 import type { ComfyLocaleKey } from './locales.ts'
 import { translate } from './locale-store.ts'
 import { CoverMedia } from './cover-media.tsx'
+import { GalleryChoice } from './GalleryChoice.tsx'
 import { messageOf } from './message-of.ts'
 import { Still } from './Still.tsx'
 import css from './WorkflowPanel.module.css'
@@ -156,45 +157,23 @@ function pickedOf(answers: Answers, id: string): readonly string[] {
   return typeof value === 'string' ? (value === '' ? [] : [value]) : value
 }
 
-/** One choice field: the options as pills, one picked or several. */
-function ChoiceField({ field, answers, onPick }: {
-  field: TemplateChoiceField
-  answers: Answers
-  onPick: (value: string, multi: boolean) => void
-}) {
-  const multi = field.multi === true
-  const picked = pickedOf(answers, field.id)
-  const label = translate(key(field.labelKey))
-  return (
-    <div className={css.block}>
-      <span className={css.blockTitle}>
-        {label}
-        {field.required !== true && <span className={css.optional}> · {translate('imagine.optional')}</span>}
-      </span>
-      <div className={css.pills} role={multi ? 'group' : 'radiogroup'} aria-label={label}>
-        {field.options.map(option => {
-          const on = picked.includes(option.value)
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className={css.pill}
-              {...multi ? { 'aria-pressed': on } : { role: 'radio' as const, 'aria-checked': on }}
-              data-on={on || undefined}
-              onClick={() => { onPick(option.value, multi) }}
-            >
-              {translate(key(option.labelKey))}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
+/**
+ * The answers a field offers: the catalog's words for a choice, the ratio and
+ * its everyday name for an aspect.
+ * @param field - the field.
+ * @returns the pills, in the catalog's order.
+ */
+function pillsOf(field: TemplateChoiceField | TemplateAspectField): readonly { value: string; label: string; name?: string }[] {
+  if (field.kind === 'choice') return field.options.map(option => ({ value: option.value, label: translate(key(option.labelKey)) }))
+  return field.options.map((option) => {
+    const name = aspectName(option, 'image', 'high')
+    return { value: option, label: option, ...name === undefined ? {} : { name: translate(key(name)) } }
+  })
 }
 
-/** One aspect field: the ratios as pills, each one with its everyday name. */
-function AspectField({ field, answers, onPick }: {
-  field: TemplateAspectField
+/** One choice or aspect field: the answers as pills, one picked or several. */
+function PillField({ field, answers, onPick }: {
+  field: TemplateChoiceField | TemplateAspectField
   answers: Answers
   onPick: (value: string, multi: boolean) => void
 }) {
@@ -208,21 +187,19 @@ function AspectField({ field, answers, onPick }: {
         {field.required !== true && <span className={css.optional}> · {translate('imagine.optional')}</span>}
       </span>
       <div className={css.pills} role={multi ? 'group' : 'radiogroup'} aria-label={label}>
-        {field.options.map(option => {
-          const on = picked.includes(option)
-          const nameKey = aspectName(option, 'image', 'high')
-          const name = nameKey === undefined ? undefined : translate(key(nameKey))
+        {pillsOf(field).map(({ value, label: text, name }) => {
+          const on = picked.includes(value)
           return (
             <button
-              key={option}
+              key={value}
               type="button"
               className={css.pill}
               {...multi ? { 'aria-pressed': on } : { role: 'radio' as const, 'aria-checked': on }}
               data-on={on || undefined}
-              aria-label={name === undefined ? option : `${option} ${name}`}
-              onClick={() => { onPick(option, multi) }}
+              aria-label={name === undefined ? undefined : `${text} ${name}`}
+              onClick={() => { onPick(value, multi) }}
             >
-              {option}
+              {text}
               {name !== undefined && <span className={own.aspectName}>{name}</span>}
             </button>
           )
@@ -298,11 +275,7 @@ function PhotosField({ field, chosen, items, onChange }: {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const room = chosen.length < field.max
-  const choices = useMemo(() => items
-    .filter(item => item.kind === 'image' && !chosen.includes(item.name))
-    .slice()
-    .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
-    .slice(0, 36), [items, chosen])
+  const choices = useMemo(() => items.filter(item => item.kind === 'image' && !chosen.includes(item.name)), [items, chosen])
   const upload = async (file: File | undefined): Promise<void> => {
     if (file === undefined) return
     setError(undefined)
@@ -407,23 +380,7 @@ function PhotosField({ field, chosen, items, onChange }: {
       />
       {error !== undefined && <p className={own.note}>{error}</p>}
       {picking && room && (
-        <div className={css.gallery}>
-          {choices.map(entry => (
-            <button
-              key={entry.name}
-              type="button"
-              className={css.galleryItem}
-              title={entry.name}
-              aria-label={entry.name}
-              onClick={() => {
-                onChange([...chosen, entry.name])
-                setPicking(false)
-              }}
-            >
-              <Still className={css.galleryThumb} src={thumbUrlOf(entry.name, THUMB_SMALL, entry.mtime)} lazy />
-            </button>
-          ))}
-        </div>
+        <GalleryChoice items={choices} onPick={(entry) => { onChange([...chosen, entry.name]); setPicking(false) }} />
       )}
     </div>
   )
@@ -554,19 +511,9 @@ export function TemplatePanel({ template, items, busy, onRun, onBack, onDone }: 
                 />
               )
             }
-            if (field.kind === 'choice') {
+            if (field.kind === 'choice' || field.kind === 'aspect') {
               return (
-                <ChoiceField
-                  key={field.id}
-                  field={field}
-                  answers={answers}
-                  onPick={(value, multi) => { pickValue(field.id, value, multi) }}
-                />
-              )
-            }
-            if (field.kind === 'aspect') {
-              return (
-                <AspectField
+                <PillField
                   key={field.id}
                   field={field}
                   answers={answers}

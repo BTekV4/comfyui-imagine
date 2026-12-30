@@ -30,7 +30,7 @@ import {
 } from '../../../shared/imagine-media.ts'
 import { useComposer, type ComposerStore } from './composer-store.ts'
 import { MediaPicker } from './MediaPicker.tsx'
-import { toggleStaged } from './media-picker-model.ts'
+import { toggleStaged, UPLOAD_ACCEPT } from './media-picker-model.ts'
 import { MAX_STAGED_FILES } from '../../../shared/imagine-chat.ts'
 import { ImagineModelSelect } from './ImagineModelSelect.tsx'
 import { Pills, Segmented, type PillClasses } from './Pills.tsx'
@@ -193,7 +193,7 @@ function Composer({
       <input
         className={css.hiddenFile}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,audio/mpeg,audio/wav,audio/flac,audio/ogg,audio/mp4"
+        accept={UPLOAD_ACCEPT}
         multiple
         onChange={(event) => {
           const files = event.target.files
