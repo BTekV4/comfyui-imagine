@@ -18,7 +18,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { fetchImagineJobs, fetchImagineSettings, saveImagineSettingOps, type ImagineSettingsView } from './gallery-api.ts'
 import { messageOf } from './message-of.ts'
 import { restartImagine } from './imagine-restart.ts'
-import type { HostPending } from '../../src/HostSettings.tsx'
+import { HostAccess, HostModels } from '../../src/HostSettings.tsx'
+import { useHostSettings } from '../../src/use-host-settings.ts'
 import { availableLocales, setLocale, translate, useLocale, useLocaleFallback } from './locale-store.ts'
 import { draftOf, hasInvalidDraft, stagedOps, type FieldKind, type SettingDraft } from './imagine-settings-view.ts'
 import type { ComfyLocaleKey } from './locales.ts'
@@ -29,14 +30,6 @@ import css from './ImagineSettings.module.css'
 
 /** Props for the settings page. */
 export interface ImagineSettingsProps {
-  /**
-   * The two halves of the host's own settings, one per tab. Each gets the hook
-   * through which it announces its unsaved draft to the page's "Apply".
-   */
-  readonly lead?: {
-    readonly models: (onPending: (pending: HostPending | undefined) => void) => ReactNode
-    readonly access: (onPending: (pending: HostPending | undefined) => void) => ReactNode
-  }
   /** Leads to the plugins page, which is not a section of the settings. */
   readonly onOpenPlugins?: () => void
 }
@@ -121,9 +114,9 @@ function GeneralTab({ children, onOpenPlugins }: { children: ReactNode; onOpenPl
               className={css.select}
               value={activeLocale}
               onChange={(event) => {
-                // Constants translated at module load are only rebuilt by reloading.
+                // It reloads the page: constants translated at module load are
+                // only rebuilt that way.
                 setLocale(event.target.value)
-                window.location.reload()
               }}
             >
               {languages.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
@@ -157,20 +150,19 @@ function GeneralTab({ children, onOpenPlugins }: { children: ReactNode; onOpenPl
 
 /**
  * The Imagine settings page.
- * @param props - the host's halves and the way to the plugins.
+ * @param props - the way to the plugins.
  * @returns the page.
  */
-export function ImagineSettings({ lead, onOpenPlugins }: ImagineSettingsProps) {
+export function ImagineSettings({ onOpenPlugins }: ImagineSettingsProps) {
   const [tab, setTab] = useState<SettingsTab>('access')
   const [view, setView] = useState<ImagineSettingsView>()
   const [loadError, setLoadError] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, SettingDraft>>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string>()
-  /** The drafts of the host's two halves, per tab: the same button applies them. */
-  const [hostPending, setHostPending] = useState<Readonly<Record<'models' | 'access', HostPending | undefined>>>({ models: undefined, access: undefined })
-  const pendingModels = useCallback((pending: HostPending | undefined) => { setHostPending(current => ({ ...current, models: pending })) }, [])
-  const pendingAccess = useCallback((pending: HostPending | undefined) => { setHostPending(current => ({ ...current, access: pending })) }, [])
+  /** The host's own settings, drawn on two tabs: the same button applies their draft. */
+  const host = useHostSettings()
+  const hostPending = host.pending
   /** Outcome of the last "Apply". */
   const [applyNote, setApplyNote] = useState<{ readonly kind: 'ok' | 'error' | 'muted'; readonly text: string }>()
 
@@ -219,16 +211,13 @@ export function ImagineSettings({ lead, onOpenPlugins }: ImagineSettingsProps) {
    * everything is saved, and when the configuration asks for it Imagine
    * restarts by itself and the page reloads its data.
    */
-  const pendingCount = (hostPending.models?.count ?? 0) + (hostPending.access?.count ?? 0)
-    + ops.length + staged.changes.length
+  const pendingCount = (hostPending?.count ?? 0) + ops.length + staged.changes.length
   const [applyingAll, setApplyingAll] = useState(false)
   const applyAll = useCallback(async (): Promise<void> => {
     setApplyingAll(true)
     setApplyNote({ kind: 'muted', text: translate('imagine.settings.applyingAll') })
     try {
-      for (const pending of [hostPending.models, hostPending.access]) {
-        if (pending !== undefined) await pending.apply()
-      }
+      await hostPending?.apply()
       if (staged.changes.length > 0) await applyValues()
       let restart = false
       if (ops.length > 0) {
@@ -261,8 +250,7 @@ export function ImagineSettings({ lead, onOpenPlugins }: ImagineSettingsProps) {
     }
   }, [hostPending, staged, ops, applyValues, save, load])
   const resetAll = useCallback((): void => {
-    hostPending.models?.reset()
-    hostPending.access?.reset()
+    hostPending?.reset()
     setDrafts({})
     dispatch({ type: 'discarded' })
     setApplyNote(undefined)
@@ -319,9 +307,9 @@ export function ImagineSettings({ lead, onOpenPlugins }: ImagineSettingsProps) {
             </button>
           ))}
         </nav>
-        <div className={css.pane} hidden={tab !== 'models'}>{lead?.models(pendingModels)}</div>
+        <div className={css.pane} hidden={tab !== 'models'}><HostModels host={host} /></div>
         <div className={css.pane} hidden={tab !== 'access'}>
-          <GeneralTab onOpenPlugins={onOpenPlugins}>{lead?.access(pendingAccess)}</GeneralTab>
+          <GeneralTab onOpenPlugins={onOpenPlugins}><HostAccess host={host} /></GeneralTab>
         </div>
         {tab === 'studio' && <StudioTab view={view} comfy={comfy} context={context} />}
         {tab === 'workflow' && <WorkflowTab view={view} values={values} context={context} labels={WORKFLOW_LABEL} />}
