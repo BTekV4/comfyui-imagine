@@ -34,7 +34,7 @@ import {
 import { PlacementPicker } from './PlacementPicker.tsx'
 import type { ModelRoute } from '../../../shared/imagine-types.ts'
 import { CoverMedia } from './cover-media.tsx'
-import { DEFAULT_RELIGHT_LOOK, RELIGHT_LOOKS, relightThumbOf, type RelightLook } from '../../../shared/relight-looks.ts'
+import { DEFAULT_RELIGHT_LOOK, RELIGHT_LOOKS, relightNameOf, relightThumbOf, type RelightLook } from '../../../shared/relight-looks.ts'
 import { AudioMark } from './imagine-bits.tsx'
 import { useTrackSeconds } from './use-track-seconds.ts'
 import css from './WorkflowPanel.module.css'
@@ -525,7 +525,7 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
                     onClick={() => { props.onLight(look.id) }}
                   >
                     <img src={relightThumbOf(look)} alt="" loading="lazy" />
-                    <span>{locale() === 'it' ? look.name : look.nameEn}</span>
+                    <span>{relightNameOf(look, locale())}</span>
                   </button>
                 ))}
               </div>

@@ -24,7 +24,7 @@ import { CLOSES_VIEWER, downloadUrl, type MediaActionKind } from './media-action
 import type { Overlay } from './Overlays.tsx'
 import type { PickedGroups } from './SelectionTools.tsx'
 import { copyStill } from './TileMenu.tsx'
-import type { RunOverride } from './use-runner.ts'
+import type { RunOverride } from './run-extras.ts'
 
 /** What the file actions read of the page, current on every render. */
 export interface MediaActionsContext {

@@ -10,8 +10,8 @@
  *
  * The `light` sentences are openjutsu's own, in English: they ARE the prompt
  * the graph receives, and translating them would change the picture. The names
- * the page shows are Italian (`name`), and `nameEn` is what the chat's reading
- * sees in the prompt it is given.
+ * the page shows are Italian (`name`) and English (`nameEn`, also what the
+ * chat's reading sees in the prompt it is given): see `relightNameOf`.
  * @module shared/relight-looks
  */
 
@@ -19,9 +19,9 @@
 export interface RelightLook {
   /** The slug: the thumbnail's name and the value the API and the job carry. */
   readonly id: string
-  /** The name the page shows, in Italian. */
+  /** The name an Italian page shows. */
   readonly name: string
-  /** The look's name as openjutsu wrote it, in English, for the reading. */
+  /** The look's name as openjutsu wrote it, in English: every other page, and the reading. */
   readonly nameEn: string
   /** The look's light sentence, in English: it IS the prompt the graph gets. */
   readonly light: string
@@ -169,6 +169,18 @@ export function relightLookOf(value: string | undefined): RelightLook | undefine
   return RELIGHT_LOOKS.find(look => look.id === wanted
     || look.name.toLowerCase() === wanted
     || look.nameEn.toLowerCase() === wanted)
+}
+
+/**
+ * The look's name as the page shows it. The looks carry two names and the
+ * studio speaks more languages than that: every one but Italian reads the
+ * English one.
+ * @param look - the look.
+ * @param language - the page's language code.
+ * @returns the name.
+ */
+export function relightNameOf(look: RelightLook, language: string): string {
+  return language.startsWith('it') ? look.name : look.nameEn
 }
 
 /**
