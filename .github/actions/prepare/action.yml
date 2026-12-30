@@ -1,0 +1,22 @@
+# The Node the project requires, its packages and, unless told otherwise, the
+# build. The `check` job of ci.yml writes these steps out instead: it audits
+# the tree `npm ci` has just installed.
+name: Prepare the project
+description: Set up Node, install the packages and build
+inputs:
+  build:
+    description: "Whether to run the build too ('false' to stop at the packages)"
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+    - run: npm ci --no-audit --no-fund
+      shell: bash
+    - name: Build
+      if: inputs.build == 'true'
+      run: npm run build
+      shell: bash

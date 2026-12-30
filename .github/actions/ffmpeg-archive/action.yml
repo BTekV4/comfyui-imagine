@@ -1,0 +1,29 @@
+# The pinned ffmpeg archive, kept between runs in the folder the packaging
+# scripts are given as CACHE_DIR (`<runner temp>/imagine-runtime-cache`).
+#
+# About 42 MB on Linux, from one host that, on 2026-11-18, stopped answering
+# from the runners: the job sat on that connection until its 60-minute timeout.
+# On a cache hit the packaging step never opens it; the script still checks the
+# pinned SHA-256, so an entry from another pin cannot be packaged. The keys
+# carry the version and the first bytes of the digest: bumping ffmpeg in
+# scripts/package-portable.sh bumps them too (test/release-workflow.test.ts
+# compares the two).
+name: The pinned ffmpeg archive
+description: Restore and keep the ffmpeg archive the packages are built with
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/imagine-runtime-cache
+        key: imagine-runtime-ffmpeg-7.0.2-abda8d77ce830914
+    # Only the archive and the note of where it came from: the script unpacks
+    # it in the same folder, several times its size.
+    - if: runner.os == 'Windows'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ${{ runner.temp }}/imagine-runtime-cache/ffmpeg-win.zip
+          ${{ runner.temp }}/imagine-runtime-cache/ffmpeg-win.zip.url
+        key: imagine-runtime-ffmpeg-win-N-129000-187a56f79cbbd960

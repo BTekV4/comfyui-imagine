@@ -1,0 +1,39 @@
+# The Windows installer, built by electron-builder on the platform it installs
+# on and really installed: what `ci.yml` proves is what `release.yml` attaches.
+# The installer is left in `<runner temp>/pkg`, the next version's in
+# `<runner temp>/pkg-next`, the check's screenshots and log in
+# `<runner temp>/imagine-windows-check`.
+name: The Windows installer
+description: Build the installer, then install, start, upgrade and uninstall it
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/ffmpeg-archive
+    - name: Package the Windows installer
+      shell: bash
+      run: |
+        TEMP_DIR=$(cygpath -u "$RUNNER_TEMP")
+        CACHE_DIR="$TEMP_DIR/imagine-runtime-cache" OUT_DIR="$TEMP_DIR/pkg" bash scripts/package-electron.sh windows-x64
+    # The update a real version does needs two of them: the same commit built
+    # as the next patch version, installed over this one by the check.
+    - name: Package the next version (for the upgrade check)
+      shell: bash
+      run: |
+        set -euo pipefail
+        NEXT=$(node -e "const v = require('./package.json').version.split('.'); v[2] = String(Number(v[2]) + 1); console.log(v.join('.'))")
+        echo "the next version for the upgrade check: $NEXT"
+        TEMP_DIR=$(cygpath -u "$RUNNER_TEMP")
+        CACHE_DIR="$TEMP_DIR/imagine-runtime-cache" OUT_DIR="$TEMP_DIR/pkg-next" VERSION="$NEXT" bash scripts/package-electron.sh windows-x64
+    # Install it the way a person does (double-click → silent here), start
+    # the installed exe, look at the window, restart the studio, upgrade,
+    # uninstall — see the script for what each step proves.
+    - name: Install it, run it, upgrade it, uninstall it
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $installer = Get-ChildItem "$env:RUNNER_TEMP\pkg\Imagine-*-windows-x64-setup.exe" | Select-Object -First 1
+        $next = Get-ChildItem "$env:RUNNER_TEMP\pkg-next\Imagine-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $installer) { throw 'the packaging step produced no installer' }
+        if (-not $next) { Write-Warning 'no next-version installer: the upgrade check is skipped' }
+        $upgrade = if ($next) { $next.FullName } else { '' }
+        ./scripts/check-windows.ps1 -Installer $installer.FullName -UpgradeTo $upgrade

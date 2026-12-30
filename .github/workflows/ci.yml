@@ -72,13 +72,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
       - name: ffmpeg
         run: choco install ffmpeg -y --no-progress
-      - run: npm ci --no-audit --no-fund
+      - uses: ./.github/actions/prepare
+        with:
+          build: 'false'
       - name: Types
         run: npm run typecheck
       - name: Tests
@@ -92,31 +90,8 @@ jobs:
         run: node scripts/smoke-server.mjs
         env:
           IMAGINE_SMOKE_REQUIRE_FFMPEG: '1'
-      # The installer the release attaches, built by electron-builder on the
-      # platform it installs on.
-      - name: Package the Windows installer
-        run: OUT_DIR="$(cygpath -u "$RUNNER_TEMP")/pkg" bash scripts/package-electron.sh windows-x64
-      # The update a real version does needs two of them: the same commit built
-      # as the next patch version, installed over this one by the check.
-      - name: Package the next version (for the upgrade check)
-        run: |
-          set -euo pipefail
-          NEXT=$(node -e "const v = require('./package.json').version.split('.'); v[2] = String(Number(v[2]) + 1); console.log(v.join('.'))")
-          echo "the next version for the upgrade check: $NEXT"
-          OUT_DIR="$(cygpath -u "$RUNNER_TEMP")/pkg-next" VERSION="$NEXT" bash scripts/package-electron.sh windows-x64
-      # Install it the way a person does (double-click → silent here), start
-      # the installed exe, look at the window, restart the studio, upgrade,
-      # uninstall — see the script for what each step proves.
-      - name: Install it, run it, upgrade it, uninstall it
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installer = Get-ChildItem "$env:RUNNER_TEMP\pkg\Imagine-*-windows-x64-setup.exe" | Select-Object -First 1
-          $next = Get-ChildItem "$env:RUNNER_TEMP\pkg-next\Imagine-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $installer) { throw 'the packaging step produced no installer' }
-          if (-not $next) { Write-Warning 'no next-version installer: the upgrade check is skipped' }
-          $upgrade = if ($next) { $next.FullName } else { '' }
-          ./scripts/check-windows.ps1 -Installer $installer.FullName -UpgradeTo $upgrade
+      # Built as the release builds it, then installed, upgraded and removed.
+      - uses: ./.github/actions/windows-installer
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -147,34 +122,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      # Electron needs the GTK/NSS/GBM libraries, Xvfb a virtual screen and
-      # ImageMagick the screenshot. None of them ship on the runner image.
-      - name: The libraries a window needs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            xvfb xauth imagemagick libnss3 libnspr4 libgbm1 libxss1 \
-            libgtk-3-0t64 libasound2t64 libcups2t64 libdrm2 libxkbcommon0 \
-            libatspi2.0-0t64 libatk-bridge2.0-0t64 libxcomposite1 libxdamage1 \
-            libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 squashfs-tools
-      - run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      # About 42 MB from one host that, on 2026-11-18, stopped answering from
-      # the runners: the job sat on that connection until its 60-minute
-      # timeout. On a cache hit the packaging step never opens it; the script
-      # still checks the pinned SHA-256, so an entry from another pin cannot be
-      # packaged. The key carries the version and the first bytes of the
-      # digest: bumping ffmpeg in scripts/package-portable.sh bumps this too.
-      - name: The pinned ffmpeg archive (cache)
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/imagine-runtime-cache
-          key: imagine-runtime-ffmpeg-7.0.2-abda8d77ce830914
+      - uses: ./.github/actions/window-libraries
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/ffmpeg-archive
       - name: Package the AppImage
         env:
           CACHE_DIR: ${{ runner.temp }}/imagine-runtime-cache
@@ -199,18 +149,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Build
-        run: npm run build
-      - name: The pinned ffmpeg archive (cache)
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/imagine-runtime-cache
-          key: imagine-runtime-ffmpeg-7.0.2-abda8d77ce830914
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/ffmpeg-archive
       - name: Package
         env:
           CACHE_DIR: ${{ runner.temp }}/imagine-runtime-cache
@@ -248,11 +188,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/prepare
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
+          build: 'false'
       - name: The publish job checks the repository out before its gate
         run: node --experimental-transform-types --test test/release-workflow.test.ts
       - name: The packages and their digests are accepted
