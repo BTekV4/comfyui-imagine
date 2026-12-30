@@ -1,6 +1,6 @@
 /**
  * The media routes: `/comfy-media` (gallery listing, upload, one file with
- * ranges and thumbnails, crop, delete) and `/comfy-zip` (several files as one
+ * ranges and thumbnails, delete) and `/comfy-zip` (several files as one
  * archive).
  *
  * Split out of `index.ts` on 2026-11-07.
@@ -12,16 +12,15 @@ import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ImagineHost } from '../../src/host.ts'
 import { message } from '../../src/messages.ts'
-import { allowOnly, decodePath, HttpError, rangeOf, readBody, readObject, restOf, sendJson } from '../../src/route-kit.ts'
+import { allowOnly, decodePath, rangeOf, readObject, restOf, sendJson, writeJsonTagged } from '../../src/route-kit.ts'
 import {
-  AUDIO_EXTENSIONS, bytesMatchExt, IMAGE_EXTENSIONS, kindOf, listGallery, MAX_CROP_BYTES, mimeOf,
-  replaceGalleryImage, safeBasename, saveGalleryUploadStream, uploadExt, VIDEO_EXTENSIONS,
+  AUDIO_EXTENSIONS, bytesMatchExt, IMAGE_EXTENSIONS, kindOf, listGallery, mimeOf,
+  safeBasename, saveGalleryUploadStream, uploadExt, VIDEO_EXTENSIONS,
 } from './gallery.ts'
 import { trashGalleryItem } from './trash.ts'
-import { writeJsonTagged } from '../../src/route-kit.ts'
-import { forgetSight, lookSoon } from './imagine-sight.ts'
+import { lookSoon } from './imagine-sight.ts'
 import { parseZipNames, streamMediaZip } from './media-zip.ts'
-import { canThumb, forgetThumbs, mediaCacheControl, thumbnailOf, thumbWidthFor } from './media-thumbs.ts'
+import { canThumb, mediaCacheControl, thumbnailOf, thumbWidthFor } from './media-thumbs.ts'
 import type { CanvasRect } from '../../../shared/imagine-projects.ts'
 
 /**
@@ -40,21 +39,6 @@ function rectFromQuery(url: URL, name: string): CanvasRect | undefined {
   const rawScale = url.searchParams.get('scale')
   const scale = rawScale === null ? Number.NaN : Number(rawScale)
   return { id: name, x, y, w, h, ...Number.isFinite(scale) ? { scale } : {} }
-}
-
-/**
- * Say why a crop could not be written. Without a body the browser only sees a
- * bare 400, and the viewer has nothing to show the user.
- * @param name - the still being replaced.
- * @param byteLength - the size of the rejected payload.
- * @returns a sentence for the user.
- */
-function cropRejection(name: string, byteLength: number): string {
-  if (byteLength > MAX_CROP_BYTES) {
-    return message('crop.tooLarge', { max: Math.round(MAX_CROP_BYTES / (1024 * 1024)) })
-  }
-  if (kindOf(name) !== 'image') return message('crop.imagesOnly')
-  return message('crop.notSaved')
 }
 
 /**
@@ -189,28 +173,7 @@ export function mediaHandler(
       sendJson(res, 200, { ok: true, ...outcome })
       return
     }
-    if (req.method === 'PUT') {
-      let bytes: Buffer
-      try {
-        // One byte past the crop ceiling is enough to know it is refused.
-        bytes = await readBody(req, MAX_CROP_BYTES + 1)
-      } catch (error: unknown) {
-        if (!(error instanceof HttpError) || error.status !== 413) throw error
-        sendJson(res, 413, { error: cropRejection(name, MAX_CROP_BYTES + 1) })
-        return
-      }
-      if (await replaceGalleryImage(outputDir, name, bytes)) {
-        // A crop is the one thing that rewrites a still under a name that is
-        // already spoken for, so the description the chat remembers of it is
-        // now of the picture before the crop.
-        await Promise.all([forgetSight(name), forgetThumbs(name)])
-        sendJson(res, 200, { ok: true })
-        return
-      }
-      sendJson(res, 400, { error: cropRejection(name, bytes.byteLength) })
-      return
-    }
-    if (!allowOnly(req, res, 'GET', 'HEAD', 'PUT', 'DELETE')) return
+    if (!allowOnly(req, res, 'GET', 'HEAD', 'DELETE')) return
     const source = join(outputDir, name)
     // `?thumb=<px>` asks for the board's small copy. One that cannot be cut
     // (ffmpeg missing or failing on the file) falls through to the original,
@@ -233,9 +196,8 @@ export function mediaHandler(
     try {
       const stat = await fd.stat()
       const type = (thumb !== undefined ? 'image/webp' : mimeOf(name)) ?? 'application/octet-stream'
-      // Generated media is written once under a name nobody reuses, but a crop
-      // does replace one in place, so the validator covers size and mtime
-      // rather than the name. Without it every visit re-downloaded the whole
+      // The validator covers size and mtime rather than the name, so a file
+      // replaced on disk by hand is not served stale. Without it every visit re-downloaded the whole
       // canvas: `no-cache` asks the browser to revalidate, and only now does
       // revalidating cost a 304 instead of the file.
       const tag = `"${stat.size.toString(16)}-${stat.mtimeMs.toString(16)}"`
@@ -307,7 +269,7 @@ export function mediaHandler(
  */
 function sendFile(res: ServerResponse, fd: FileHandle, start?: number, end?: number): void {
   // Off the descriptor the handler already opened and measured: reopening by
-  // path read a file that a crop could have replaced in between.
+  // path could read a file replaced in between.
   const stream = fd.createReadStream(start === undefined ? {} : { start, end })
   stream.on('error', () => { res.end() })
   res.on('close', () => { stream.destroy() })
