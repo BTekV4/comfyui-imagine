@@ -85,7 +85,6 @@ import css from './ImaginePage.module.css'
 const PublishPanel = lazy(() => import('./PublishPanel.tsx').then(module => ({ default: module.PublishPanel })))
 const SocialPage = lazy(() => import('./SocialPage.tsx').then(module => ({ default: module.SocialPage })))
 const ImagineSettings = lazy(() => import('./ImagineSettings.tsx').then(module => ({ default: module.ImagineSettings })))
-const HostSettings = lazy(() => import('../../src/HostSettings.tsx').then(module => ({ default: module.HostSettings })))
 const PluginsPage = lazy(() => import('../../src/PluginsPage.tsx').then(module => ({ default: module.PluginsPage })))
 const LibraryPage = lazy(() => import('./LibraryPage.tsx').then(module => ({ default: module.LibraryPage })))
 const MediaPage = lazy(() => import('./MediaPage.tsx').then(module => ({ default: module.MediaPage })))
@@ -1108,13 +1107,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
         )}
 
         {view === 'settings' && (
-          <ImagineSettings
-            onOpenPlugins={() => { actions.go('plugins') }}
-            lead={{
-              models: onPending => <HostSettings sections="models" onPending={onPending} />,
-              access: onPending => <HostSettings sections="social" onPending={onPending} />,
-            }}
-          />
+          <ImagineSettings onOpenPlugins={() => { actions.go('plugins') }} />
         )}
 
         {view === 'plugins' && <PluginsPage />}
