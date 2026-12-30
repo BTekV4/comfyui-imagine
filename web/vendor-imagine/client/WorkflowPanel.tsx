@@ -19,6 +19,7 @@ import {
   IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, type ImagineAspect, type ImagineResolution,
 } from '../../../shared/imagine-media.ts'
 import { FrameExtractor, type FrameCard } from './FrameExtractor.tsx'
+import { GalleryChoice } from './GalleryChoice.tsx'
 import { Pills, type PillClasses } from './Pills.tsx'
 import { Still } from './Still.tsx'
 import { STYLE_PRESETS } from './style-catalog.ts'
@@ -159,11 +160,7 @@ function Slot({ slot, label, hint, item, items, onStage, onUpload }: {
   const [picking, setPicking] = useState(false)
   const [loading, setLoading] = useState(false)
   const [over, setOver] = useState(false)
-  const choices = useMemo(() => items
-    .filter(entry => slot.kinds.includes(entry.kind))
-    .slice()
-    .sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))
-    .slice(0, 36), [items, slot.kinds])
+  const choices = useMemo(() => items.filter(entry => slot.kinds.includes(entry.kind)), [items, slot.kinds])
   const upload = async (file: File | undefined): Promise<void> => {
     if (file === undefined) return
     setLoading(true)
@@ -223,22 +220,27 @@ function Slot({ slot, label, hint, item, items, onStage, onUpload }: {
           </div>
         )}
       {picking && item === undefined && (
-        <div className={css.gallery}>
-          {choices.map(entry => (
-            <button
-              key={entry.name}
-              type="button"
-              className={css.galleryItem}
-              title={entry.name}
-              onClick={() => { onStage(entry); setPicking(false) }}
-            >
-              {entry.kind === 'audio'
-                ? <AudioMark className={css.audioThumb} />
-                : <Still className={css.galleryThumb} src={thumbUrlOf(entry.name, THUMB_SMALL, entry.mtime)} lazy />}
-            </button>
-          ))}
-        </div>
+        <GalleryChoice items={choices} onPick={(entry) => { onStage(entry); setPicking(false) }} />
       )}
+    </div>
+  )
+}
+
+/** A decision about the sound: the switch, and what it means as it stands. */
+function AudioCheck({ checked, onChange, label, state }: {
+  checked: boolean
+  onChange: (value: boolean) => void
+  label: string
+  state: string
+}) {
+  return (
+    <div className={css.block}>
+      <h3 className={css.blockTitle}>{translate('imagine.label.audio')}</h3>
+      <label className={css.check}>
+        <input type="checkbox" checked={checked} onChange={(event) => { onChange(event.target.checked) }} />
+        <span>{label}</span>
+      </label>
+      <p className={css.dropHint}>{state}</p>
     </div>
   )
 }
@@ -401,22 +403,12 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
             * the clip's own audio, or the one written under the new picture.
             */}
           {spec.options.includes('keepAudio') && (
-            <div className={css.block}>
-              <h3 className={css.blockTitle}>{translate('imagine.label.audio')}</h3>
-              <label className={css.check}>
-                <input
-                  type="checkbox"
-                  checked={props.keepAudio}
-                  onChange={(event) => { props.onKeepAudio(event.target.checked) }}
-                />
-                <span>{translate('imagine.keepAudioHint')}</span>
-              </label>
-              <p className={css.dropHint}>
-                {props.keepAudio
-                  ? translate('imagine.keepAudioOn')
-                  : translate('imagine.keepAudioOff')}
-              </p>
-            </div>
+            <AudioCheck
+              checked={props.keepAudio}
+              onChange={props.onKeepAudio}
+              label={translate('imagine.keepAudioHint')}
+              state={translate(props.keepAudio ? 'imagine.keepAudioOn' : 'imagine.keepAudioOff')}
+            />
           )}
 
           {/*
@@ -425,22 +417,12 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
             * the people only move to.
             */}
           {spec.options.includes('lipSync') && (
-            <div className={css.block}>
-              <h3 className={css.blockTitle}>{translate('imagine.label.audio')}</h3>
-              <label className={css.check}>
-                <input
-                  type="checkbox"
-                  checked={props.lipSync}
-                  onChange={(event) => { props.onLipSync(event.target.checked) }}
-                />
-                <span>{translate('imagine.lipSyncHint')}</span>
-              </label>
-              <p className={css.dropHint}>
-                {props.lipSync
-                  ? translate('imagine.lipSyncOn')
-                  : translate('imagine.lipSyncOff')}
-              </p>
-            </div>
+            <AudioCheck
+              checked={props.lipSync}
+              onChange={props.onLipSync}
+              label={translate('imagine.lipSyncHint')}
+              state={translate(props.lipSync ? 'imagine.lipSyncOn' : 'imagine.lipSyncOff')}
+            />
           )}
 
           {spec.id === 'upscale' && props.staged.source !== undefined && (() => {

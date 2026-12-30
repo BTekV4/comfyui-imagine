@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { isUploaded, moreShown, pageSlice, pickerTabs, PICKER_PAGE, toggleStaged } from '../web/vendor-imagine/client/media-picker-model.ts'
+import { isUploaded, matchesSearch, moreShown, pageSlice, pickerTabs, PICKER_PAGE, toggleStaged } from '../web/vendor-imagine/client/media-picker-model.ts'
 import { MAX_STAGED_FILES } from '../shared/imagine-chat.ts'
 import type { GalleryItem } from '../shared/imagine-types.ts'
 
@@ -84,4 +84,14 @@ test('the list is drawn a page at a time, and never past what it holds', () => {
   assert.equal(pageSlice(short, PICKER_PAGE).length, 1)
   assert.equal(pageSlice(list, 0).length, PICKER_PAGE)
   assert.equal(moreShown(-5, list.length), PICKER_PAGE)
+})
+
+test('a search lists what the index found, and a track by its name', () => {
+  const hits = new Set(['job-4.webp'])
+  const found = (query: string, known?: ReadonlySet<string>) => GALLERY.filter(entry => matchesSearch(entry.name, query, known)).map(entry => entry.name)
+  assert.deepEqual(found('red car', hits), ['job-4.webp'])
+  assert.deepEqual(found('Track', new Set()), ['upload-track0001.mp3'])
+  // Before the first answer, and with an empty box, nothing is hidden.
+  assert.equal(found('red car').length, GALLERY.length)
+  assert.equal(found('  ', hits).length, GALLERY.length)
 })

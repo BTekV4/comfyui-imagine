@@ -16,14 +16,15 @@
  * @module MediaPicker
  */
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { IconCross, IconSearchOutlineRegular } from '../../shims/primitives/index.ts'
 import { translate } from './locale-store.ts'
-import { searchMedia, THUMB_SMALL, thumbUrlOf } from './gallery-api.ts'
+import { THUMB_SMALL, thumbUrlOf } from './gallery-api.ts'
 import { Still } from './Still.tsx'
 import { AudioMark } from './imagine-bits.tsx'
-import { moreShown, pageSlice, pickerTabs, PICKER_PAGE, type PickerTabs } from './media-picker-model.ts'
+import { moreShown, pageSlice, pickerTabs, PICKER_PAGE, UPLOAD_ACCEPT } from './media-picker-model.ts'
+import { useMediaSearch } from './use-media-search.ts'
 import type { GalleryItem } from '../../../shared/imagine-types.ts'
 import css from './MediaPicker.module.css'
 
@@ -35,9 +36,6 @@ const TABS = [
 
 /** One tab's name. */
 type PickerTab = typeof TABS[number]['id']
-
-/** How long the search box waits before asking the host. */
-const SEARCH_PAUSE_MS = 220
 
 export interface MediaPickerProps {
   /** The whole inventory, newest first, as the page already holds it. */
@@ -74,8 +72,7 @@ export interface MediaPickerProps {
 export function MediaPicker({ gallery, staged, limit, onToggle, onUpload, onClose, style, owner }: MediaPickerProps) {
   const [tab, setTab] = useState<PickerTab>('creations')
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<ReadonlySet<string> | undefined>(undefined)
-  const [searching, setSearching] = useState(false)
+  const { hits, searching } = useMediaSearch(query)
   const [dropping, setDropping] = useState(false)
   const [shown, setShown] = useState(PICKER_PAGE)
   const box = useRef<HTMLDivElement>(null)
@@ -122,38 +119,12 @@ export function MediaPicker({ gallery, staged, limit, onToggle, onUpload, onClos
     return () => { window.removeEventListener('pointerdown', onDown, true) }
   }, [])
 
-  /*
-   * The search is the Media page's own: the server keeps an index of the words
-   * a file was made with and of what a vision pass saw in it, because the file
-   * names are opaque. One pause between typing and asking, so a word is not
-   * sent once per key.
-   */
-  useEffect(() => {
-    const asked = query.trim()
-    if (asked === '') {
-      setHits(undefined)
-      setSearching(false)
-      return
-    }
-    setSearching(true)
-    let live = true
-    const timer = setTimeout(() => {
-      searchMedia(asked).then((answer) => {
-        if (!live) return
-        setHits(new Set(answer?.names ?? []))
-        setSearching(false)
-      }, () => {
-        if (!live) return
-        setHits(new Set())
-        setSearching(false)
-      })
-    }, SEARCH_PAUSE_MS)
-    return () => { live = false; clearTimeout(timer) }
-  }, [query])
-
-  const lists: PickerTabs = pickerTabs(gallery)
-  const listed = (tab === 'creations' ? lists.creations : lists.uploads)
-    .filter(item => hits === undefined || hits.has(item.name))
+  // Not on every key typed or file staged: the gallery runs to thousands.
+  const lists = useMemo(() => pickerTabs(gallery), [gallery])
+  const listed = useMemo(
+    () => lists[tab].filter(item => hits === undefined || hits.has(item.name)),
+    [lists, tab, hits],
+  )
   // A page of tiles at a time: a gallery of thousands is not thousands of
   // nodes to lay out before the first one is seen.
   const drawn = pageSlice(listed, shown)
@@ -235,7 +206,7 @@ export function MediaPicker({ gallery, staged, limit, onToggle, onUpload, onClos
               ref={picker}
               className={css.hiddenFile}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,audio/mpeg,audio/wav,audio/flac,audio/ogg,audio/mp4"
+              accept={UPLOAD_ACCEPT}
               multiple
               onChange={(event) => {
                 const files = [...event.target.files ?? []]

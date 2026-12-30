@@ -32,11 +32,12 @@ import {
 import { IconHeart } from './canvas-icons.tsx'
 import { LiveClip } from './LiveClip.tsx'
 import { Still } from './Still.tsx'
-import { changeTags as postTags, fetchTags, mediaUrlOf, searchMedia, thumbUrlOf, THUMB_SMALL, THUMB_TILE } from './gallery-api.ts'
+import { changeTags as postTags, fetchTags, mediaUrlOf, thumbUrlOf, THUMB_SMALL, THUMB_TILE } from './gallery-api.ts'
 import { prefersReducedMotion } from './imagine-bits.tsx'
 import { itemRatio } from './imagine-settings.ts'
 import type { GalleryItem, MediaTag } from '../../../shared/imagine-types.ts'
 import { useDismiss } from './use-dismiss.ts'
+import { useMediaSearch } from './use-media-search.ts'
 import { bandAround, useGrowOnTail, useScrollMeasure } from './use-scroll-band.ts'
 import css from './MediaPage.module.css'
 
@@ -108,11 +109,7 @@ export function MediaPage({ items, liked, onLike, onBack, onOpenTrash, onOpen, o
   const [width, setWidth] = useState(0)
   /** What is in the search box. */
   const [query, setQuery] = useState('')
-  /** The files the index found for the current search; undefined = no search. */
-  const [hits, setHits] = useState<ReadonlySet<string>>()
-  /** How many the index found, even beyond the names the answer carries. */
-  const [found, setFound] = useState(0)
-  const [searching, setSearching] = useState(false)
+  const { hits, found, searching } = useMediaSearch(query)
   const grid = useRef<HTMLDivElement>(null)
   /** The pending single click: a double click cancels it and opens the viewer. */
   const openTimer = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined)
@@ -153,38 +150,6 @@ export function MediaPage({ items, liked, onLike, onBack, onOpenTrash, onOpen, o
   useEffect(() => {
     fetchTags().then(setTags, () => undefined)
   }, [])
-  /*
-   * The search looks at the files' words — the prompt they were made with and
-   * what vision saw in them — because the names are UUIDs and cannot be
-   * searched. The index is the server's: the box asks it, with a pause so as
-   * not to ask on every key, and the drawing filters by the names returned.
-   */
-  useEffect(() => {
-    const asked = query.trim()
-    if (asked === '') {
-      setHits(undefined)
-      setFound(0)
-      setSearching(false)
-      return
-    }
-    setSearching(true)
-    let live = true
-    const timer = setTimeout(() => {
-      searchMedia(asked).then((answer) => {
-        if (!live) return
-        setHits(new Set(answer?.names ?? []))
-        setFound(answer?.total ?? 0)
-        setSearching(false)
-      }, () => {
-        if (!live) return
-        setHits(new Set())
-        setFound(0)
-        setSearching(false)
-      })
-    }, 220)
-    return () => { live = false; clearTimeout(timer) }
-  }, [query])
-
   const activeTag = tags.find(tag => tag.id === tab)
   // A tag deleted, or gone on another device, leaves the page on "All".
   useEffect(() => { if (tab !== 'all' && tab !== 'liked' && activeTag === undefined && tags.length > 0) setTab('all') }, [tab, activeTag, tags.length])
