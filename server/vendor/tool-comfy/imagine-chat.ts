@@ -28,6 +28,7 @@ import { groundTarget } from './grounding.ts'
 import {
   asksAllCardValues, cardInputKey, cardPromptInFields, cardPromptLines, originCardText,
 } from './card-prompt.ts'
+import { cardBatch, cardFieldProblem, inheritedCardFields, type CardFields } from './card-run.ts'
 import { RELIGHT_LOOKS, relightLookOf } from '../../../shared/relight-looks.ts'
 import {
   IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, MAX_STORY_SECONDS, UPSCALE_IMAGE_STEPS, UPSCALE_VIDEO_STEPS,
@@ -1207,49 +1208,6 @@ function intentOf(
   }
 }
 
-/** The controls a project already ran a card with, newest file first. */
-function inheritedCardFields(card: WorkflowCard, files: readonly ImagineChatFile[]): Readonly<Record<string, string | number | boolean>> {
-  const out: Record<string, string | number | boolean> = {}
-  const origins: readonly Readonly<Record<string, string | number | boolean>>[] = files.flatMap((file) => {
-    const made = file.made
-    return made?.action === 'custom' && made.customWorkflowId === card.id && made.customFields !== undefined
-      ? [made.customFields]
-      : []
-  })
-  if (origins.length === 0) return out
-  /*
-   * The mode, not the newest file alone: a single wrong run (a look that came
-   * out with the graph's default) must not turn the next "all the poses" into
-   * that look. A placeholder in parentheses (`(nessuna posa)`) loses to any
-   * real value; counts win, then the newest file breaks the tie.
-   */
-  for (const input of card.inputs) {
-    const key = cardInputKey(input)
-    const counts = new Map<string, { readonly value: string | number | boolean; count: number; first: number }>()
-    let index = 0
-    for (const fields of origins) {
-      const value = fields[key]
-      if (value === undefined) continue
-      const id = `${typeof value}:${String(value)}`
-      const seen = counts.get(id)
-      if (seen === undefined) counts.set(id, { value, count: 1, first: index })
-      else seen.count += 1
-      index += 1
-    }
-    let best: { readonly value: string | number | boolean; count: number; first: number } | undefined
-    for (const entry of counts.values()) {
-      const placeholder = typeof entry.value === 'string' && entry.value.trim().startsWith('(')
-      const bestPlaceholder = best !== undefined && typeof best.value === 'string' && best.value.trim().startsWith('(')
-      const better = best === undefined
-        || (bestPlaceholder && !placeholder)
-        || (bestPlaceholder === placeholder && (entry.count > best.count || (entry.count === best.count && entry.first < best.first)))
-      if (better) best = entry
-    }
-    if (best !== undefined) out[key] = best.value
-  }
-  return out
-}
-
 /**
  * Turn the card intents into the runs they really are.
  *
@@ -1271,7 +1229,8 @@ function prepareCustomAnswer(
   request: ImagineChatRequest,
   cards: readonly WorkflowCard[],
 ): ImagineChatReply {
-  const files = [...request.recent ?? [], ...request.staged ?? []]
+  // The staged files first, as the agent lists them: see `inheritedCardFields`.
+  const made = [...request.staged ?? [], ...request.recent ?? []].map(file => file.made)
   const out: ImagineChatIntent[] = []
   const notes: string[] = []
   const wantsAll = asksAllCardValues(request.text)
@@ -1289,37 +1248,14 @@ function prepareCustomAnswer(
       out.push(intent)
       continue
     }
-    const batchKey = card.batchControl === undefined ? undefined : cardInputKey(card.batchControl)
     const requestedBatch = intent.batchAll === true || wantsAll
-    const isBatch = requestedBatch && batchKey !== undefined
-    const merged: Record<string, string | number | boolean> = {
-      ...inheritedCardFields(card, files),
-      ...intent.customFields ?? {},
-    }
-    let refused: string | undefined
-    for (const input of card.inputs) {
-      const key = cardInputKey(input)
-      if (isBatch && key === batchKey) continue
-      const value = merged[key]
-      const options = card.options?.[key]
-      if (value === undefined) {
-        if (options !== undefined && input.kind === 'combo') {
-          refused = message('chat.cardNeedsValue', {
-            card: card.title, label: input.label, values: options.join(', '),
-          })
-          break
-        }
-        continue
-      }
-      if (options !== undefined && (typeof value !== 'string' || !options.includes(value))) {
-        refused = message('chat.cardValueNotValid', {
-          card: card.title, label: input.label, value: String(value), values: options.join(', '),
-        })
-        break
-      }
-    }
-    if (refused !== undefined) {
-      notes.push(refused)
+    const merged: CardFields = { ...inheritedCardFields(card, made), ...intent.customFields ?? {} }
+    const problem = cardFieldProblem(card, merged, requestedBatch)
+    if (problem !== undefined) {
+      const facts = { card: card.title, label: problem.input.label, values: problem.options.join(', ') }
+      notes.push(problem.kind === 'missing'
+        ? message('chat.cardNeedsValue', facts)
+        : message('chat.cardValueNotValid', { ...facts, value: String(problem.value) }))
       continue
     }
     const fields: Record<string, string | number | boolean> = {}
@@ -1333,20 +1269,15 @@ function prepareCustomAnswer(
     if (requestedBatch) {
       if (expandedCards.has(card.id)) continue
       expandedCards.add(card.id)
-      const raw = batchKey === undefined ? undefined : card.options?.[batchKey]
-      const values = raw?.filter(value => !value.trim().startsWith('('))
-      if (batchKey === undefined || values === undefined || values.length < 2) {
-        notes.push(message('chat.cardBatchUnavailable', { card: card.title }))
+      const batch = cardBatch(card)
+      if ('problem' in batch) {
+        notes.push(batch.problem === 'unavailable'
+          ? message('chat.cardBatchUnavailable', { card: card.title })
+          : message('chat.cardBatchTooMany', { card: card.title, count: String(batch.count), max: String(MAX_CARD_BATCH) }))
         continue
       }
-      if (values.length > MAX_CARD_BATCH) {
-        notes.push(message('chat.cardBatchTooMany', {
-          card: card.title, count: String(values.length), max: String(MAX_CARD_BATCH),
-        }))
-        continue
-      }
-      for (const value of values) {
-        out.push({ ...cleanBase, customFields: { ...fields, [batchKey]: value } })
+      for (const value of batch.values) {
+        out.push({ ...cleanBase, customFields: { ...fields, [batch.key]: value } })
       }
       continue
     }

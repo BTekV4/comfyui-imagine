@@ -592,6 +592,24 @@ test('one wrong newest file does not change the look inherited for all the poses
   assert.ok(answer.intents.every(intent => intent.prompt === ''), 'the sentence prompt must not overwrite the look title')
 })
 
+test('on a tie the photo the user staged gives the look, not the board\'s newest', async () => {
+  const host = hostSaying(JSON.stringify({
+    reply: 'Rigenero tutte le pose.',
+    intents: [{ action: 'custom', prompt: '', customWorkflowId: LOOKBOOK.id, batchAll: true }],
+  }))
+  const made = (name: string, title: string) => ({
+    name,
+    kind: 'image' as const,
+    made: { action: 'custom' as const, prompt: '', customWorkflowId: LOOKBOOK.id, customFields: { '276.title': title } },
+  })
+  const answer = await readImagineChat(host, ask('rigenera tutte le pose', {
+    staged: [made('staged.png', '2B NIER CON VISOR MASCHERA')],
+    recent: [made('newest.png', 'CARABINIERA')],
+  }), inventoryOf({ cards: [LOOKBOOK] }))
+  assert.equal(answer.intents.length, 2)
+  assert.ok(answer.intents.every(intent => intent.customFields?.['276.title'] === '2B NIER CON VISOR MASCHERA'))
+})
+
 test('a card value is copied from its list: missing or invented ones are refused, never defaulted', async () => {
   const missing = hostSaying(JSON.stringify({
     reply: 'Fatto.',
