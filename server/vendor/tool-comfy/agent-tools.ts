@@ -40,7 +40,7 @@ import { frameAt } from './media-tools.ts'
 import { galleryItemOf, kindOf, listGallery, safeBasename } from './gallery.ts'
 import { groundTarget } from './grounding.ts'
 import { eyesOf } from './eyes.ts'
-import { recallNotes, rememberSight } from './imagine-notes.ts'
+import { recallNotes, rememberSight, type ImagineFileNote } from './imagine-notes.ts'
 import { sightInMemory } from './imagine-sight.ts'
 import { loadImagineStore } from './imagine-store.ts'
 import { lookWith } from './imagine-models.ts'
@@ -50,8 +50,9 @@ import { recallEditState } from './edit-state.ts'
 import { localizedDefect } from './edit-attempts.ts'
 import type { ImagineJob } from './job-queue.ts'
 import { jobBodyProblem, type JobBody } from './job-start.ts'
-import { customFieldsOf, type WorkflowCard, type WorkflowInventory } from './imagine-chat.ts'
+import { customFieldsOf, type WorkflowInventory } from './imagine-chat.ts'
 import { asksAllCardValues, cardPromptInFields } from './card-prompt.ts'
+import { cardBatch, cardFieldProblem, inheritedCardFields } from './card-run.ts'
 import { MAX_JOB_COUNT } from './job-request.ts'
 import { loadCustomWorkflow } from './custom-workflows.ts'
 import type { RunnableGraph } from './imagine-chat.ts'
@@ -130,62 +131,6 @@ function done(result: Readonly<Record<string, unknown>>): AgentToolOutcome {
 /** A refusal the model can read and correct. */
 function refused(error: string): AgentToolOutcome {
   return { result: { ok: false, error }, jobs: [], files: [] }
-}
-
-/**
- * The controls a project already ran a card with: the newest known file made
- * by that card carries them in its note. A card whose value the sentence left
- * out takes the one the project's previous files used, never the graph's own
- * default (which is another look).
- * @param card - the card being run.
- * @param known - the files the turn offered, staged then recent.
- * @returns the known controls by `<node>.<field>`.
- */
-async function inheritedCardFields(
-  card: WorkflowCard,
-  known: readonly MediaFileRef[],
-): Promise<Readonly<Record<string, string | number | boolean>>> {
-  if (known.length === 0) return {}
-  const notes = await recallNotes(known.map(file => file.name)).catch(() => new Map())
-  const origins: (Readonly<Record<string, string | number | boolean>>)[] = []
-  for (const file of known) {
-    const origin = notes.get(file.name)?.origin
-    if (origin?.action !== 'custom' || origin.customWorkflowId !== card.id || origin.customFields === undefined) continue
-    origins.push(origin.customFields)
-  }
-  if (origins.length === 0) return {}
-  /*
-   * The mode, not the newest file alone: a single wrong run (a look that came
-   * out with the graph's default) must not turn the next "all the poses" into
-   * that look. A placeholder in parentheses loses to any real value; counts
-   * win, then the newest file breaks the tie.
-   */
-  const out: Record<string, string | number | boolean> = {}
-  for (const input of card.inputs) {
-    const key = `${input.node}.${input.field}`
-    const counts = new Map<string, { readonly value: string | number | boolean; count: number; first: number }>()
-    let index = 0
-    for (const fields of origins) {
-      const value = fields[key]
-      if (value === undefined) continue
-      const id = `${typeof value}:${String(value)}`
-      const seen = counts.get(id)
-      if (seen === undefined) counts.set(id, { value, count: 1, first: index })
-      else seen.count += 1
-      index += 1
-    }
-    let best: { readonly value: string | number | boolean; count: number; first: number } | undefined
-    for (const entry of counts.values()) {
-      const placeholder = typeof entry.value === 'string' && entry.value.trim().startsWith('(')
-      const bestPlaceholder = best !== undefined && typeof best.value === 'string' && best.value.trim().startsWith('(')
-      const better = best === undefined
-        || (bestPlaceholder && !placeholder)
-        || (bestPlaceholder === placeholder && (entry.count > best.count || (entry.count === best.count && entry.first < best.first)))
-      if (better) best = entry
-    }
-    if (best !== undefined) out[key] = best.value
-  }
-  return out
 }
 
 /**
@@ -1502,32 +1447,18 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         return refused('batchAll must be true or false')
       }
       const batchAll = args['batchAll'] === true || asksAllCardValues(deps.asked)
-      const inherited = await inheritedCardFields(card, deps.known)
+      const notes = await recallNotes(deps.known.map(file => file.name)).catch(() => new Map<string, ImagineFileNote>())
+      const inherited = inheritedCardFields(card, deps.known.map(file => notes.get(file.name)?.origin))
       const fields = { ...inherited, ...customFieldsOf(args['customFields'], card) ?? {} }
       if (cardPromptInFields(card)) prompt = ''
-      const batchKey = card.batchControl === undefined
-        ? undefined
-        : `${card.batchControl.node}.${card.batchControl.field}`
-      /*
-       * A card's combo controls are closed lists. A value off the list would
-       * be refused by ComfyUI only after a run was queued; a missing one would
-       * silently become the graph's default (another look). Refuse here with
-       * the list so the model copies a real value or asks the user.
-       */
-      for (const input of card.inputs) {
-        const key = `${input.node}.${input.field}`
-        if (batchAll && key === batchKey) continue
-        const value = fields[key]
-        const options = card.options?.[key]
-        if (value === undefined) {
-          if (options !== undefined && input.kind === 'combo') {
-            return refused(`the card "${card.title}" needs a value for "${input.label}" (${key}): ask the user which one, from: ${options.join(', ')} — do not fall back to the graph's default`)
-          }
-          continue
-        }
-        if (options !== undefined && (typeof value !== 'string' || !options.includes(value))) {
-          return refused(`"${String(value)}" is not one of the values of "${input.label}" (${key}) on card "${card.title}": copy one of: ${options.join(', ')}`)
-        }
+      // Refused here with the list, so the model copies a real value or asks
+      // the user (`cardFieldProblem`).
+      const problem = cardFieldProblem(card, fields, batchAll)
+      if (problem !== undefined) {
+        const values = problem.options.join(', ')
+        return refused(problem.kind === 'missing'
+          ? `the card "${card.title}" needs a value for "${problem.input.label}" (${problem.key}): ask the user which one, from: ${values} — do not fall back to the graph's default`
+          : `"${String(problem.value)}" is not one of the values of "${problem.input.label}" (${problem.key}) on card "${card.title}": copy one of: ${values}`)
       }
       const files: Record<string, string> = {}
       if (typeof args['customFiles'] === 'object' && args['customFiles'] !== null) {
@@ -1560,14 +1491,13 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       const againstSpec = specRefusals(spec, { fields: runFields })
       if (againstSpec.length > 0) return refused(againstSpec.join('; '))
       if (batchAll) {
-        const raw = batchKey === undefined ? undefined : card.options?.[batchKey]
-        const values = raw?.filter(value => !value.trim().startsWith('('))
-        if (batchKey === undefined || values === undefined || values.length < 2) {
-          return refused(`the card "${card.title}" has no batch list of values to run (or ComfyUI did not report it)`)
+        const batch = cardBatch(card)
+        if ('problem' in batch) {
+          return refused(batch.problem === 'unavailable'
+            ? `the card "${card.title}" has no batch list of values to run (or ComfyUI did not report it)`
+            : `the card "${card.title}" has ${String(batch.count)} values; the ceiling is ${String(MAX_CARD_BATCH)} runs in one turn`)
         }
-        if (values.length > MAX_CARD_BATCH) {
-          return refused(`the card "${card.title}" has ${String(values.length)} values; the ceiling is ${String(MAX_CARD_BATCH)} runs in one turn`)
-        }
+        const { key: batchKey, values } = batch
         if (deps.canQueue(values.length) < values.length) {
           return refused(queueRefusal(deps.canQueue(values.length), values.length))
         }
