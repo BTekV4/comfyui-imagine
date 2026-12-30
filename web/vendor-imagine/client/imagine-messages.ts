@@ -7,7 +7,7 @@
  */
 
 import { messageOf } from './message-of.ts'
-import type { GalleryItem, GalleryTool, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
+import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import { ACTION_TRAITS } from './action-traits.ts'
 import type { ImagineChatEvent } from '../../../shared/imagine-chat.ts'
 import { refusedInputs } from './comfy-errors.ts'
@@ -15,54 +15,6 @@ import type { ImagineMode } from './imagine-settings.ts'
 import type { ComfyLocaleKey } from './locales.ts'
 import type { ImagineThought } from './reading-trace.ts'
 import { translate } from './locale-store.ts'
-
-/**
- * Whether each host tool's files take minutes each on the GPU.
- *
- * Typed over every `GalleryTool`, so a new tool has to say which it is: the
- * hand-kept set this replaced (2026-11-15) had missed `regenerate_detail` and
- * `swap_person`, whose clips then got the photos' short gap and opened a row
- * each — the very split `runGapOf` is there to prevent.
- */
-const SLOW_TOOLS: Readonly<Record<GalleryTool, boolean>> = {
-  generate_image: false,
-  generate_lookbook: false,
-  edit_image: false,
-  add_audio: false,
-  remove_background: false,
-  relight: false,
-  upscale_image: false,
-  generate_music: false,
-  change_voice: false,
-  speak_text: false,
-  create_video: true,
-  extend_video: true,
-  recreate_video: true,
-  regenerate_detail: true,
-  object_swap: true,
-  swap_person: true,
-  animated_background: true,
-  upscale_video: true,
-  videoclip: true,
-}
-
-/**
- * Longest gap between two files of one run on the board, by the kind of file.
- *
- * Files are grouped by when they finished: a finished job leaves the queue,
- * so when it was queued is not known any more. Photos come out seconds apart;
- * three videos asked in one line come out one after the other, four minutes
- * each, and with the photos' three minutes every clip opened a row of its own
- * — a column of single videos beside a row of photos (2026-10-19).
- * @param kind - the tool that made the file, or its media kind.
- * @returns the gap in milliseconds.
- */
-export function runGapOf(kind: string): number {
-  // A clip with no tool on record (written before the host read the prefix)
-  // is still a clip: it is keyed by its media kind, `video`.
-  const slow = kind === 'video' || (Object.hasOwn(SLOW_TOOLS, kind) && SLOW_TOOLS[kind as GalleryTool])
-  return slow ? 600_000 : 180_000
-}
 
 /**
  * Minutes of card time one clip of a long video costs, for the note that says

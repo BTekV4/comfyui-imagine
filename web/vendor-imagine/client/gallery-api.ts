@@ -12,7 +12,7 @@ import type {
   MusicClipRequest,
 } from '../../../shared/imagine-types.ts'
 import type {
-  ImagineChatAsk, ImagineChatEvent, ImagineChatReply, WorkflowDiff, WorkflowPlan, WorkflowValueChange,
+  ImagineChatEvent, WorkflowDiff, WorkflowPlan, WorkflowValueChange,
 } from '../../../shared/imagine-chat.ts'
 import type { AgentChatAnswer, AgentChatAsk, AgentConfirmation } from '../../../shared/agent-chat.ts'
 import type { CanvasRect, ImagineProject, ImagineRemovals } from '../../../shared/imagine-projects.ts'
@@ -182,30 +182,6 @@ export async function applyWorkflowChanges(
 }
 
 /**
- * Read one written line into the runs it asks for (POST /comfy-imagine/chat).
- *
- * Inside a project the composer has no controls, so this is what decides the
- * action and its parameters. It queues nothing: the caller starts the runs, so
- * a misreading is corrected by writing again rather than by cancelling a job.
- * @param asked - the line, the conversation, the staged and recent files.
- * @param signal - aborts a reading the user gave up on.
- * @returns what to say back and what to queue.
- */
-export async function readImagineChat(
-  asked: ImagineChatAsk,
-  signal?: AbortSignal,
-  watch?: (event: ImagineChatEvent) => void,
-): Promise<ImagineChatReply> {
-  const streaming = watch !== undefined
-  // The reading has no deadline of its own: a model that never answers is a
-  // spinner the chat cannot leave, so the column carries a way to give up.
-  const response = await request('/comfy-imagine/chat', 'POST', streaming ? { ...asked, stream: true } : asked,
-    signal === undefined ? {} : { signal })
-  if (!streaming) return await readJson<ImagineChatReply>(response, 'chat')
-  return await readChatStream(response, watch)
-}
-
-/**
  * Ask the host to look at these stills now, so a later line finds them seen.
  *
  * Fire and forget: the host queues one vision call per still it has not seen
@@ -218,24 +194,6 @@ export async function askToLook(names: readonly string[]): Promise<void> {
   try {
     await request('/comfy-imagine/sight', 'POST', { names })
   } catch { /* the look is a head start, not a requirement */ }
-}
-
-/**
- * Read the event stream one reading produces, up to its finished answer.
- *
- * Steps are handed to the caller as they arrive and the answer is returned;
- * a frame that does not parse is dropped rather than failing the turn, since
- * losing a step costs a line of thinking and failing costs the answer.
- * @param response - the open `text/event-stream` response.
- * @param watch - told about each step as it happens.
- * @returns the finished answer.
- * @throws {Error} when the stream ends without one.
- */
-async function readChatStream(
-  response: Response,
-  watch: (event: ImagineChatEvent) => void,
-): Promise<ImagineChatReply> {
-  return await readEventStream<ImagineChatReply>(response, watch)
 }
 
 /**
@@ -257,10 +215,12 @@ export async function readAgentChat(
   watch?: (event: ImagineChatEvent) => void,
 ): Promise<AgentChatAnswer> {
   const streaming = watch !== undefined
+  // The reading has no deadline of its own: a model that never answers is a
+  // spinner the chat cannot leave, so the column carries a way to give up.
   const response = await request('/comfy-imagine/agent', 'POST', streaming ? { ...asked, stream: true } : asked,
     signal === undefined ? {} : { signal })
   if (!streaming) return await readJson<AgentChatAnswer>(response, 'chat')
-  return await readEventStream<AgentChatAnswer>(response, watch)
+  return await readEventStream(response, watch)
 }
 
 /**
@@ -286,27 +246,28 @@ export async function confirmAgentChat(
   const response = await request('/comfy-imagine/agent', 'POST', body,
     signal === undefined ? {} : { signal })
   if (!streaming) return await readJson<AgentChatAnswer>(response, 'chat')
-  return await readEventStream<AgentChatAnswer>(response, watch)
+  return await readEventStream(response, watch)
 }
 
 /**
- * Read the event stream a reading or an agent turn produces, up to its
- * finished answer. The two answers have different shapes, the frames do not:
- * a `done` frame carries whichever the caller asked for.
+ * Read the event stream a turn produces, up to its finished answer.
+ *
+ * A frame that does not parse is dropped rather than failing the turn: losing
+ * a step costs a line of thinking, failing costs the answer.
  * @param response - the open `text/event-stream` response.
  * @param watch - told about each step as it happens.
  * @returns the finished answer.
  * @throws {Error} when the stream ends without one.
  */
-async function readEventStream<T>(
+async function readEventStream(
   response: Response,
   watch: (event: ImagineChatEvent) => void,
-): Promise<T> {
-  if (!response.ok || response.body === null) return await readJson<T>(response, 'chat')
+): Promise<AgentChatAnswer> {
+  if (!response.ok || response.body === null) return await readJson<AgentChatAnswer>(response, 'chat')
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  let answer: T | undefined
+  let answer: AgentChatAnswer | undefined
   /** One `data:` frame: a step for the caller, or the answer to return. */
   const take = (frame: string): void => {
     const payload = frame.split('\n')
@@ -314,7 +275,7 @@ async function readEventStream<T>(
       .map(line => line.slice('data:'.length).trim())
       .join('')
     if (payload.length === 0) return
-    let event: { kind?: string; answer?: T }
+    let event: { kind?: string; answer?: AgentChatAnswer }
     try {
       event = JSON.parse(payload) as typeof event
     } catch {
@@ -784,15 +745,6 @@ export interface SocialPostInput {
   readonly aiLabel?: boolean
   /** An ISO date to schedule it, or null to turn it back into a draft. */
   readonly scheduledAt?: string | null
-}
-
-/**
- * Read the publication queue from GET /social/posts.
- * @returns the posts, newest first.
- */
-export async function fetchSocialPosts(): Promise<readonly SocialPost[]> {
-  const body = await getJson<{ posts?: SocialPost[] }>('/plugin/instagram/social/posts', 'social-posts')
-  return Array.isArray(body.posts) ? body.posts : []
 }
 
 /**
