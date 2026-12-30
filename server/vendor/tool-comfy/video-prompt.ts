@@ -410,20 +410,6 @@ function dropClauses(text: string, doomed: RegExp): { text: string; stripped: st
 }
 
 /**
- * Take the audio prohibitions out of one field's prose.
- *
- * The same rule as {@link sanitizeH3Prompt} for the callers that compose the
- * full-reference format themselves (the object swap): a prohibition in
- * `overall_soundscape` or `non_diegetic_music` is not a direction at cfg 1, it
- * is a line of narration the model may read out.
- * @param text - the field's prose.
- * @returns the cleaned prose and the clauses taken out.
- */
-export function stripAudioDirections(text: string): { text: string; stripped: readonly string[] } {
-  return dropClauses(text, NEGATIVE_AUDIO)
-}
-
-/**
  * Take the audio prohibitions out of a written H3 prompt.
  *
  * The writer is told not to write them, but it is a small vision model and it

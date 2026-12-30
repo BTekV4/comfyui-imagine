@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { modelLabelOfGraph, modelLabelOfName } from '../server/vendor/tool-comfy/model-label.ts'
+import { modelLabelOfGraph } from '../server/vendor/tool-comfy/model-label.ts'
 import type { ComfyGraph } from '../server/vendor/comfyui/index.ts'
 
 const graph = (nodes: Record<string, { class_type: string; inputs: Record<string, unknown> }>): ComfyGraph =>
@@ -41,7 +41,6 @@ test('the Piper text-to-speech node labels its card', () => {
   assert.equal(modelLabelOfGraph(graph({ '1': { class_type: 'ImagineTextToSpeech', inputs: { voice: 'it_IT-paola-medium' } } })), 'Piper')
 })
 
-test('a configured model id gets the same public name; no model means no label', () => {
-  assert.equal(modelLabelOfName('pocket-tts'), 'PocketTTS')
+test('a graph that loads no model has no label', () => {
   assert.equal(modelLabelOfGraph(graph({ '1': { class_type: 'LoadImage', inputs: { image: 'input.png' } } })), undefined)
 })

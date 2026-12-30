@@ -1628,7 +1628,6 @@ function missingGraph(intent: ImagineChatIntent, inventory: WorkflowInventory, e
       : message('chat.cardNotConfigured', { id })
   }
   const configured = (run: string): boolean => inventory.list.some(entry => entry.run === run)
-  if (isChatHostAction(intent.action)) return undefined
   switch (intent.action) {
     case 'remix':
       // A zone change needs the graph that keeps the rest of the photo; a
@@ -1670,7 +1669,7 @@ function missingGraph(intent: ImagineChatIntent, inventory: WorkflowInventory, e
         : notConfigured(intent.action)
     default: {
       const runs = ACTION_RUNS[intent.action]
-      // speak is not a graph: it is the speech service, and its own check runs there.
+      // An action with no graph of its own is checked where it runs.
       if (runs === undefined) return undefined
       return configured(runs.workflow) ? undefined : notConfigured(intent.action)
     }
