@@ -140,58 +140,52 @@ function generateHashtags(type: PostType, prompt: string, proposed: readonly str
 
 /* ---------------------------------------------------------------- templates */
 
-/** What the templates can mention; the preview passes none of it today. */
-interface TemplateFacts {
-  readonly outfit?: string
-  readonly location?: string
-  readonly mood?: string
-}
-
-const PHOTO_TEMPLATES: readonly ((v: TemplateFacts) => string)[] = [
-  (v) => `La luce stasera era perfetta ✨ ${v.outfit || ''} ${v.location ? 'a ' + v.location : ''}`.trim(),
-  (v) => `${v.mood || 'Vibe speciale'} in una serata indimenticabile 🌟 ${v.location ? '— ' + v.location : ''}`.trim(),
-  (v) => `Luci, ombre e quel momento giusto ✨ ${v.outfit || ''}`.trim(),
-  (v) => `Golden hour come si deve 🌅 ${v.mood || ''} ${v.location ? 'a ' + v.location : ''}`.trim(),
-  (v) => `${v.outfit || 'Look del giorno'} — oggi mi sentivo così 💫`,
-  (v) => `Questo outfit mi ha cambiato la giornata ✨ ${v.location || ''}`.trim(),
-  (v) => `Quando il look incontra il mood giusto 🔥 ${v.mood || ''}`,
-  (v) => `Non ci aspettavo che venisse così bene 🙈 ${v.outfit || ''}`,
-  (v) => `Mi sono sentita in un altro mondo oggi ✨ ${v.mood || ''}`,
-  (v) => `Certe serate non le scordi 🌟 ${v.location ? '— ' + v.location : ''}`.trim(),
-  (v) => `Energy pura 🔥 ${v.mood || ''} ${v.outfit ? 'con ' + v.outfit : ''}`.trim(),
-  (v) => `Il tipo di giornata che ti ricarica 🌸 ${v.location || ''}`.trim(),
-  (v) => `Un attimo rubato al tempo. ${v.outfit || ''} ${v.location ? 'a ' + v.location : ''} ✨`.trim(),
-  () => `Stasera ho deciso di uscire e guardate cosa è successo 🌟`,
-  (v) => `A volte basta un momento per sentirti viva ✨ ${v.mood || ''}`,
-  (v) => `Foto scattata al momento giusto — ${v.mood || 'vibe perfetto'} 📸`,
-  (v) => `${v.outfit || 'Look'} 💫`,
-  (v) => `${v.mood || 'Vibe'} ✨ ${v.location || ''}`.trim(),
-  (v) => `${v.outfit || ''} — semplicemente così 🌟`.trim(),
-  (v) => `Non ci credo nemmeno io 🙈✨ ${v.mood || ''}`,
-  (v) => `Oggi mi sentivo così e basta 💃 ${v.outfit || ''}`,
-  (v) => `Quando il mood è al massimo 🔥 ${v.location || ''}`.trim(),
-  (v) => `Soft days, soft light 🌸 ${v.outfit || ''}`,
-  (v) => `Tutto qui, tutto ora ✨ ${v.mood || ''} ${v.location ? 'a ' + v.location : ''}`.trim(),
-  (v) => `Il bello delle piccole cose ✨ ${v.mood || ''}`,
+/*
+ * Used when the writer gave nothing usable: the owner reads the caption before
+ * it goes out, so each one is a whole sentence that fits any picture.
+ */
+const PHOTO_TEMPLATES: readonly string[] = [
+  'La luce stasera era perfetta ✨',
+  'Una serata indimenticabile 🌟',
+  'Luci, ombre e quel momento giusto ✨',
+  'Golden hour come si deve 🌅',
+  'Oggi mi sentivo così 💫',
+  'Questo outfit mi ha cambiato la giornata ✨',
+  'Quando il look incontra il mood giusto 🔥',
+  'Non mi aspettavo che venisse così bene 🙈',
+  'Mi sono sentita in un altro mondo oggi ✨',
+  'Certe serate non le scordi 🌟',
+  'Energia pura 🔥',
+  'Il tipo di giornata che ti ricarica 🌸',
+  'Un attimo rubato al tempo ✨',
+  'Stasera ho deciso di uscire e guardate cosa è successo 🌟',
+  'A volte basta un momento per sentirti viva ✨',
+  'Foto scattata al momento giusto 📸',
+  'Semplicemente così 🌟',
+  'Non ci credo nemmeno io 🙈✨',
+  'Oggi mi sentivo così e basta 💃',
+  'Quando il mood è al massimo 🔥',
+  'Soft days, soft light 🌸',
+  'Tutto qui, tutto ora ✨',
+  'Il bello delle piccole cose ✨',
 ]
 
-const REEL_TEMPLATES: readonly ((v: TemplateFacts) => string)[] = [
-  (v) => `Lo terresti o lo scarteresti? 🔥 ${v.mood || ''}`,
-  (v) => `Meglio così o più dark? 🌙 ${v.mood || ''}`,
-  (v) => `Che vibe ti dà? ✨ ${v.mood || ''}`,
-  (v) => `Team neon o team fantasy? 💜 ${v.mood || ''}`,
-  (v) => `Foto o Reel? 📸🎬 ${v.mood || ''}`,
-  (v) => `Dammi un emoji se ti piace 🔥 ${v.mood || ''}`,
-  (v) => `Cosa ne pensate? 🤔✨ ${v.mood || ''}`,
-  (v) => `Replay se lo rifarei 🔄 ${v.mood || ''}`,
-  (v) => `Salva per dopo 🔖 ${v.mood || ''}`,
-  (v) => `Seguimi per altro contenuto così ✨ ${v.mood || ''}`,
+const REEL_TEMPLATES: readonly string[] = [
+  'Lo terresti o lo scarteresti? 🔥',
+  'Meglio così o più dark? 🌙',
+  'Che vibe ti dà? ✨',
+  'Team neon o team fantasy? 💜',
+  'Foto o Reel? 📸🎬',
+  'Dammi un emoji se ti piace 🔥',
+  'Cosa ne pensate? 🤔✨',
+  'Replay se lo rifaresti 🔄',
+  'Salva per dopo 🔖',
+  'Seguimi per altri contenuti così ✨',
 ]
 
-function pickCaption(type: PostType, facts: TemplateFacts): string {
+function pickCaption(type: PostType): string {
   const templates = type === 'reel' ? REEL_TEMPLATES : PHOTO_TEMPLATES
-  const template = templates[Math.floor(Math.random() * templates.length)] ?? templates[0]
-  return template === undefined ? '' : template(facts)
+  return templates[Math.floor(Math.random() * templates.length)] ?? ''
 }
 
 /* -------------------------------------------------------------- the replies */
@@ -609,7 +603,7 @@ export async function handleCaptionPreview(req: IncomingMessage, res: ServerResp
   const caption = written?.caption
   const fromWriter = isUsableCaption(caption)
   if (written !== undefined && !fromWriter) log(`caption rejected: ${JSON.stringify(caption)}`)
-  const headline = fromWriter ? caption : pickCaption(postType, {})
+  const headline = fromWriter ? caption : pickCaption(postType)
   const subtitle = fromWriter && written?.subtitle !== undefined && written.subtitle.length <= 60 ? written.subtitle : undefined
   if (fromWriter) await rememberRecent(recentPath(), headline, 'caption')
   // The franchise and the character outrank the prompt for the dynamic tags:
