@@ -60,6 +60,46 @@ versions follow [semantic versioning](https://semver.org/).
   removing a LoRA, from a card or from Settings, touched the fast graph only,
   so a LoRA taken out came back with "Quality". Workflows whose recipes already
   differ stay as they are.
+- **An open page no longer reads the whole studio every second.** An unchanged
+  gallery was taken for a read still owed, so after opening the Library the page
+  asked for the gallery, the queue and the projects again every second until a
+  file was added.
+- **Behind a proxy that compresses, unchanged lists are not downloaded again.**
+  The proxy weakens the version tag and the server did not recognise it. Long
+  JSON answers are now compressed by the server itself.
+- **The agent keeps the end of an answer.** When a provider closed the stream
+  without `[DONE]` and a final newline, the last words, or the last piece of a
+  tool call, were lost.
+- **A model that was down for a moment gets the agent back.** One failed tool
+  check kept the chat on the classic lane until a restart; it is now asked again
+  after two minutes.
+- **A 5:2 picture keeps its shape** when the agent only changes its resolution;
+  it was taken for 21:9.
+- **Jobs accepted with "yes" join the project at once**, also when the turn is
+  stopped right after.
+- **The chat column stays at its narrowest width**, and a narrow window no longer
+  overwrites the width chosen on a wide one.
+- **Files put back on the canvas keep their new spot** after the next read.
+- **Every file can be picked in the tool panels.** They offered the latest 36;
+  they now have a search and "Show more".
+- **The light looks are named in the page's language** in the chat.
+- **The portable Linux package's desktop entry works.** `Imagine.sh` writes it
+  where the folder really is, with an icon that exists.
+- **Leaving a page while a file is being opened no longer leaks the file.**
+
+### Changed
+
+- **Cut-outs are made when they are asked for.** An analysed photo keeps its
+  masks and small previews only; the full-size cut-outs, about 99% of the space,
+  are made on download. Those of earlier analyses are still served. An analysis
+  is deleted with its photo, when the photo leaves the Trash for good.
+- The Docker image no longer carries `node_modules`.
+- The Italian and English texts say "provider" where they named one gateway.
+
+### Removed
+
+- `POST /comfy-imagine/chat`, replaced by `POST /comfy-imagine/agent`, and
+  `PUT /comfy-media/<name>`, the in-place crop. The studio used neither.
 
 ## 0.5.5 — 2026-12-29
 
