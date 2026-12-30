@@ -22,14 +22,12 @@ import { translate } from './locale-store.ts'
 import { messageOf } from './message-of.ts'
 import { CLOSES_VIEWER, downloadUrl, type MediaActionKind } from './media-actions.tsx'
 import type { Overlay } from './Overlays.tsx'
-import type { ImaginePageProps } from './props.ts'
 import type { PickedGroups } from './SelectionTools.tsx'
 import { copyStill } from './TileMenu.tsx'
 import type { RunOverride } from './use-runner.ts'
 
 /** What the file actions read of the page, current on every render. */
 export interface MediaActionsContext {
-  readonly actions: ImaginePageProps['actions']
   readonly composer: ComposerStore
   readonly busy: string | undefined
   readonly setBusy: Dispatch<SetStateAction<string | undefined>>
@@ -43,6 +41,8 @@ export interface MediaActionsContext {
   readonly patch: (project: ImagineProject) => ImagineProject
   readonly addItems: (items: readonly GalleryItem[]) => void
   readonly setItems: Dispatch<SetStateAction<readonly GalleryItem[]>>
+  /** Forget the tiles' positions, here and on the host. */
+  readonly regrid: (ids: readonly string[]) => void
   readonly editJobs: (update: (current: readonly ImagineJob[]) => readonly ImagineJob[]) => void
   readonly setSelected: Dispatch<SetStateAction<GalleryItem | undefined>>
   readonly setMediaList: Dispatch<SetStateAction<readonly GalleryItem[] | undefined>>
@@ -62,7 +62,7 @@ export interface MediaActionsContext {
 
 export function useMediaActions(ctx: MediaActionsContext) {
   const {
-    actions, composer, busy, setBusy, setNote, current, placed, projectsRef, patch, addItems, setItems, editJobs,
+    composer, busy, setBusy, setNote, current, placed, projectsRef, patch, addItems, setItems, regrid, editJobs,
     setSelected, setMediaList, setPicked, setOverlay, setPublishItem, setSource, stageSource, revealChat, changeMode,
     run, pickedGroups, boardApi, rects,
   } = ctx
@@ -96,7 +96,7 @@ export function useMediaActions(ctx: MediaActionsContext) {
       for (const item of targets) {
         const originRect = placed[item.name] ?? rects.find(rect => rect.id === item.name)
         await deleteGalleryItem(item.name, projectId, originRect)
-        actions.regrid([item.name])
+        regrid([item.name])
         gone.add(item.name)
       }
     } catch (error: unknown) {
@@ -173,7 +173,7 @@ export function useMediaActions(ctx: MediaActionsContext) {
     const latest = id === undefined ? undefined : projectsRef.current.find(project => project.id === id)
     if (latest !== undefined && !latest.itemNames.includes(item.name)) {
       // A free spot, not wherever an old position for this name says.
-      actions.regrid([item.name])
+      regrid([item.name])
       patch({ ...latest, itemNames: [...latest.itemNames, item.name] })
     }
     setPendingFocus(item.name)

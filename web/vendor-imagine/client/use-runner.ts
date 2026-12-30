@@ -193,13 +193,15 @@ export interface RunnerContext {
    * the job queue, so nothing else tells the board it exists.
    */
   readonly reloadGallery: () => Promise<void>
+  /** Forget the tiles' positions, so each takes a free spot. */
+  readonly regrid: (ids: readonly string[]) => void
 }
 
 export function useRunner(ctx: RunnerContext) {
   const {
     actions, view, projectId, projects, current, composer, busy, setBusy, reading, setReading, readingRef,
     trace, editJobs, patch, naming, visible, ownLive, jobs, allByName, pickedGroups, setPicked, proposal, setProposal,
-    pending, setPending, reloadGallery,
+    pending, setPending, reloadGallery, regrid,
   } = ctx
   const setNote = (note: string | undefined): void => { composer.set({ note }) }
 
@@ -778,7 +780,7 @@ export function useRunner(ctx: RunnerContext) {
    */
   const placeHostFile = async (item: GalleryItem, into: ImagineProject): Promise<ImagineProject> => {
     await reloadGallery()
-    actions.regrid([item.name])
+    regrid([item.name])
     return patch(into.itemNames.includes(item.name) ? into : { ...into, itemNames: [...into.itemNames, item.name] })
   }
 
@@ -1097,7 +1099,7 @@ export function useRunner(ctx: RunnerContext) {
         const made = answer.files.map(file => file.name).filter(name => !project.itemNames.includes(name))
         if (made.length > 0) {
           await reloadGallery()
-          actions.regrid(made)
+          regrid(made)
           project = { ...project, itemNames: [...project.itemNames, ...made] }
         }
         patch(project)
@@ -1375,7 +1377,7 @@ export function useRunner(ctx: RunnerContext) {
         const made = answer.files.map(file => file.name).filter(name => !project.itemNames.includes(name))
         if (made.length > 0) {
           await reloadGallery()
-          actions.regrid(made)
+          regrid(made)
           const board: ImagineProject = project
           project = { ...board, itemNames: [...board.itemNames, ...made] }
         }

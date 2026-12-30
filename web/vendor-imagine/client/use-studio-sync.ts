@@ -17,14 +17,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { CanvasRect, ImagineProject } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import {
-  acceptGallery, fetchGallery, fetchImagineJobs, fetchImagineStudio, fetchSocialPostsIfChanged, jobIsLive, saveImagineStudio,
+  fetchGallery, fetchImagineJobs, fetchImagineStudio, fetchSocialPostsIfChanged, forgetStudioReads, jobIsLive, saveImagineStudio,
   type ImagineStudio, type SocialPost,
 } from './gallery-api.ts'
 import {
   absorbJobFiles, capTombstones, ensureHistoryProject, followRenames, mergeProjects, mergeTombstones,
-  purgeEmptyProjects, rememberJob, sameList, sameRect, stripRemoved, upscaleReplacements, type ImagineTombstones,
+  purgeEmptyProjects, rememberJob, sameList, stripRemoved, upscaleReplacements, type ImagineTombstones,
 } from './imagine-projects.ts'
 import { jobDoneText, jobsFingerprint, noticeText } from './imagine-messages.ts'
+import { galleryVerdict, placementChanges, placementsToTake } from './studio-sync-rules.ts'
 import { jobProgress } from './job-progress.tsx'
 import type { ImaginePageProps } from './props.ts'
 import type { ProjectNaming } from './use-project-naming.ts'
@@ -155,12 +156,12 @@ export function useStudioSync(ctx: StudioSyncContext) {
   const retiredRef = useRef(new Set<string>())
   /**
    * A full read is owed: the last one failed, or its inventory was held back
-   * (see acceptGallery). The live tick only re-reads the gallery when the job
+   * (see galleryVerdict). The live tick only re-reads the gallery when the job
    * count moves, so without this a board emptied by a bad read stayed empty
    * until the page was reloaded.
    */
   const galleryOwedRef = useRef(false)
-  /** Empty inventories held back in a row; see acceptGallery. */
+  /** Empty inventories held back in a row; see galleryVerdict. */
   const emptyStreakRef = useRef(0)
   /*
    * The music video being built, and the project that started it. The
@@ -176,6 +177,16 @@ export function useStudioSync(ctx: StudioSyncContext) {
     if (added.length === 0) return
     setItems(current => [...added, ...current.filter(entry => !added.some(item => item.name === entry.name))])
   }, [])
+
+  /**
+   * Forget the tiles' positions, here and on the host, so each takes a free
+   * spot. Only here, the next studio read put them back where they were.
+   */
+  const regrid = useCallback((ids: readonly string[]): void => {
+    const held = ids.filter(id => hostRef.current.placed[id] !== undefined)
+    if (held.length > 0) unplacedRef.current = [...new Set([...unplacedRef.current, ...held])]
+    actions.regrid(ids)
+  }, [actions])
 
   /** A change made here to the queue: the next tick must set what it reads. */
   const editJobs = useCallback((update: (current: readonly ImagineJob[]) => readonly ImagineJob[]): void => {
@@ -198,7 +209,7 @@ export function useStudioSync(ctx: StudioSyncContext) {
   const persist = async (studio: ImagineStudio): Promise<void> => {
     if (!loadedRef.current) return
     const host = hostRef.current
-    const sent = studio.unplaced ?? []
+    const dropped = studio.unplaced ?? []
     const projects = studio.projects.filter((project) => {
       const held = host.projects.get(project.id)
       if (held === project) return false
@@ -210,29 +221,25 @@ export function useStudioSync(ctx: StudioSyncContext) {
       }
       return true
     })
-    const placed: Record<string, CanvasRect> = {}
-    for (const [id, rect] of Object.entries(studio.placed)) {
-      if (!sameRect(host.placed[id], rect)) placed[id] = rect
-    }
+    const { placed, unplaced } = placementChanges(studio.placed, host.placed, dropped)
     const deleted = studio.deleted ?? {}
     const newTombstone = Object.entries(deleted).some(([id, at]) => host.deleted[id] !== at)
-    if (projects.length === 0 && Object.keys(placed).length === 0 && sent.length === 0 && !newTombstone) return
+    if (projects.length === 0 && Object.keys(placed).length === 0 && unplaced.length === 0 && !newTombstone) return
     try {
-      await saveImagineStudio({ projects, placed, deleted, unplaced: sent })
+      await saveImagineStudio({ projects, placed, deleted, unplaced })
       setSaveFailed(false)
       // What the host holds now, read again: a studio read may have replaced
       // the copy while the request was out.
       const now = hostRef.current
       for (const project of projects) now.projects.set(project.id, project)
       for (const [id, rect] of Object.entries(placed)) now.placed[id] = rect
-      // A tile both placed and unplaced is re-placed: the host keeps the rect.
-      for (const id of sent) if (placed[id] === undefined) Reflect.deleteProperty(now.placed, id)
+      for (const id of unplaced) Reflect.deleteProperty(now.placed, id)
       now.deleted = { ...now.deleted, ...deleted }
       // Only the ids this request actually carried are forgotten. A regrid
       // that happened while it was in flight is still owed to the server, and
       // clearing the whole list here would strand it.
-      if (sent.length > 0) {
-        unplacedRef.current = unplacedRef.current.filter(id => !sent.includes(id))
+      if (dropped.length > 0) {
+        unplacedRef.current = unplacedRef.current.filter(id => !dropped.includes(id))
       }
     } catch {
       // Nothing is recorded as held, so the next save carries this payload's
@@ -267,14 +274,12 @@ export function useStudioSync(ctx: StudioSyncContext) {
       ])
       /*
        * Each of the two may answer 304: the host sends its body only when it
-       * changed. A held inventory keeps this browser's own copy and counts as
-       * one more empty read, since a listing that never changes is still the
-       * listing the streak is about.
+       * changed. A held inventory keeps this browser's own copy.
        */
-      const verdict = acceptGallery(itemsRef.current.length, nextItems ?? [], emptyStreakRef.current)
+      const verdict = galleryVerdict(itemsRef.current.length, nextItems, emptyStreakRef.current)
       emptyStreakRef.current = verdict.emptyStreak
-      galleryOwedRef.current = nextItems === undefined || !verdict.accept
-      if (nextItems !== undefined && verdict.accept) setItems(nextItems)
+      galleryOwedRef.current = verdict.owed
+      if (verdict.items !== undefined) setItems(verdict.items)
       takeJobs(nextJobs)
       // The studio came back: from here a save describes the shared rail and
       // not just this session's idea of it.
@@ -313,7 +318,7 @@ export function useStudioSync(ctx: StudioSyncContext) {
       // An unchanged rail is not set again: a new array would only start
       // another save of the same projects.
       if (merged.length > 0 && !sameList(merged, projectsRef.current)) actions.setProjects(merged)
-      actions.placeMany(Object.values(studio.placed))
+      actions.placeMany(placementsToTake(studio.placed, unplacedRef.current))
       // Forget the projects a home card left behind without ever generating
       // anything. Once per opening, on the merged rail we just built: driving
       // this from an effect that watches `projects` would feed its own output
@@ -343,6 +348,7 @@ export function useStudioSync(ctx: StudioSyncContext) {
       // A held-back inventory keeps the fast tick asking.
       setSyncPending(galleryOwedRef.current)
     } catch {
+      forgetStudioReads()
       galleryOwedRef.current = true
       setStatus('error')
       // Ask the live tick to try again instead of leaving the canvas behind;
@@ -575,7 +581,7 @@ export function useStudioSync(ctx: StudioSyncContext) {
 
   return {
     items, allByName, addItems, setItems, jobs, editJobs, status, saveFailed,
-    reload, reloadJobs, persist, unplacedRef, socialPosts, reloadPosts,
+    reload, reloadJobs, persist, regrid, socialPosts, reloadPosts,
     /** Follow a music video's stages from here on, into the project that asked for it. */
     startClipChain: (id: string, projectId: string): void => { clipChainRef.current = { id, projectId } },
   }

@@ -4,7 +4,7 @@
  * @module gallery-api
  */
 
-import { failureOf, getJson, getJsonRevalidating, postJson, readJson, request, send } from './http.ts'
+import { failureOf, forgetValidator, getJson, getJsonRevalidating, postJson, readJson, request, send } from './http.ts'
 import { translate } from './locale-store.ts'
 import type {
   GalleryItem, ImagineAction, ImagineJobView as ImagineJob, ImagineObjectMode, ImaginePlacement, ImagineQuality, ImagineRegion,
@@ -35,35 +35,15 @@ export async function fetchGallery(): Promise<readonly GalleryItem[] | undefined
 }
 
 /**
- * How many empty inventories in a row it takes before the board believes one
- * over the files it is already showing. Each one is a separate read, a tick
- * apart, so a server that is still coming up has time to answer properly.
- */
-const EMPTY_GALLERY_CONFIRMATIONS = 3
-
-/**
- * Whether a freshly read inventory replaces the one on the board.
+ * Ask for the inventory and the studio whole at the next read.
  *
- * Every tile is drawn only for a name the inventory lists, so applying one
- * empty read blanks the whole canvas — and nothing reads the gallery again
- * until a job settles, which left the board empty until the page was
- * reloaded. An empty read over a board that holds files is therefore held
- * back and asked again, and believed only once it repeats.
- * @param shown - how many items the board currently holds.
- * @param next - the inventory just read.
- * @param emptyStreak - empty reads held back in a row before this one.
- * @returns whether to apply `next`, and the streak to carry to the next read.
+ * A full read takes both or neither: when one of the two failed, the body of
+ * the other was dropped although its validator had been kept, and the 304 of
+ * the next read would vouch for a copy this page never took.
  */
-export function acceptGallery(
-  shown: number,
-  next: readonly GalleryItem[],
-  emptyStreak: number,
-): { readonly accept: boolean; readonly emptyStreak: number } {
-  if (next.length > 0 || shown === 0) return { accept: true, emptyStreak: 0 }
-  const streak = emptyStreak + 1
-  return streak >= EMPTY_GALLERY_CONFIRMATIONS
-    ? { accept: true, emptyStreak: 0 }
-    : { accept: false, emptyStreak: streak }
+export function forgetStudioReads(): void {
+  forgetValidator('/comfy-media')
+  forgetValidator('/comfy-imagine/projects')
 }
 
 /**

@@ -406,6 +406,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     pending, setPending,
     openClip: () => { setClipOpen(true) },
     reloadGallery: reload,
+    regrid: sync.regrid,
   })
   const { run, sendLine } = runner
 
@@ -456,7 +457,7 @@ export function ImaginePage({ useStore, actions }: ImaginePageProps) {
     likes, merging, setPendingFocus, deleteItems, trashAsk, answerTrash, stageBatchVideo, placeOnBoard, likeMany, downloadMany,
     mergeSelection, stopJob, actOn, takeFrame,
   } = useMediaActions({
-    actions, composer, busy, setBusy, setNote, current, placed: saved, projectsRef, patch, addItems, setItems: sync.setItems,
+    composer, busy, setBusy, setNote, current, placed: saved, projectsRef, patch, addItems, setItems: sync.setItems, regrid: sync.regrid,
     editJobs, setSelected, setMediaList, setPicked, setOverlay, setPublishItem, setSource, stageSource, revealChat,
     changeMode, run, pickedGroups, boardApi, rects,
   })
