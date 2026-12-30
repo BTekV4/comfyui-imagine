@@ -172,7 +172,7 @@ export function resumeQueuedJobs(
     }
     putJob(job.id, job)
     if (mask !== undefined) keepPaintedMask(job.id, mask)
-    enqueueJob(ctx, workflow, workflows, outputDir, job)
+    enqueueJob(ctx, workflow, workflows, outputDir, job, true)
     resumed += 1
   }
   return resumed
