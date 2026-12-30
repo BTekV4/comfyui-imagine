@@ -273,6 +273,51 @@ test('a model that declares no tools is probed once, and the answer is remembere
   assert.equal(model.requests[0]?.tools?.[0]?.function.name, 'probe')
 })
 
+test('a probe that failed is not a no for good, nor asked again at every line', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  let asked = 0
+  let up = false
+  const model: Parameters<typeof probeTools>[0] = {
+    async *chat() {
+      asked += 1
+      if (!up) throw new Error('connect ECONNREFUSED')
+      yield { type: 'tool-call', index: 0, id: 'call_1', name: 'probe', arguments: '{}' }
+    },
+  }
+  const route = { provider: 'local', model: 'down-at-first' }
+  assert.equal(await probeTools(model, route), false)
+  up = true
+  assert.equal(await probeTools(model, route), false, 'a model that hangs is not waited for at every line')
+  assert.equal(asked, 1)
+  t.mock.timers.tick(5 * 60_000)
+  assert.equal(await probeTools(model, route), true)
+  assert.equal(await probeTools(model, route), true)
+  assert.equal(asked, 2)
+})
+
+test('a model that answers the probe in words has no tools, and is not asked twice', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const model = scriptedModel([text('non posso')])
+  const route = { provider: 'local', model: 'words-only' }
+  assert.equal(await probeTools(model, route), false)
+  t.mock.timers.tick(60 * 60_000)
+  assert.equal(await probeTools(model, route), false)
+  assert.equal(model.requests.length, 1)
+})
+
+test('the personal cards are read once a turn, however many there are', async () => {
+  let reads = 0
+  const cards = ['a', 'b', 'c'].map(id => ({ id, title: id, description: '', inputs: [] }))
+  const inventory = {
+    list: [],
+    get cards() { reads += 1; return cards },
+    cardsDetailed: async () => cards,
+  } as unknown as import('../server/vendor/tool-comfy/imagine-chat.ts').WorkflowInventory
+  const { deps } = turn([text('Ciao.')], { inventory })
+  await readAgentChat(deps)
+  assert.equal(reads, 1)
+})
+
 test('the switch off means the classic lane, and says why', async () => {
   const { deps } = turn([text('never')], {
     mode: 'off',
