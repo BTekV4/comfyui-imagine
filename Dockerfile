@@ -29,7 +29,9 @@ WORKDIR /app
 ENV NODE_ENV=production \
     IMAGINE_CONFIG=/app/config.yaml \
     IMAGINE_HOME=/data
-COPY --from=build /app/package.json /app/node_modules ./ 
+# No node_modules: the server, the MCP server and the plugins are bundles that
+# import only Node builtins (scripts/build.mjs).
+COPY --from=build /app/package.json ./
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/plugins ./plugins
 COPY --from=build /app/workflows ./workflows
