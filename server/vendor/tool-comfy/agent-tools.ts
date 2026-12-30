@@ -24,7 +24,7 @@ import { message } from '../../src/messages.ts'
 import { ERASE_FEATHER, grownRegion } from '../../../shared/imagine-grounding.ts'
 import {
   IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, UPSCALE_IMAGE_STEPS, UPSCALE_VIDEO_STEPS,
-  type ImagineAspect, type ImagineResolution,
+  ratioName, type ImagineAspect, type ImagineResolution,
 } from '../../../shared/imagine-media.ts'
 import { VIDEO_RESOLUTIONS, megapixelsFor, sizeFor, videoAspectLabel } from '../../../shared/imagine-sizing.ts'
 import { MAX_CARD_BATCH, type ImagineChatEvent } from '../../../shared/imagine-chat.ts'
@@ -2149,20 +2149,6 @@ export function choicesInLine(asked: string): { aspect?: ImagineAspect; resoluti
       ? {}
       : { resolution: resolutionWord as ImagineResolution },
   }
-}
-
-/** The nearest common ratio, as the studio spells it. */
-function ratioName(width: number, height: number): string {
-  const shapes = ['1:1', '9:16', '16:9', '3:4', '4:3', '2:3', '3:2', '4:5', '5:4', '21:9']
-  const value = width / height
-  let best = shapes[0] ?? '1:1'
-  for (const shape of shapes) {
-    const [w, h] = shape.split(':').map(Number)
-    const wanted = (w ?? 1) / (h ?? 1)
-    const [bw, bh] = best.split(':').map(Number)
-    if (Math.abs(Math.log(value / wanted)) < Math.abs(Math.log(value / ((bw ?? 1) / (bh ?? 1))))) best = shape
-  }
-  return best
 }
 
 /**

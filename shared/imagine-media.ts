@@ -193,6 +193,22 @@ export function aspectNearest(width: number | undefined, height: number | undefi
 }
 
 /**
+ * The ratios a picture is described with: the composer's own, and the common
+ * ones a photo from elsewhere has but the composer does not draw.
+ */
+const PICTURE_RATIOS = [...IMAGINE_ASPECTS, '3:4', '4:5', '5:4'] as const
+
+/**
+ * The ratio a picture's size is called by, nearest first.
+ * @param width - the picture's width in pixels.
+ * @param height - the picture's height in pixels.
+ * @returns the ratio's name; `1:1` for a size that has no ratio.
+ */
+export function ratioName(width: number, height: number): string {
+  return nearestRatio(width / height, PICTURE_RATIOS) ?? '1:1'
+}
+
+/**
  * The still-image ladder, in the order the composer cycles it.
  *
  * The chat reads it too: a resolution a line may name is the set the composer
