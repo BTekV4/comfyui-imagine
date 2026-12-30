@@ -9,7 +9,7 @@
 import { useMemo, useState, type MutableRefObject } from 'react'
 import type { CanvasRect } from '../../../shared/imagine-projects.ts'
 import type { GalleryItem } from '../../../shared/imagine-types.ts'
-import { DRAG_THRESHOLD, MAX_TILE_SCALE, MIN_TILE_SCALE, moveTile } from './canvas-layout.ts'
+import { DRAG_THRESHOLD, MAX_TILE_SCALE, MIN_TILE_SCALE, moveTiles } from './canvas-layout.ts'
 import type { ImagineCanvasTool } from './gallery-store.ts'
 import type { TileCorner } from './Tile.tsx'
 
@@ -68,7 +68,8 @@ export function useTileDrag(ctx: TileDragContext) {
     additive: boolean
     originX: number
     originY: number
-    starts: Readonly<Record<string, { x: number; y: number }>>
+    /** Where each tile in hand started: the moved ones, and no other. */
+    starts: ReadonlyMap<string, { x: number; y: number }>
     x: number
     y: number
     active: boolean
@@ -103,15 +104,8 @@ export function useTileDrag(ctx: TileDragContext) {
         : rect))
     }
     if (drag === undefined || !drag.active) return rects
-    let next = rects
-    const dx = drag.x - (drag.starts[drag.id]?.x ?? drag.x)
-    const dy = drag.y - (drag.starts[drag.id]?.y ?? drag.y)
-    for (const id of drag.ids) {
-      const start = drag.starts[id]
-      if (start === undefined) continue
-      next = moveTile(next, id, start.x + dx, start.y + dy)
-    }
-    return next
+    const from = drag.starts.get(drag.id) ?? drag
+    return moveTiles(rects, drag.starts, drag.x - from.x, drag.y - from.y)
   }, [rects, drag, resize])
 
   const startResize = (id: string, corner: TileCorner, event: { clientX: number; clientY: number; button: number; stopPropagation(): void; preventDefault(): void }): void => {
@@ -143,11 +137,11 @@ export function useTileDrag(ctx: TileDragContext) {
    * The edges of every other tile: what a moved or resized tile snaps to.
    * @param exclude - the tiles being moved.
    */
-  const snapLines = (exclude: readonly string[]): { xs: number[]; ys: number[] } => {
+  const snapLines = (exclude: { has(id: string): boolean }): { xs: number[]; ys: number[] } => {
     const xs: number[] = []
     const ys: number[] = []
     for (const other of rects) {
-      if (exclude.includes(other.id)) continue
+      if (exclude.has(other.id)) continue
       xs.push(other.x, other.x + other.w)
       ys.push(other.y, other.y + other.h)
     }
@@ -169,11 +163,8 @@ export function useTileDrag(ctx: TileDragContext) {
       : (picked.includes(id) ? picked : [id])
     props.onPress(id, nextPicked, additive)
     const group = nextPicked.includes(id) ? nextPicked : [id]
-    const starts: Record<string, { x: number; y: number }> = {}
-    for (const entry of group) {
-      const current = rects.find(tile => tile.id === entry)
-      if (current !== undefined) starts[entry] = { x: current.x, y: current.y }
-    }
+    const held = new Set(group)
+    const starts = new Map(rects.filter(tile => held.has(tile.id)).map(tile => [tile.id, { x: tile.x, y: tile.y }]))
     setDrag({
       id,
       ids: group,
@@ -197,7 +188,7 @@ export function useTileDrag(ctx: TileDragContext) {
       const north = resize.corner === 'nw' || resize.corner === 'ne'
       const edgeX = resize.anchorX + (west ? -1 : 1) * resize.baseW * scale
       const edgeY = resize.anchorY + (north ? -1 : 1) * resize.baseH * scale
-      const { xs, ys } = snapLines([resize.id])
+      const { xs, ys } = snapLines(new Set([resize.id]))
       const tolerance = 6 / zoom
       const sx = nearest(xs, [edgeX], tolerance)
       const sy = nearest(ys, [edgeY], tolerance)
@@ -225,14 +216,14 @@ export function useTileDrag(ctx: TileDragContext) {
     // 2.4-pixel tremor during a click counted as a drag, moved the tile and
     // pinned it into `placed` for good. Multiply back.
     const active = drag.active || Math.hypot(dx, dy) * zoom >= DRAG_THRESHOLD
-    const start = drag.starts[drag.id]
+    const start = drag.starts.get(drag.id)
     let x = (start?.x ?? drag.x) + dx
     let y = (start?.y ?? drag.y) + dy
     // The pressed tile's edges and centre line up with the others' edges, as
     // Grok's helper lines do; the rest of a multi-selection moves with it.
     const own = rects.find(rect => rect.id === drag.id)
     if (active && own !== undefined) {
-      const { xs, ys } = snapLines(drag.ids)
+      const { xs, ys } = snapLines(drag.starts)
       const tolerance = 6 / zoom
       const sx = nearest(xs, [x, x + own.w / 2, x + own.w], tolerance)
       const sy = nearest(ys, [y, y + own.h / 2, y + own.h], tolerance)
@@ -260,7 +251,7 @@ export function useTileDrag(ctx: TileDragContext) {
       // persisting only the moved tile left every untouched tile free to be
       // repacked somewhere else — dragging one thing rearranged the rest.
       // Job tiles are skipped: their id dies when the job produces its file.
-      props.onPlace(liveRects.filter(rect => itemsByName.has(rect.id) || drag.ids.includes(rect.id)))
+      props.onPlace(liveRects.filter(rect => itemsByName.has(rect.id) || drag.starts.has(rect.id)))
     } else if (!drag.additive && drag.ids.length > 1) {
       // A plain click on a tile of a multi-selection collapses onto it, so the
       // per-tile tools (which need exactly one pick) stay reachable.

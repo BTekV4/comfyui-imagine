@@ -477,7 +477,7 @@ export const Board = memo(forwardRef<BoardHandle, BoardProps>(function Board(pro
         {liveRects.map((rect) => {
           const job = liveById.get(rect.id)
           const isPicked = pickedSet.has(rect.id)
-          const isDragged = drag !== undefined && drag.active && drag.ids.includes(rect.id)
+          const isDragged = drag !== undefined && drag.active && drag.starts.has(rect.id)
           // Off screen and not in hand: not drawn. A picked or
           // dragged tile stays, so its bar and its drag survive.
           if (!isPicked && !isDragged && !inView(rect)) return null

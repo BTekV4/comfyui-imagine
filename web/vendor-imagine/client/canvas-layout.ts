@@ -263,22 +263,26 @@ export function arrangeCanvas(
 }
 
 /**
- * Move a tile to an unconstrained canvas point (no column snap).
+ * Move some tiles together, each from where it started (no column snap).
+ *
+ * One pass whatever the selection: it runs at every pointer move, and one pass
+ * per dragged tile made a drag of hundreds cost hundreds of whole boards. The
+ * tiles that stay are handed back as they are, so they are not drawn again.
  * @param current - the live rects.
- * @param id - the moved tile.
- * @param x - left edge on the canvas.
- * @param y - top edge on the canvas.
+ * @param starts - where each moved tile started, by id.
+ * @param dx - how far they moved across.
+ * @param dy - how far they moved down.
  * @returns the updated list.
  */
-export function moveTile(
+export function moveTiles(
   current: readonly CanvasRect[],
-  id: string,
-  x: number,
-  y: number,
+  starts: ReadonlyMap<string, { readonly x: number; readonly y: number }>,
+  dx: number,
+  dy: number,
 ): readonly CanvasRect[] {
   return current.map((rect) => {
-    if (rect.id !== id) return rect
-    return { ...rect, x, y }
+    const start = starts.get(rect.id)
+    return start === undefined ? rect : { ...rect, x: start.x + dx, y: start.y + dy }
   })
 }
 
@@ -559,44 +563,4 @@ export function selectionBarAnchor(
   if (rects.length < 2) return undefined
   const bounds = canvasBounds(rects)
   return { x: (bounds.minX + bounds.maxX) / 2, y: bounds.maxY + gap / zoom }
-}
-
-/**
- * Which run each file belongs to: files of one kind made one after the other,
- * no further apart than the kind's gap, share a run — a generation's
- * variants, a lookbook's poses, a batch of uploads. New tiles no longer open a
- * row per run (that put single-file runs in a column); the helper stays for
- * the places that group files by run.
- * @param items - the files, in any order.
- * @param keyOf - the kind a file is grouped by; a change of kind starts a run.
- * @param gapOf - the longest gap within one run, by kind, in milliseconds.
- * @param fixedOf - a group a file belongs to whatever the gaps (a story's
- *   shots), or undefined; a file after one of those starts a new run.
- * @returns the run id of every file, by name: the name of the run's first file,
- *   or the fixed group.
- */
-export function runGroups<T extends { readonly name: string; readonly mtime: number }>(
-  items: readonly T[],
-  keyOf: (item: T) => string,
-  gapOf: (key: string) => number,
-  fixedOf: (item: T) => string | undefined = () => undefined,
-): Map<string, string> {
-  const out = new Map<string, string>()
-  let previous: T | undefined
-  let previousKey = ''
-  let run = ''
-  for (const item of [...items].sort((a, b) => a.mtime - b.mtime)) {
-    const key = keyOf(item)
-    const fixed = fixedOf(item)
-    if (fixed !== undefined) {
-      out.set(item.name, fixed)
-    } else {
-      if (previous === undefined || key !== previousKey || item.mtime - previous.mtime > gapOf(key)
-        || fixedOf(previous) !== undefined) run = item.name
-      out.set(item.name, run)
-    }
-    previous = item
-    previousKey = key
-  }
-  return out
 }
