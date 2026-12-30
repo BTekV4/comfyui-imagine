@@ -514,6 +514,7 @@ export const MESSAGES = {
   'zip.noneLeft': { it: 'nessuno dei file selezionati esiste più', en: 'none of the selected files exists any more' },
   'job.timeout': { it: 'il job ha superato il tempo massimo', en: 'the job went past its time limit' },
   'job.queueStopped': { it: "la coda si e' fermata su questo lavoro", en: 'the queue stopped on this job' },
+  'job.restartedTooOften': { it: 'fermato: il server si è riavviato più volte mentre lo eseguiva. Riprova da qui', en: 'stopped: the server restarted several times while running it. Try again from here' },
   'job.previousClipMissing': { it: 'il clip precedente non è arrivato', en: 'the previous clip did not arrive' },
   'job.maskLostOnRestart': { it: 'la zona dipinta è andata persa con il riavvio: ridipingila', en: 'the painted area was lost in the restart: paint it again' },
   'job.backgroundSegmentEmpty': { it: 'il segmento del fondo non ha prodotto una clip', en: 'the background segment produced no clip' },

@@ -66,6 +66,14 @@ import {
 let queue: Promise<void> = Promise.resolve()
 
 /**
+ * Keep the jobs queued from here on waiting for something else first.
+ * @param ready - what they wait for; a rejection lets them go too.
+ */
+export function holdQueue(ready: Promise<unknown>): void {
+  queue = queue.then(async () => { await ready.catch(() => undefined) })
+}
+
+/**
  * Hard ceiling per job, comfortably above the workflow timeout. Only a run
  * that hangs outside that timeout (an upload or a media fetch that never
  * settles) can reach it — without this the whole chain, and therefore every

@@ -14,14 +14,17 @@ import { randomUUID } from 'node:crypto'
 import type { ImagineHost } from '../../src/host.ts'
 import type { ImagineWorkflows } from './workflow-fields.ts'
 import { keepPaintedMask, putJob, type ImagineJob } from './job-queue.ts'
+import { graphOf, graphRefOf, readSavedJobs, saveJob } from './job-store.ts'
 import { MAX_JOB_COUNT, readJobRequest, routeRequest, type ImagineJobRequest } from './job-request.ts'
-import { enqueueJob } from './run-job.ts'
-import { startRedo, startResume, startStory } from './story-jobs.ts'
+import { enqueueJob, holdQueue } from './run-job.ts'
+import { message } from '../../src/messages.ts'
+import { RESUME_ON_BOOT_MS, startRedo, startResume, startStory } from './story-jobs.ts'
 
 export {
   cancelImagineJob, getImagineJob, listImagineJobs, pruneOldJobs, whenJobsSettle,
   type ImagineJob,
 } from './job-queue.ts'
+export { closeJobStore, dropSavedJobs } from './job-store.ts'
 export { resumeUnfinishedStories } from './story-jobs.ts'
 
 /**
@@ -113,7 +116,64 @@ export async function startImagineJob(
   // `enqueueJob` puts every job at the back of the one GPU chain, so a batch
   // runs one after the other; each deadline starts when that job begins.
   if (plan.painted !== undefined) for (const batchJob of batchJobs) keepPaintedMask(batchJob.id, plan.painted)
-  for (const batchJob of batchJobs) enqueueJob(ctx, plan.workflow, workflows, outputDir, batchJob)
+  // A stage of a music video is not kept: the chain that waits for it lives in
+  // this process, and its photo or song alone is not what the user asked for.
+  const graph = request.clipId === undefined ? graphRefOf(workflows, plan.workflow) : undefined
+  for (const batchJob of batchJobs) {
+    if (graph !== undefined) saveJob(batchJob, graph, plan.painted)
+    enqueueJob(ctx, plan.workflow, workflows, outputDir, batchJob)
+  }
   // `count` is at least one: the batch is never empty.
   return batchJobs[0] as ImagineJob
+}
+
+/**
+ * How many times one job may start. It is interrupted by a restart once,
+ * perhaps twice; a job there at every one is more likely the cause.
+ */
+const MAX_STARTS = 3
+
+/**
+ * Put the jobs a restart interrupted back in the queue.
+ *
+ * Called at boot, before the first request: the jobs keep their ids, so a page
+ * left open finds its tiles where they were. They are in the list at once and
+ * run after `ready`. The one that was rendering starts over: its run is one of
+ * the orphans `ready` takes off ComfyUI, so nothing is made twice.
+ * @param ctx - plugin context.
+ * @param workflows - the loaded graphs.
+ * @param outputDir - the validated media output directory.
+ * @param ready - settles when the queue may start.
+ * @returns how many jobs were put back.
+ */
+export function resumeQueuedJobs(
+  ctx: ImagineHost,
+  workflows: ImagineWorkflows,
+  outputDir: string,
+  ready: Promise<unknown>,
+): number {
+  const saved = readSavedJobs(Date.now() - RESUME_ON_BOOT_MS)
+  if (saved.length === 0) return 0
+  holdQueue(ready)
+  let resumed = 0
+  for (const { job, graph, starts, mask } of saved) {
+    const workflow = graphOf(workflows, graph)
+    if (workflow === undefined || starts >= MAX_STARTS) {
+      // In the list as failed, so its tile says why and can be tried again.
+      putJob(job.id, {
+        ...job,
+        status: 'error',
+        error: workflow === undefined
+          ? message('job.actionNotConfigured', { action: job.action })
+          : message('job.restartedTooOften'),
+        updatedAt: Date.now(),
+      })
+      continue
+    }
+    putJob(job.id, job)
+    if (mask !== undefined) keepPaintedMask(job.id, mask)
+    enqueueJob(ctx, workflow, workflows, outputDir, job)
+    resumed += 1
+  }
+  return resumed
 }

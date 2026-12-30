@@ -7,6 +7,7 @@
  */
 
 import type { ImagineHost } from '../../src/host.ts'
+import { followJob } from './job-store.ts'
 import type { ComfyChainLink } from './index.ts'
 import type { Singer } from './music-prompt.ts'
 import type {
@@ -74,8 +75,7 @@ export interface ImagineJob extends ImagineJobFields {
    * the entry's second graph (`pathHigh`) when it declares one, else the
    * same graph with its `highInputs` and `steps.high`. The graph is chosen
    * before the job is queued (`readJobRequest`); the runner only passes the
-   * value on, for the overrides and the step count. The queue lives in memory only, so no job outlives a restart
-   * and no older spelling of this field has to be read.
+   * value on, for the overrides and the step count.
    */
   readonly speed?: ImagineSpeed
   /**
@@ -204,8 +204,8 @@ const jobWatchers = new Set<() => void>()
 
 /**
  * Painted masks of queued zone edits, by job id: kept out of the job itself,
- * which every poll sends back to the page. Lost on a restart, which the run
- * then says.
+ * which every poll sends back to the page. A restart reads them back from
+ * disk with their jobs (`job-store.ts`); one it cannot read, the run reports.
  */
 const paintedMasks = new Map<string, Uint8Array>()
 
@@ -223,6 +223,7 @@ export function putJob(id: string, job: ImagineJob): void {
   if (!jobsMap.has(id)) pruneOldJobs()
   jobsMap.set(id, job)
   if (job.status === 'done' || job.status === 'error' || job.status === 'cancelled') paintedMasks.delete(id)
+  followJob(id, job.status)
   for (const watcher of jobWatchers) watcher()
 }
 

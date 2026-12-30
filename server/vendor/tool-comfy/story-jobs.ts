@@ -1274,16 +1274,17 @@ async function resumeStory(
 }
 
 /**
- * How long after it was started a stopped story is still picked up on boot.
+ * How long after it was started a stopped story, or a queued job, is still
+ * picked up on boot.
  *
- * A restart loses the in-memory queue, so a music video that was mid-flight
+ * A restart stops the queue, so a music video that was mid-flight
  * has to be continued from its record. This is the window in which the boot
  * sweep does that on its own: long enough to cover an overnight interruption,
  * short enough that a months-old abandoned experiment is not suddenly rendered
  * by a routine restart. A finished story (its cut on disk) is never touched,
  * whatever its age.
  */
-const RESUME_ON_BOOT_MS = 24 * 60 * 60 * 1000
+export const RESUME_ON_BOOT_MS = 24 * 60 * 60 * 1000
 
 /**
  * Continue every music video that a restart left unfinished.
