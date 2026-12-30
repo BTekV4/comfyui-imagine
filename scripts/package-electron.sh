@@ -46,10 +46,12 @@ fi
 #    has not built it already, so this script is usable on its own.
 TREE="$OUT/Imagine-$VERSION-$TARGET"
 if [ ! -d "$TREE/dist" ] || [ ! -x "$TREE/runtime/ffmpeg/$FFMPEG_BIN" ]; then
-  say "program: building the portable tree ($TARGET)"
+  say "program: building the program tree ($TARGET)"
   # The version is handed down: the tree is named after it, and a release or an
   # upgrade check builds one whose tree is not the package.json's name.
-  VERSION="$VERSION" OUT_DIR="$OUT" bash scripts/package-portable.sh "$TARGET" >/dev/null
+  # Only the program and its ffmpeg: Electron brings the Node, and nobody
+  # downloads this zip.
+  PROGRAM_ONLY=1 VERSION="$VERSION" OUT_DIR="$OUT" bash scripts/package-portable.sh "$TARGET" >/dev/null
 fi
 
 # The tree a release already built can be stale — the same folder survives from

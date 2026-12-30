@@ -13,6 +13,10 @@
 # The app tree is built first (scripts/release-tarball.sh), then the platform
 # binaries are added in runtime/ together with the launcher.
 #
+# PROGRAM_ONLY=1 stops at the tree and its ffmpeg: no Node, no launcher, no
+# zip. It is what `scripts/package-electron.sh` asks for, since Electron is the
+# runtime and the launcher there.
+#
 # About the binaries: Node comes from nodejs.org and its digest is checked
 # against SHASUMS256.txt; ffmpeg and ffprobe come from an exact version whose
 # SHA-256 is written in this file (`ffmpeg: every build is pinned` below), and
@@ -25,6 +29,7 @@ TARGET=${1:?"the platform is required: linux-x64 | windows-x64 | macos-arm64 | m
 VERSION=${VERSION:-$(node -p "require('./package.json').version")}
 OUT=${OUT_DIR:-$PWD/release}
 CACHE=${CACHE_DIR:-${TMPDIR:-/tmp}/imagine-runtime-cache}
+PROGRAM_ONLY=${PROGRAM_ONLY:-}
 mkdir -p "$OUT" "$CACHE"
 
 NODE_VERSION=${NODE_VERSION:-24.22.3}
@@ -297,22 +302,24 @@ case "$FFMPEG_KIND" in
     ;;
 esac
 
-say "runtime: Node $NODE_VERSION ($NODE_OS)"
-fetch "$NODE_URL" "$NODE_ARCHIVE" || die "nodejs.org did not give Node $NODE_VERSION: not packaging it"
-fetch "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" "$CACHE/SHASUMS256-$NODE_VERSION.txt" \
-  || die "nodejs.org did not give the digests for Node $NODE_VERSION: not packaging it"
-( cd "$CACHE" && grep " node-v$NODE_VERSION-$NODE_OS.$NODE_EXT\$" "SHASUMS256-$NODE_VERSION.txt" | sha256sum -c --quiet - ) \
-  || die "Node's digest does not match: not packaging it"
-rm -rf "$CACHE/node-v$NODE_VERSION-$NODE_OS"
-mkdir -p "$CACHE/node-v$NODE_VERSION-$NODE_OS"
-if [ "$NODE_EXT" = zip ]; then
-  "$PYTHON" -m zipfile -e "$NODE_ARCHIVE" "$CACHE/node-v$NODE_VERSION-$NODE_OS"
-  cp "$CACHE/node-v$NODE_VERSION-$NODE_OS/node-v$NODE_VERSION-$NODE_OS/$NODE_EXE" "$APP/runtime/node/$NODE_EXE"
-else
-  tar xzf "$NODE_ARCHIVE" -C "$CACHE/node-v$NODE_VERSION-$NODE_OS" --strip-components=1
-  cp "$CACHE/node-v$NODE_VERSION-$NODE_OS/bin/$NODE_EXE" "$APP/runtime/node/$NODE_EXE"
+if [ "$PROGRAM_ONLY" != 1 ]; then
+  say "runtime: Node $NODE_VERSION ($NODE_OS)"
+  fetch "$NODE_URL" "$NODE_ARCHIVE" || die "nodejs.org did not give Node $NODE_VERSION: not packaging it"
+  fetch "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" "$CACHE/SHASUMS256-$NODE_VERSION.txt" \
+    || die "nodejs.org did not give the digests for Node $NODE_VERSION: not packaging it"
+  ( cd "$CACHE" && grep " node-v$NODE_VERSION-$NODE_OS.$NODE_EXT\$" "SHASUMS256-$NODE_VERSION.txt" | sha256sum -c --quiet - ) \
+    || die "Node's digest does not match: not packaging it"
+  rm -rf "$CACHE/node-v$NODE_VERSION-$NODE_OS"
+  mkdir -p "$CACHE/node-v$NODE_VERSION-$NODE_OS"
+  if [ "$NODE_EXT" = zip ]; then
+    "$PYTHON" -m zipfile -e "$NODE_ARCHIVE" "$CACHE/node-v$NODE_VERSION-$NODE_OS"
+    cp "$CACHE/node-v$NODE_VERSION-$NODE_OS/node-v$NODE_VERSION-$NODE_OS/$NODE_EXE" "$APP/runtime/node/$NODE_EXE"
+  else
+    tar xzf "$NODE_ARCHIVE" -C "$CACHE/node-v$NODE_VERSION-$NODE_OS" --strip-components=1
+    cp "$CACHE/node-v$NODE_VERSION-$NODE_OS/bin/$NODE_EXE" "$APP/runtime/node/$NODE_EXE"
+  fi
+  chmod +x "$APP/runtime/node/$NODE_EXE" 2>/dev/null || true
 fi
-chmod +x "$APP/runtime/node/$NODE_EXE" 2>/dev/null || true
 
 say "runtime: ffmpeg ($FFMPEG_KIND)"
 case "$FFMPEG_KIND" in
@@ -354,6 +361,11 @@ chmod +x "$APP/runtime/ffmpeg/"* 2>/dev/null || true
 if [ "$FFMPEG_KIND" = linux ] || [ "$FFMPEG_KIND" = mac ]; then
   [ "$TARGET" = "$(uname -s | tr 'A-Z' 'a-z')-$(uname -m | sed 's/x86_64/x64/')" ] \
     && { "$APP/runtime/ffmpeg/ffmpeg" -version >/dev/null || die "ffmpeg does not start"; } || true
+fi
+
+if [ "$PROGRAM_ONLY" = 1 ]; then
+  say "program: $APP"
+  exit 0
 fi
 
 # 3. the launcher: double-click, no questions, the browser opens by itself
