@@ -4,7 +4,11 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.5.6 — 2027-01-01
+
+This release adds a 30-day Trash for deleted media and a queue that survives a
+restart, gives the MCP server the Trash and the clip tools, arranges the canvas
+in rows without holes, and fixes the chat, LoRA edits and slow canvas loading.
 
 ### Added
 
@@ -107,6 +111,8 @@ versions follow [semantic versioning](https://semver.org/).
   is deleted with its photo, when the photo leaves the Trash for good.
 - The Docker image no longer carries `node_modules`.
 - The Italian and English texts say "provider" where they named one gateway.
+- Updated dependencies, with the security fixes of `hono`, `cross-spawn` and
+  `tar`.
 
 ### Removed
 
