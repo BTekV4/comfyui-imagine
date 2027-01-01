@@ -619,15 +619,15 @@ export function buildServer(): McpServer {
 
   server.registerTool('imagine_generate_music', {
     title: 'Generate music',
-    description: 'Generate a separate audio track (MiniMax Music 3): `prompt` is the genre and production, `lyrics` is the text to sing (empty makes an instrumental). `seconds` only when a length is wanted; otherwise the studio decides it from the words. The same action the chat queues for "fai una canzone".',
+    description: 'Generate a separate audio track (MiniMax Music 3): `prompt` is the genre and production, `lyrics` is the text to sing: left out, the studio writes it from `prompt` when that asks for a song; an empty string makes an instrumental. `seconds` only when a length is wanted; otherwise the studio decides it from the words. The same action the chat queues for "fai una canzone".',
     inputSchema: {
-      prompt: z.string().min(1).describe('The song\'s genre and production, in English.'),
-      lyrics: z.string().default('').describe('The words to sing; empty for an instrumental.'),
+      prompt: z.string().min(1).describe('The song\'s genre and production, and what it is about when `lyrics` is left out.'),
+      lyrics: z.string().optional().describe('The words to sing. Omit to have the studio write them; an empty string for an instrumental.'),
       seconds: z.number().int().min(MUSIC_MIN_SECONDS).max(MUSIC_MAX_SECONDS).optional().describe(`Length in seconds (${String(MUSIC_MIN_SECONDS)}-${String(MUSIC_MAX_SECONDS)}). Omit to let the studio read it off the words.`),
       project: projectArg,
     },
   }, async ({ prompt, lyrics, seconds, project }) => guarded(async () => await startJob({
-    action: 'music', prompt, lyrics, ...seconds === undefined ? {} : { seconds },
+    action: 'music', prompt, ...lyrics === undefined ? {} : { lyrics }, ...seconds === undefined ? {} : { seconds },
   }, project)))
 
   server.registerTool('imagine_speak', {

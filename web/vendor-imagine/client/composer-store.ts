@@ -29,7 +29,7 @@ export interface ComposerState {
    * second run every time.
    */
   readonly seconds: number
-  /** Sung words for MiniMax Music 3; empty asks for an instrumental. */
+  /** Sung words for MiniMax Music 3; empty leaves them to the studio. */
   readonly lyrics: string
   /*
    * "Recreate video" and the soundtrack of the clip it recreates. On by default:

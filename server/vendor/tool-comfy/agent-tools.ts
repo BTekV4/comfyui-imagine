@@ -1157,12 +1157,13 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       type: 'function',
       function: {
         name: 'make_music',
-        description: 'A separate music track: audio only, with no pictures. Use it whenever the user asks for music, a song, a track, a beat or a jingle of its own, even when they name a length; make_story is for a video that happens to have a song. It always stops for the user\'s yes. `prompt` is the style, `lyrics` the words to sing; `seconds` only when the user named a length (30-300), otherwise the studio decides from the words.',
+        description: 'A separate music track: audio only, with no pictures. Use it whenever the user asks for music, a song, a track, a beat or a jingle of its own, even when they name a length; make_story is for a video that happens to have a song. It always stops for the user\'s yes. `prompt` is the style and what the song is about; `lyrics` the words to sing, only when the user gave them: left out, the studio writes them, so never ask for them and never call a song without lyrics an instrumental. `instrumental` only when the user wants no voice. `seconds` only when the user named a length (30-300), otherwise the studio decides from the words.',
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'The style or genre, in the user\'s words.' },
-            lyrics: { type: 'string', description: 'The words to sing, copied from the user\'s message.' },
+            prompt: { type: 'string', description: 'The genre and style AND what the song is about, in the user\'s words and language: the studio writes the lyrics from this line.' },
+            lyrics: { type: 'string', description: 'The words to sing, copied from the user\'s message. Leave it out when they gave none.' },
+            instrumental: { type: 'boolean', description: 'True only when the user asked for a track with no voice.' },
             seconds: { type: 'integer', minimum: 30, maximum: 300, description: 'The length the user asked for, when they named one.' },
           },
           required: ['prompt'],
@@ -1178,7 +1179,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       if (seconds !== undefined && (!Number.isFinite(seconds) || seconds < 30 || seconds > 300)) {
         return refused('music runs from 30 to 300 seconds, or leaves the length to the studio')
       }
-      const lyrics = str(args['lyrics'])
+      // Empty words are an instrumental, absent ones are the studio's to write.
+      const lyrics = str(args['lyrics']) ?? (args['instrumental'] === true ? '' : undefined)
       if (lyrics !== undefined && lyrics.length > 8_000) return refused('lyrics are longer than 8000 characters')
       if (deps.canQueue() < 1) return refused(queueRefusal(deps.canQueue()))
       deps.say({ kind: 'step', step: 'tool', name: 'make_music', detail: prompt })
