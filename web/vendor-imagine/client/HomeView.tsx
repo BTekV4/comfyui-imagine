@@ -25,7 +25,7 @@ import { TemplatePanel } from './TemplatePanel.tsx'
 import { SetupStatusCard } from './SetupStatusCard.tsx'
 import { templateById, type Template } from '../../../shared/imagine-templates.ts'
 import {
-  FILTER_LABEL, HOME_GROUPS, filterHome, homeOrder, splitHome, storeHomeFilter, storedHomeFilter,
+  FILTER_LABEL, HOME_GROUPS, homeOrder, homeSections, storeHomeFilter, storedHomeFilter,
   type HomeEntry, type HomeFilter,
 } from './home-groups.ts'
 import type { ComfyLocaleKey } from './locales.ts'
@@ -212,7 +212,7 @@ function columnsOf(block: readonly HomeEntry[]): { entry: HomeEntry; order: numb
   return columns
 }
 
-/** One block of the home grid: the studio's cards, or the user's own workflows. */
+/** One block of the home grid: the cards of one type. */
 function HomeBlock({ entries, custom, actions, labels, tall, onAdd }: {
   entries: readonly HomeEntry[]
   custom: ReadonlyMap<string, CustomWorkflow>
@@ -243,8 +243,7 @@ function HomeBlock({ entries, custom, actions, labels, tall, onAdd }: {
           {/*
             * Adding a workflow is one more card, not a strip under the
             * grid: the user's workflows are cards of their own block here,
-            * so the way to make one belongs with them. Only under «All» —
-            * a chip is a filter, and «Add» is not a photo or a clip.
+            * so the way to make one belongs with them.
             */}
           {onAdd !== undefined && gi === CARD_COLUMNS - 1 && (
             <button
@@ -266,9 +265,9 @@ function HomeBlock({ entries, custom, actions, labels, tall, onAdd }: {
 }
 
 /**
- * The home's grid: the workflow cards and the ready-made models above, the
- * user's uploaded workflows under a line of their own, and a row of chips
- * that keeps one group. The chip is remembered per viewer.
+ * The home's grid: a section per type of workflow (images, video, audio, 3D,
+ * the user's own), and a row of chips that keeps one type. The chip is
+ * remembered per viewer.
  */
 const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
   custom: readonly CustomWorkflow[]
@@ -279,9 +278,7 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
   const [filter, setFilter] = useState<HomeFilter>(storedHomeFilter)
   const labels = useWorkflowModelLabels()
   const byId = useMemo(() => new Map(custom.map(workflow => [workflow.id, workflow])), [custom])
-  const entries = useMemo(() => filterHome(homeOrder(custom), filter), [custom, filter])
-  const { fixed, own } = useMemo(() => splitHome(entries), [entries])
-  const showOwn = own.length > 0 || filter === 'all'
+  const sections = useMemo(() => homeSections(homeOrder(custom), filter), [custom, filter])
   const pick = (next: HomeFilter): void => {
     setFilter(next)
     storeHomeFilter(next)
@@ -302,18 +299,24 @@ const HomeCards = memo(function HomeCards({ custom, actions, onAdd }: {
           </button>
         ))}
       </div>
-      <HomeBlock entries={fixed} custom={byId} actions={actions} labels={labels} tall />
-      {showOwn && (
-        <>
-          {/*
-            * The line between the studio's cards (flows and models) and the
-            * user's own workflows: two blocks of the same grid, one above the
-            * line and one below it.
-            */}
-          <div className={css.ownDivider} role="separator" aria-hidden="true" />
-          <HomeBlock entries={own} custom={byId} actions={actions} labels={labels} tall={false} onAdd={filter === 'all' ? onAdd : undefined} />
-        </>
-      )}
+      {sections.map(({ group, entries }) => (
+        <section key={group} className={css.section} aria-label={translate(FILTER_LABEL[group])}>
+          {/* Under a chip the chip itself is the title. */}
+          {filter === 'all' && <h2 className={css.sectionTitle}>{translate(FILTER_LABEL[group])}</h2>}
+          {entries.length === 0 && group !== 'custom'
+            ? <p className={css.sectionEmpty}>{translate('imagine.home.groupEmpty')}</p>
+            : (
+              <HomeBlock
+                entries={entries}
+                custom={byId}
+                actions={actions}
+                labels={labels}
+                tall={group !== 'custom'}
+                onAdd={group === 'custom' ? onAdd : undefined}
+              />
+            )}
+        </section>
+      ))}
     </>
   )
 })

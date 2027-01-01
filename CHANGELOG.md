@@ -6,6 +6,12 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **"New generation" is separated by type of workflow.** The cards are in
+  sections — Images, Video, Audio and the user's own workflows — and the chips
+  keep one type, 3D included. They replace Photo, People, Product and Graphics.
+
 ### Fixed
 
 - **A song asked for without its words is sung.** With no lyrics the track was

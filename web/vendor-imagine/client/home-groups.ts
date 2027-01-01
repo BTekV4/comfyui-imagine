@@ -1,29 +1,24 @@
 /**
- * The home's one grid: which filter group each card belongs to, and the order
- * the cards come in.
+ * The home's grid: which type each card belongs to, and the order the cards
+ * come in.
  *
- * Grok Imagine shows its tools as one row; ours were two sections, the
- * workflow cards and the ready-made models under them. They are one grid now,
- * with a row of chips above it (All · Photo · People · Product · Video ·
- * Graphics · Audio). Every flow card and every model has exactly one group,
- * written out below; an uploaded workflow takes its group from what it makes.
- *
- * Audio is a chip of its own rather than a corner of Video: music, a changed
- * voice and speech make sound, not pictures, and under Video they would be the
- * three cards that do not move.
+ * The cards are separated by what they make (2027-01-01): Images, Video,
+ * Audio, 3D, and the user's own workflows last. Under «All» each type is a
+ * section with its title; a chip keeps one of them. The earlier chips (Photo,
+ * People, Product, Graphics) cut the pictures by subject and mixed clips in.
  *
  * Pure: no DOM but the two guarded `localStorage` calls at the bottom.
  * @module home-groups
  */
 
-import { TEMPLATES } from '../../../shared/imagine-templates.ts'
+import { TEMPLATES, type Template } from '../../../shared/imagine-templates.ts'
 import { JOB_CARDS, type JobCardId } from './job-cards.ts'
 import type { ComfyLocaleKey } from './locales.ts'
 
-/** The chips, in the order the row shows them; `all` is not a group. */
-export const HOME_GROUPS = ['photo', 'people', 'product', 'video', 'graphics', 'audio'] as const
+/** The types, in the order the chips and the sections show them; `all` is not one. */
+export const HOME_GROUPS = ['image', 'video', 'audio', 'threeD', 'custom'] as const
 
-/** One filter group. */
+/** One type of workflow. */
 export type HomeGroupId = (typeof HOME_GROUPS)[number]
 
 /** What a chip filters by: one group, or everything. */
@@ -32,69 +27,48 @@ export type HomeFilter = HomeGroupId | 'all'
 /** The words of each chip. */
 export const FILTER_LABEL: Readonly<Record<HomeFilter, ComfyLocaleKey>> = {
   all: 'imagine.home.group.all',
-  photo: 'imagine.home.group.photo',
-  people: 'imagine.home.group.people',
-  product: 'imagine.home.group.product',
+  image: 'imagine.home.group.image',
   video: 'imagine.home.group.video',
-  graphics: 'imagine.home.group.graphics',
   audio: 'imagine.home.group.audio',
+  threeD: 'imagine.home.group.threeD',
+  custom: 'imagine.home.group.custom',
 }
 
 /** A model's id, as the catalog spells it. */
 export type TemplateId = (typeof TEMPLATES)[number]['id']
 
-/** The group of each workflow card. */
+/** The type of each workflow card: what it is used to make. */
 export const FLOW_GROUP: Readonly<Record<JobCardId, HomeGroupId>> = {
-  generate: 'photo',
-  remix: 'photo',
-  style: 'photo',
+  generate: 'image',
+  remix: 'image',
+  style: 'image',
   video: 'video',
   objectSwap: 'video',
-  // A clip whose person is played by the one in a photo: it is about people.
-  swapPerson: 'people',
-  relight: 'photo',
+  swapPerson: 'video',
+  relight: 'image',
   recreate: 'video',
   regenerate: 'video',
-  compose: 'people',
+  compose: 'image',
   loop: 'video',
-  bg: 'photo',
+  bg: 'image',
+  // A still comes out, but it is a clip one works on.
   frames: 'video',
-  upscale: 'photo',
+  // It takes clips too; a photo is what it is opened for.
+  upscale: 'image',
   music: 'audio',
   voice: 'audio',
   tts: 'audio',
   clip: 'video',
 }
 
-/**
- * The group of each model. Mostly its catalog category, except where the
- * category names a channel rather than a kind of result: the UGC set is
- * product photos, the emoji pack and the poster are graphics, the collage is
- * a photo.
- */
-export const MODEL_GROUP: Readonly<Record<TemplateId, HomeGroupId>> = {
-  'photo-edit': 'photo',
-  background: 'photo',
-  headshot: 'people',
-  'profile-picture': 'people',
-  restyle: 'photo',
-  'product-color': 'product',
-  'smart-resize': 'photo',
-  collage: 'photo',
-  ecommerce: 'product',
-  ugc: 'product',
-  'editorial-poster': 'graphics',
-  'icon-maker': 'graphics',
-  'emoji-pack': 'graphics',
-  'mascot-maker': 'graphics',
-  'character-sprite': 'graphics',
-  'hero-reveal': 'product',
+/** The type of a ready-made model: a clip when one of its runs renders one. */
+export function modelGroup(template: Template): HomeGroupId {
+  return template.runs.some(step => 'action' in step && (step.action === 'video' || step.action === 'loop')) ? 'video' : 'image'
 }
 
 /** An uploaded workflow, as much of it as its place in the grid needs. */
 export interface CustomCardRef {
   readonly id: string
-  readonly output: 'image' | 'video'
 }
 
 /** One card of the grid, whichever kind it is. */
@@ -104,66 +78,41 @@ export type HomeEntry =
   | { readonly kind: 'custom'; readonly id: string; readonly group: HomeGroupId }
 
 /**
- * How many flow cards open the grid before anything is mixed in: the four
- * the studio is for (generate, edit, style, video), as on Grok's home.
- */
-const CORE_FLOWS = 4
-
-/**
- * The order of «All».
- *
- * The first four flow cards, in their own order; then one card per group in
- * turn (Photo, People, Product, Video, Graphics, Audio, and again), each
- * group giving its flow cards before its models, both in catalog order; the
- * user's uploaded workflows last. So the first screen is the studio's tools
- * with a few models among them, never a wall of models, and the same lists
- * give the same order every time.
- * @param custom - the user's uploaded workflows, in the order the host lists them.
+ * The order of «All»: one type after the other, each with the studio's own
+ * cards before the ready-made models, both in catalog order; the user's
+ * workflows are the last type, in the order the host lists them.
+ * @param custom - the user's uploaded workflows.
  * @returns every card of the grid.
  */
 export function homeOrder(custom: readonly CustomCardRef[] = []): HomeEntry[] {
-  const flows: HomeEntry[] = JOB_CARDS.map(card => ({ kind: 'flow', id: card.id, group: FLOW_GROUP[card.id] }))
-  const head = flows.slice(0, CORE_FLOWS)
-  const queues = new Map<HomeGroupId, HomeEntry[]>(HOME_GROUPS.map(group => [group, []]))
-  for (const entry of flows.slice(CORE_FLOWS)) queues.get(entry.group)?.push(entry)
-  for (const template of TEMPLATES) {
-    queues.get(MODEL_GROUP[template.id])?.push({ kind: 'model', id: template.id, group: MODEL_GROUP[template.id] })
-  }
-  const mixed: HomeEntry[] = []
-  for (let round = 0; mixed.length < flows.length - head.length + TEMPLATES.length; round++) {
-    for (const group of HOME_GROUPS) {
-      const next = queues.get(group)?.[round]
-      if (next !== undefined) mixed.push(next)
-    }
-  }
-  const own: HomeEntry[] = custom.map(workflow => ({
-    kind: 'custom', id: workflow.id, group: workflow.output === 'video' ? 'video' : 'photo',
-  }))
-  return [...head, ...mixed, ...own]
+  const entries: HomeEntry[] = [
+    ...JOB_CARDS.map((card): HomeEntry => ({ kind: 'flow', id: card.id, group: FLOW_GROUP[card.id] })),
+    ...TEMPLATES.map((template): HomeEntry => ({ kind: 'model', id: template.id, group: modelGroup(template) })),
+    ...custom.map((workflow): HomeEntry => ({ kind: 'custom', id: workflow.id, group: 'custom' })),
+  ]
+  return HOME_GROUPS.flatMap(group => entries.filter(entry => entry.group === group))
+}
+
+/** One type of the grid with its cards. */
+export interface HomeSection {
+  readonly group: HomeGroupId
+  readonly entries: readonly HomeEntry[]
 }
 
 /**
- * The cards a chip shows, in the order of «All».
+ * The sections a chip shows.
+ *
+ * «All» leaves out a type with no cards, except the user's own: its section
+ * is where a workflow is added. A chip always shows its type, even empty, so
+ * the page can say there is nothing there yet.
  * @param entries - the whole grid ({@link homeOrder}).
  * @param filter - the chip.
- * @returns the cards it keeps.
+ * @returns the sections, in the order of the chips.
  */
-export function filterHome(entries: readonly HomeEntry[], filter: HomeFilter): HomeEntry[] {
-  return filter === 'all' ? [...entries] : entries.filter(entry => entry.group === filter)
-}
-
-/**
- * The home's grid in two blocks: the studio's fixed cards (workflows and
- * ready-made models) and the user's own workflows, which sit under a line of
- * their own. Each block keeps the order of {@link filterHome}.
- * @param entries - the cards of the grid ({@link filterHome}).
- * @returns `fixed` (flows and models) and `own` (uploaded workflows).
- */
-export function splitHome(entries: readonly HomeEntry[]): { readonly fixed: HomeEntry[]; readonly own: HomeEntry[] } {
-  const fixed: HomeEntry[] = []
-  const own: HomeEntry[] = []
-  for (const entry of entries) (entry.kind === 'custom' ? own : fixed).push(entry)
-  return { fixed, own }
+export function homeSections(entries: readonly HomeEntry[], filter: HomeFilter): HomeSection[] {
+  return HOME_GROUPS
+    .map(group => ({ group, entries: entries.filter(entry => entry.group === group) }))
+    .filter(section => filter === 'all' ? section.entries.length > 0 || section.group === 'custom' : section.group === filter)
 }
 
 /** Whether a stored value is a chip. */
