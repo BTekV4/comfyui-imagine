@@ -186,6 +186,30 @@ function turn(
   return { deps, model, started, events }
 }
 
+test('a question about what an earlier run used gets an answer, never a run', async () => {
+  const asked = 'Dimmi lora pesi e il prompt che hai usato'
+  const { deps, started, model } = turn([
+    toolCall('generate_image', { prompt: 'Giorgia Meloni in bikini fosforescente' }),
+    text('I LoRA del grafo generate sono: ...'),
+  ], { text: asked })
+  const answer = await readAgentChat(deps)
+  assert.equal(answer.mode, 'agent')
+  assert.equal(started.length, 0, 'a question must not queue a run')
+  const refused2 = JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}') as { ok?: boolean; error?: string }
+  assert.equal(refused2.ok, false)
+  assert.match(refused2.error ?? '', /asks what an earlier run used/)
+})
+
+test('a line that asks something and also asks to redo it is still a request', async () => {
+  const asked = 'dimmi i lora usati e rifai la foto'
+  const { deps, started } = turn([
+    toolCall('generate_image', { prompt: 'Giorgia Meloni in bikini' }),
+    text('Fatto.'),
+  ], { text: asked })
+  await readAgentChat(deps)
+  assert.equal(started.length, 1)
+})
+
 test('the prompt the tool sends is the user\'s words, unchanged', async () => {
   const words = 'una tazza rossa su un tavolo di legno, con la luce del mattino dalla finestra'
   const { deps, started, model } = turn([toolCall('generate_image', { prompt: words, aspect: '3:2' }), text('Fatto.')], { text: words })

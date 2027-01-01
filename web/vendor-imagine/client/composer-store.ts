@@ -10,8 +10,8 @@
 
 import type { ImagineAspect, ImagineResolution } from '../../../shared/imagine-media.ts'
 import {
-  DEFAULT_OBJECT_PLACEMENT, type GalleryItem, type ImagineObjectMode, type ImaginePlacement, type ImagineQuality,
-  type ImagineSpeed, type ModelRoute,
+  DEFAULT_OBJECT_PLACEMENT, DEFAULT_QUALITY, DEFAULT_SPEED, type GalleryItem, type ImagineObjectMode, type ImaginePlacement,
+  type ImagineQuality, type ImagineSpeed, type ModelRoute,
 } from '../../../shared/imagine-types.ts'
 import type { ImagineMode } from './imagine-settings.ts'
 import { DEFAULT_RELIGHT_LOOK } from '../../../shared/relight-looks.ts'
@@ -110,8 +110,8 @@ const INITIAL: ComposerState = {
   keepAudio: true,
   lipSync: true,
   slotFiles: {},
-  speed: 'fast',
-  quality: 'standard',
+  speed: DEFAULT_SPEED,
+  quality: DEFAULT_QUALITY,
   frameCandidates: 4,
   objectMode: 'change',
   placement: DEFAULT_OBJECT_PLACEMENT,

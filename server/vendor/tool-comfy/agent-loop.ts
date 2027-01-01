@@ -43,7 +43,8 @@ import { replyNeedsRewrite, rewriteAsk } from './reply-language.ts'
 import { join } from 'node:path'
 import { probeMedia } from './media-tools.ts'
 import {
-  agentToolSchemas, confirmationFor, isRetryLine, numbersInLine, runAgentTool, type AgentPendingOffer, type AgentToolDeps,
+  agentToolSchemas, confirmationFor, isRetryLine, isUsageQuestion, numbersInLine, runAgentTool,
+  QUEUING_TOOLS, USAGE_QUESTION_REFUSAL, type AgentPendingOffer, type AgentToolDeps,
   type AgentToolOutcome,
   graphNotes,
   modelRuleNotes,
@@ -697,6 +698,20 @@ async function driveTurn(deps: AgentTurnDeps, state: TurnState): Promise<AgentCh
           nextIndex = index + 1
           continue
         }
+      }
+      /*
+       * A question about what an earlier run used is answered from the facts,
+       * never with a new run: measured on Imagine's own chat (2027-01-01),
+       * "Dimmi lora pesi e il prompt che hai usato" queued a generation.
+       */
+      if (isUsageQuestion(state.asked) && QUEUING_TOOLS.has(call.name)) {
+        state.messages.push({
+          role: 'tool',
+          toolCallId: call.id,
+          content: JSON.stringify(forModel({ ok: false, error: USAGE_QUESTION_REFUSAL }, state.language)),
+        })
+        nextIndex = index + 1
+        continue
       }
       const offer = confirmationFor(call.name, parsed, state.asked, limits.confirmSeconds, toolDepsOf(deps, state))
       if (offer !== undefined) {

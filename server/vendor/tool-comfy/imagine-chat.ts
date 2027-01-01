@@ -681,8 +681,8 @@ Parameters:
 - sources: a list of image names, one per shot, for a music video cut between shots (story only). Copy them from the lists below, in the order they must appear.
 - song: the name of an audio file ALREADY in the gallery, when the video is to be cut to that track (story), or when a track is laid over a clip that is already there (addAudio).
 - objectMode: only for objectSwap: one of change, remove, background, add (see its line above). Leave it out and the studio does "change".
-- quality: only for a photo or a card: "high" when the user asks for the best quality, the most detail, or "alta qualità". Leave it out for the normal quality; "standard" is not a sentence.
-- speed: only for a video: "slow" when the user asks for the high-quality/slower version, or "lenta". Leave it out for the fast one.
+- quality: only for a photo or a card: the studio default is already the high-quality recipe, so leave it out unless the user asks for a faster/quick version ("veloce", "rapida", "fast"): then "standard". "high" when the user insists on the best quality or the most detail; "standard" is not a sentence otherwise.
+- speed: only for a video: the studio default is already the high-quality recipe, so leave it out unless the user asks for a faster/quick clip ("veloce", "fast"): then "fast". "slow" when the user insists on the high-quality/slower version, or "lenta".
 - upscaleTo: only for upscale: the short side to reach, one of 1080, 1440, 2160 for a photo and 720, 1080 for a clip. Leave it out when the user does not say a size: the studio raises to the next step.
 - target: only for remix and erase: the ONE thing the change or the removal is about, in the words of what the photo really contains. The studio grounds it on the photo.
 - region: only for remix, when the user says WHERE in the frame and the rectangle follows from their words. Fractions of the photo: {"x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1}, x/y from the top-left corner. Leave it out for a change to the whole photo and whenever "target" says it better.

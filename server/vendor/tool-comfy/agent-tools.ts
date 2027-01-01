@@ -30,8 +30,8 @@ import {
 import { VIDEO_RESOLUTIONS, megapixelsFor, sizeFor, videoAspectLabel } from '../../../shared/imagine-sizing.ts'
 import { MAX_CARD_BATCH, type ImagineChatEvent } from '../../../shared/imagine-chat.ts'
 import {
-  IMAGINE_ACTIONS, MEDIA_KINDS, type GalleryItem, type ImagineAction, type ImagineJobView, type ImagineRegion,
-  type MediaFileRef, type ModelRoute,
+  DEFAULT_SPEED, IMAGINE_ACTIONS, MEDIA_KINDS, type GalleryItem, type ImagineAction, type ImagineJobView,
+  type ImagineRegion, type MediaFileRef, type ModelRoute,
 } from '../../../shared/imagine-types.ts'
 import type { AgentToolSchema } from '../../../shared/agent-chat.ts'
 import { languageName } from '../../../shared/locale-names.ts'
@@ -993,7 +993,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       if (!(VIDEO_RESOLUTIONS as readonly string[]).includes(resolution)) {
         return refused(`a clip renders at ${VIDEO_RESOLUTIONS.join(' or ')}; ${resolution} is not on its ladder`)
       }
-      const speed = str(args['speed']) ?? 'fast'
+      const speed = str(args['speed']) ?? DEFAULT_SPEED
       if (speed !== 'fast' && speed !== 'slow') return refused('speed must be fast or slow')
       if (deps.canQueue() < 1) return refused(queueRefusal(deps.canQueue()))
       deps.say({ kind: 'step', step: 'tool', name: 'make_video', detail: prompt })
@@ -2042,6 +2042,44 @@ function extrasOf(value: unknown): Readonly<Record<string, unknown>> | string {
 export function isRetryLine(asked: string): boolean {
   return /^(riprova|rifallo|fallo (di nuovo|ancora)|try again|do it again)\b/i.test(asked.trim())
 }
+
+/**
+ * The tools whose call queues a run or edits a file: a question about what an
+ * earlier run used gets none of them.
+ */
+export const QUEUING_TOOLS: ReadonlySet<string> = new Set([
+  'generate_image', 'edit_image', 'erase', 'make_video', 'extend_video', 'loop_video',
+  'make_story', 'make_music', 'add_audio', 'speak', 'change_voice', 'upscale',
+  'run_card', 'run_action',
+])
+
+/** The words that name what an already made run was produced with. */
+const USAGE_WORDS = /\b(?:lora|loras|pesi|peso|workflow|grafo|graf[oi]|prompt|impostazioni|parametri|seed|passi|passo|cfg|sampler|scheduler|ricetta|modello|modelli)\b/i
+
+/** Ways a line asks for an explanation. */
+const ASK_CUES = /\b(?:dimmi|quali|quale|cosa|controlla|verifica|mostra|elenca|riepiloga|spiega|come mai|perch[eé]|posso chiederti|mi dici|hai usato|ha usato|hai utilizzato|ha utilizzato|sono stati utilizzati)\b|\?/i
+
+/** Verbs that ask to make or change something: a request, not a question about a past run. */
+const RUN_VERBS = /\b(?:genera|generare|generami|crea|creare|creami|fai|fare|fammi|farmi|rifai|rifare|rifalla|rifallo|riprova|prova|modifica|modificare|modificami|cambia|cambiare|cambiami|metti|aggiungi|togli|toglimi|trasforma|trasformare|anima|animare|estendi|estendere|continua|upscala|upscalare|ingrandisci|migliora|migliorare|esegui|eseguire|lancia|realizza|disegna|salva|generate|make|create|redo|retry|edit|change|add|remove|animate|extend|upscale)\b/i
+
+/**
+ * Whether the line only asks how a past run was made: which workflow or graph,
+ * which LoRA and its weight, which prompt. Measured on Imagine's own chat
+ * (2027-01-01): "Dimmi lora pesi e il prompt che hai usato" queued another
+ * generation instead of answering, and rebuilt a prompt it was never asked
+ * for. Such a line gets an answer from the facts, never a run; a line that
+ * also asks to make or change something is a request and is not stopped here.
+ * @param asked - the user's line.
+ * @returns true when the line is a question about what was used.
+ */
+export function isUsageQuestion(asked: string): boolean {
+  if (!USAGE_WORDS.test(asked)) return false
+  if (!ASK_CUES.test(asked)) return false
+  return !RUN_VERBS.test(asked)
+}
+
+/** The answer a queuing tool gives when the line only asked what was used. */
+export const USAGE_QUESTION_REFUSAL = 'this line asks what an earlier run used (workflow, LoRA, weights, prompt): do not queue a run to answer it. Answer with the facts: the project list says how each file was made and its prompt; inspect_workflow lists the graph, its LoRAs and their weights.'
 
 /**
  * How many pictures a call should queue.

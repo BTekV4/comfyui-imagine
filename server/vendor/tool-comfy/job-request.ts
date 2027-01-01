@@ -584,13 +584,29 @@ function objectSwapKey(mode: ImagineObjectMode | undefined, withPhoto: boolean):
  * @param request - the request, for the speed and quality it carries.
  * @returns the high graph, or undefined to use the mode's own.
  */
+/**
+ * Whether a request runs the high (quality) recipe.
+ *
+ * The default is the high recipe: a request that names neither quality nor
+ * speed runs it when the deployment has one (a card's `graph_quality.json`,
+ * the entry's `pathHigh`, its `steps.high` or `highInputs`). The fast recipe
+ * is chosen by name: `quality: 'standard'` for a photo, `speed: 'fast'` for a
+ * clip.
+ * @param request - the request, for the recipe it carries.
+ * @returns true for the high recipe.
+ */
+export function wantsHighRecipe(request: { readonly quality?: ImagineQuality; readonly speed?: ImagineSpeed }): boolean {
+  if (request.quality === 'high' || request.speed === 'slow') return true
+  return request.quality === undefined && request.speed === undefined
+}
+
 function highObjectSwap(
   workflows: WorkflowGraphs,
   mode: ImagineObjectMode | undefined,
   withPhoto: boolean,
   request: ImagineJobRequest,
 ): LoadedWorkflow | undefined {
-  if (request.quality !== 'high' && request.speed !== 'slow') return undefined
+  if (!wantsHighRecipe(request)) return undefined
   const key = objectSwapKey(mode, withPhoto)
   return key === undefined ? undefined : workflows.high?.[key]
 }
@@ -1141,7 +1157,7 @@ async function workflowOf(
    */
   const isCustom = action === 'custom'
   const runs = isCustom ? undefined : ACTION_RUNS[action]
-  const wantHigh = request.quality === 'high' || request.speed === 'slow'
+  const wantHigh = wantsHighRecipe(request)
   const workflow = action === 'remix'
     ? edit.region === undefined && edit.painted === undefined
       ? wantHigh ? workflows.high?.edit ?? workflows.edit : workflows.edit

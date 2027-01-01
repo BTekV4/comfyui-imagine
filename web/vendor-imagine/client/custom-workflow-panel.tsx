@@ -20,8 +20,8 @@ import { deriveCustomWorkflowControls, type CustomGraph } from './custom-workflo
 import { IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, type ImagineAspect, type ImagineResolution } from '../../../shared/imagine-media.ts'
 import { sizeFor } from './imagine-settings.ts'
 import { selectorMegapixels } from '../../../shared/imagine-sizing.ts'
-import type {
-  GalleryItem, ImagineQuality, MediaKind,
+import {
+  DEFAULT_QUALITY, type GalleryItem, type ImagineQuality, type MediaKind,
 } from '../../../shared/imagine-types.ts'
 import type { CustomWorkflow } from './custom-workflows-view.tsx'
 import own from './CustomWorkflows.module.css'
@@ -88,7 +88,7 @@ export function CustomWorkflowPanel({ workflow, items, busy, onBack, onRun, onRu
   const [aspect, setAspect] = useState<ImagineAspect>('9:16')
   const [resolution, setResolution] = useState<ImagineResolution>('1080p')
   const [seconds, setSeconds] = useState(5)
-  const [quality, setQuality] = useState<ImagineQuality>('standard')
+  const [quality, setQuality] = useState<ImagineQuality>(DEFAULT_QUALITY)
   /** The values of the derived dropdowns (`<node>.<field>`). */
   const [controls, setControls] = useState<Record<string, string>>({})
   /** The values of the card's exposed inputs, by `<node>.<field>`. */
