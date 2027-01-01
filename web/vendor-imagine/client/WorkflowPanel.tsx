@@ -241,10 +241,12 @@ function RunCheck({ title, checked, onChange, label, state }: {
     <div className={css.block}>
       <h3 className={css.blockTitle}>{title}</h3>
       <label className={css.check}>
-        <input type="checkbox" checked={checked} onChange={(event) => { onChange(event.target.checked) }} />
-        <span>{label}</span>
+        <span className={css.checkText}>
+          <span>{label}</span>
+          <span className={css.dropHint}>{state}</span>
+        </span>
+        <input type="checkbox" className={css.switch} checked={checked} onChange={(event) => { onChange(event.target.checked) }} />
       </label>
-      <p className={css.dropHint}>{state}</p>
     </div>
   )
 }
@@ -344,18 +346,20 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
           <CoverMedia className={css.cover} cover={props.cover} motion={props.motion} direct={props.coverKind} />
           <h2 className={css.title}>{titleText}</h2>
           <p className={css.summary}>{summaryText}</p>
-          {canTexts.length > 0 && (
-            <>
-              <h3 className={css.subhead}>{translate('imagine.specCan')}</h3>
-              <ul className={css.list}>{canTexts.map(text => <li key={text}>{text}</li>)}</ul>
-            </>
-          )}
-          {notesTexts.length > 0 && (
-            <>
-              <h3 className={css.subhead}>{translate('imagine.specNotes')}</h3>
-              <ul className={css.list}>{notesTexts.map(text => <li key={text}>{text}</li>)}</ul>
-            </>
-          )}
+          <div className={css.about}>
+            {canTexts.length > 0 && (
+              <>
+                <h3 className={css.subhead}>{translate('imagine.specCan')}</h3>
+                <ul className={css.list}>{canTexts.map(text => <li key={text}>{text}</li>)}</ul>
+              </>
+            )}
+            {notesTexts.length > 0 && (
+              <>
+                <h3 className={css.subhead}>{translate('imagine.specNotes')}</h3>
+                <ul className={css.list}>{notesTexts.map(text => <li key={text}>{text}</li>)}</ul>
+              </>
+            )}
+          </div>
         </aside>
 
         <div className={css.form}>

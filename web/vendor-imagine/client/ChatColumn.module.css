@@ -70,16 +70,16 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 16px 16px 8px;
+  padding: 20px 16px 8px;
 }
 
 .bubble {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--imagine-chip);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   word-break: break-word;
   /* A line is shown as it was written: its breaks and its indents. Collapsed
@@ -89,19 +89,39 @@
 
 /* The thinking kept under an answer, folded until asked for. */
 .thinkingKept {
-  margin: 0 0 8px;
+  margin: 0 4px 6px;
 }
 
 .thinkingKept summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
+  list-style: none;
   color: var(--imagine-muted);
   font-size: 12px;
   user-select: none;
 }
 
+.thinkingKept summary::-webkit-details-marker { display: none; }
+
+.thinkingKept summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.thinkingKept[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+
+.thinkingKept summary:hover { color: var(--imagine-ink); }
+
 .thinkingKept .thinkingReasoning {
   max-height: 240px;
-  margin: 6px 0 0;
+  margin: 8px 0 4px;
 }
 
 /* The studio speaking, not a job reporting: it keeps the full text colour a
@@ -116,37 +136,8 @@
   background: transparent;
   color: var(--imagine-muted);
   padding: 4px 4px 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-}
-
-/* The studio's written answer: paragraphs and short lists, the way it was
-   written. It has no chip — the assistant line is a voice in the column, not
-   a notification — and it keeps the full text colour a status line gives up. */
-.prose {
-  margin: 0 0 12px;
-  padding: 4px 4px 0;
-  font-size: 14px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.proseLine {
-  margin: 0 0 8px;
-}
-
-.proseLine:last-child,
-.proseList:last-child {
-  margin-bottom: 0;
-}
-
-.proseList {
-  margin: 0 0 8px;
-  padding-left: 18px;
-}
-
-.proseList li {
-  margin: 0 0 3px;
 }
 
 /* What the studio did while reading one line: the steps it took and, when the
@@ -178,11 +169,11 @@
 .thinkingReasoning {
   max-height: 140px;
   overflow-y: auto;
-  padding-left: 8px;
-  border-left: 2px solid var(--imagine-line);
-  font-size: 13px;
-  font-style: italic;
-  opacity: 0.85;
+  padding-left: 12px;
+  border-left: 2px solid var(--imagine-line-2);
+  color: var(--imagine-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
   white-space: pre-wrap;
 }
 
@@ -198,9 +189,15 @@
   /* The stamp belongs to the bubble above it, so it sits close to that one and
      the spacing goes between groups. With the gap the other way round it reads
      as a heading for the message below. */
-  gap: 3px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 20px;
 }
+
+/* The user's lines on the right, as wide as they need: with every line across
+   the column, who was speaking took reading. */
+.bubbleWrap[data-role='user'] { align-items: flex-end; }
+
+.bubbleWrap[data-role='user'] > .bubble { max-width: 88%; }
 
 .bubbleWrap > .bubble {
   margin-bottom: 0;
@@ -256,10 +253,10 @@
    follows the column width, so three photos are a row and one is one. */
 .bubbleResults {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
   max-width: 100%;
-  margin: 0 0 10px;
+  margin: 4px 0;
   padding: 0 4px;
 }
 
@@ -299,8 +296,9 @@
 }
 
 .chatTimestamp {
-  font-size: 10px;
-  color: var(--imagine-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--imagine-faint);
   padding: 0 4px;
 }
 
@@ -317,8 +315,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 6px;

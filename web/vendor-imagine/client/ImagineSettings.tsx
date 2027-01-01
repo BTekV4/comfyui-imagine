@@ -109,21 +109,20 @@ function GeneralTab({ children, onOpenPlugins }: { children: ReactNode; onOpenPl
   return (
     <>
       <section className={css.section}>
-        <h3 className={css.sectionTitle}>{translate('imagine.language')}</h3>
         <div className={css.localeRow}>
-          <label className={css.localeLabel}>
-            <select
-              className={css.select}
-              value={activeLocale}
-              onChange={(event) => {
-                // It reloads the page: constants translated at module load are
-                // only rebuilt that way.
-                setLocale(event.target.value)
-              }}
-            >
-              {languages.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-            </select>
-          </label>
+          <h3 className={css.sectionTitle} id="imagine-language">{translate('imagine.language')}</h3>
+          <select
+            className={css.select}
+            aria-labelledby="imagine-language"
+            value={activeLocale}
+            onChange={(event) => {
+              // It reloads the page: constants translated at module load are
+              // only rebuilt that way.
+              setLocale(event.target.value)
+            }}
+          >
+            {languages.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+          </select>
           {missingPack !== undefined && (
             <p className={css.localeFallback} role="status">
               {translate('imagine.localePackMissing', { language: missingPack.toUpperCase() })}
@@ -317,24 +316,27 @@ export function ImagineSettings({ onOpenPlugins }: ImagineSettingsProps) {
         {tab === 'workflow' && <WorkflowTab view={view} values={values} context={context} labels={WORKFLOW_LABEL} />}
       </div>
 
-      <div className={css.footer}>
-        <span className={applyNote?.kind === 'error' ? css.error : applyNote?.kind === 'ok' ? css.ok : css.muted} role="status">
-          {applyNote?.text ?? (pendingCount === 0
-            ? translate('imagine.settings.noChanges')
-            : translate('imagine.settings.changesToApply', { count: String(pendingCount) }))}
-        </span>
-        <button type="button" className={css.button} disabled={applyingAll || pendingCount === 0} onClick={resetAll}>
-          {translate('imagine.workflowCancel')}
-        </button>
-        <button
-          type="button"
-          className={css.buttonPrimary}
-          disabled={applyingAll || saving || pendingCount === 0 || invalidDrafts || staged.invalid.length > 0}
-          onClick={() => { void applyAll() }}
-        >
-          {applyingAll ? translate('imagine.settings.applying') : translate('imagine.settings.applyAll')}
-        </button>
-      </div>
+      {/* Only when there is something to apply, or the outcome to read. */}
+      {(pendingCount > 0 || applyingAll || applyNote !== undefined) && (
+        <div className={css.footer}>
+          <span className={applyNote?.kind === 'error' ? css.error : applyNote?.kind === 'ok' ? css.ok : css.muted} role="status">
+            {applyNote?.text ?? (pendingCount === 0
+              ? translate('imagine.settings.noChanges')
+              : translate('imagine.settings.changesToApply', { count: String(pendingCount) }))}
+          </span>
+          <button type="button" className={css.button} disabled={applyingAll || pendingCount === 0} onClick={resetAll}>
+            {translate('imagine.workflowCancel')}
+          </button>
+          <button
+            type="button"
+            className={css.buttonPrimary}
+            disabled={applyingAll || saving || pendingCount === 0 || invalidDrafts || staged.invalid.length > 0}
+            onClick={() => { void applyAll() }}
+          >
+            {applyingAll ? translate('imagine.settings.applying') : translate('imagine.settings.applyAll')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

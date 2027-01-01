@@ -5,7 +5,7 @@
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 0 24px 24px;
+  padding: 0 0 24px;
 }
 
 .back {
@@ -51,24 +51,22 @@
 
 .summary {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.5;
   color: var(--imagine-ink);
 }
 
 .subhead {
   margin: 20px 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--imagine-muted);
+  color: var(--imagine-ink);
 }
 
 .list {
   margin: 0;
   padding-left: 18px;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--imagine-muted);
 }
@@ -83,32 +81,31 @@
 
 .block {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   padding: 18px;
   border: 1px solid var(--imagine-line);
   border-radius: var(--imagine-radius-card, 16px);
   background: var(--imagine-surface);
 }
 
-/* "Recreate video": the audio switch reads as a sentence with a box in front of
-   it, the same weight as the panel's other controls. */
+/* A yes-or-no: what it is and what it means as it stands, the switch on the right. */
 .check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 20px;
   color: var(--imagine-ink);
   font-size: 14px;
   cursor: pointer;
-  user-select: none;
 }
 
-.check input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--imagine-ink);
-  cursor: pointer;
+.checkText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
+
+.switch { composes: switch from './imagine-shared.module.css'; }
 
 .blockTitle {
   margin: 0;
@@ -123,8 +120,13 @@
   gap: 12px;
 }
 
+/* Four make two rows of two, never three and one. */
+.slots[data-count='4'] { grid-template-columns: repeat(auto-fit, minmax(max(220px, 34%), 1fr)); }
+
 .slot {
   display: grid;
+  /* The head, the box filling the row, the gallery when it is open. */
+  grid-template-rows: auto 1fr auto;
   gap: 8px;
   min-width: 0;
 }
@@ -133,6 +135,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
+  line-height: 20px;
 }
 
 .slotLabel {
@@ -147,15 +150,16 @@
 }
 
 .drop {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-  padding: 16px;
-  min-height: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  min-height: 104px;
   box-sizing: border-box;
-  border: 1.5px dashed var(--imagine-dot);
+  border: 1px dashed var(--imagine-line-4);
   border-radius: 12px;
-  background: var(--imagine-chip);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .drop[data-over] {
@@ -359,9 +363,11 @@
 }
 
 .optionLabel {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--imagine-muted);
 }
+
+.option + .option { margin-top: 4px; }
 
 .pills {
   display: flex;
@@ -409,11 +415,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 14px 0;
+  padding: 14px 0 18px;
   border-top: 1px solid var(--imagine-line);
   background: var(--imagine-bg);
   z-index: 2;
 }
+
+/* A panel with nothing to fill in: the bar is all there is. */
+.runBar:first-child { border-top: none; padding-top: 0; }
 
 .run {
   display: inline-flex;
@@ -439,9 +448,15 @@
 }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; gap: 20px; }
-  .intro { position: static; }
-  .cover { aspect-ratio: 16 / 7; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* What can be done and what to know come after the run: above it, a phone
+     showed a screen of reading before the first field. */
+  .intro { display: contents; }
+  .title { margin: 4px 0 0; }
+  .form { margin-top: 6px; }
+  .about { order: 1; }
+  /* Faces are in the upper half of a cover. */
+  .cover { aspect-ratio: 16 / 7; object-position: 50% 22%; }
   .panel { padding: 0 16px 48px; }
   /* The home's scrollport keeps padding for the pinned composer on a phone, and
      a sticky bar stopped above it — mid-screen, over the slots. In flow here. */

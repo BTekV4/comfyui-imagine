@@ -467,7 +467,7 @@ export function HomeView(props: HomeViewProps) {
   if (panelCard !== undefined) {
     const spec = WORKFLOW_SPECS[panelCard]
     return (
-      <div className={css.home} ref={homeRef}>
+      <div className={css.panelHome} ref={homeRef}>
         <WorkflowPanelBox
           store={store}
           spec={spec}
@@ -488,7 +488,7 @@ export function HomeView(props: HomeViewProps) {
   const template = props.templatePanel === undefined ? undefined : templateById(props.templatePanel)
   if (template !== undefined) {
     return (
-      <div className={css.home} ref={homeRef}>
+      <div className={css.panelHome} ref={homeRef}>
         <TemplatePanel
           key={template.id}
           template={template}
@@ -504,7 +504,7 @@ export function HomeView(props: HomeViewProps) {
   const customPanel = props.customPanel
   if (customPanel !== undefined) {
     return (
-      <div className={css.home} ref={homeRef}>
+      <div className={css.panelHome} ref={homeRef}>
         <CustomWorkflowPanel
           workflow={customPanel}
           items={items}
@@ -519,7 +519,7 @@ export function HomeView(props: HomeViewProps) {
   }
   if (adding) {
     return (
-      <div className={css.home} ref={homeRef}>
+      <div className={css.panelHome} ref={homeRef}>
         <AddWorkflowPanel workflows={customWorkflows} onBack={stopAdding} />
       </div>
     )

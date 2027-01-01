@@ -157,7 +157,9 @@ export function StudioTab({ view, comfy, context }: {
           value: server.devices.map((device) => {
             const total = device.vramTotal === undefined ? '' : ` / ${sizeLabel(device.vramTotal)}`
             const free = device.vramFree === undefined ? '' : sizeLabel(device.vramFree)
-            return `${device.name}: ${free}${total}`
+            // ComfyUI's own name carries the device and the allocator: `cuda:0 <card> : cudaMallocAsync`.
+            const card = device.name.replace(/^\w+:\d+\s+/, '').replace(/\s*:\s*\w+$/, '')
+            return `${card}: ${free}${total}`
           }).join(' · '),
         }],
       {

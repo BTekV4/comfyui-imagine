@@ -1,51 +1,65 @@
-/* Layout of the "General" rows; colours and controls come from ImagineSettings.module.css. */
+/* Layout of the settings rows; colours and controls come from ImagineSettings.module.css. */
+
+/* What a row is on the left, its control on the right, a hairline between two.
+   A row that holds more than one control (a list, a catalogue) stays stacked. */
+.row,
+.toggleRow {
+  margin: 0;
+  padding: 14px 0;
+}
+
+.row + .row,
+.row + .toggleRow,
+.toggleRow + .row,
+.toggleRow + .toggleRow { border-top: 1px solid var(--imagine-line); }
+
+.row:last-child,
+.toggleRow:last-child { padding-bottom: 2px; }
+
 .row {
   display: grid;
-  gap: 6px;
-  margin: 14px 0 0;
+  gap: 8px;
+}
+
+label.row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 3px 28px;
+  align-items: start;
+}
+
+label.row > :nth-child(2) {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+label.row > :nth-child(3) { grid-column: 1; }
+
+/* A label with no explanation under it sits level with its control. */
+label.row > :nth-child(1):nth-last-child(2) {
+  grid-row: 1 / span 2;
+  align-self: center;
 }
 
 .label {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 550;
   color: var(--imagine-ink);
 }
 
 .input {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 520px;
-  padding: 8px 10px;
-  border: 1px solid var(--imagine-line-2);
-  border-radius: var(--imagine-radius-sm);
-  background: var(--imagine-surface);
-  color: var(--imagine-ink);
-  font: inherit;
-  font-size: 13px;
+  composes: input from '../vendor-imagine/client/ImagineSettings.module.css';
 }
 
-.input:focus-visible {
-  outline: 2px solid var(--imagine-focus);
-  outline-offset: 1px;
-}
-
+/* The switch on the right, in the controls' column. */
 .toggleRow {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 14px 0 0;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
   cursor: pointer;
-}
-
-.toggleRow input {
-  margin-top: 3px;
-  flex: none;
-}
-
-.toggleRow > span {
-  display: grid;
-  gap: 2px;
 }
 
 .actions {
@@ -53,7 +67,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
 }
 
 .catalog {
@@ -79,15 +92,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/*
- * One width for every control of these cards (2026-11-13): the provider and
- * the key were 520 px, the model and the thinking level the whole card.
- */
-.row > select,
-.row > input {
-  max-width: 520px;
 }
 
 /* The models in the composer's selector, by name. */
@@ -294,47 +298,8 @@
   margin-top: 2px;
 }
 
-/* A checkbox drawn as a switch, the same control in every card. */
 .switch {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  margin: 1px 0 0;
-  border: 1px solid var(--imagine-line-2);
-  border-radius: var(--imagine-radius-pill);
-  corner-shape: round;
-  background: var(--imagine-chip-on);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.switch::after {
-  content: \x27\x27;
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--imagine-muted);
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.switch:checked {
-  background: var(--imagine-ink);
-  border-color: var(--imagine-ink);
-}
-
-.switch:checked::after {
-  transform: translateX(16px);
-  background: var(--imagine-bg);
-}
-
-.switch:focus-visible {
-  outline: 2px solid var(--imagine-focus);
-  outline-offset: 2px;
+  composes: switch from '../vendor-imagine/client/imagine-shared.module.css';
 }
 
 .toggleText {
@@ -342,11 +307,18 @@
   gap: 2px;
 }
 
-.input[aria-invalid=\x27true\x27] {
+.input[aria-invalid='true'] {
   border-color: var(--imagine-danger);
 }
 
 @media (max-width: 720px) {
+  label.row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+  label.row > :nth-child(n) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
   .loraFields {
     grid-template-columns: minmax(0, 1fr);
   }
