@@ -48,6 +48,10 @@ export interface AgentPromptInput {
   readonly loraCatalog?: readonly LoraCard[]
   /** What the filed state says about the pictures this turn knows (`editStateNotes`). */
   readonly editNotes?: readonly string[]
+  /** Written guides of the models this studio runs (`modelRuleNotes`), one per family. */
+  readonly modelRules?: readonly { readonly label: string; readonly text: string }[]
+  /** Lessons from the checks of earlier turns (`activeEditLessons`), already as lines. */
+  readonly lessons?: readonly string[]
 }
 
 /** How many files the digest shows: the newest, which is what a line points at. */
@@ -140,6 +144,14 @@ export async function agentInstruction(input: AgentPromptInput): Promise<string>
     (input.editNotes ?? []).length === 0
       ? ''
       : `PICTURES ALREADY TRIED (the same parameters are refused: change the wording, the target or the zone; a "più X" starts from the accepted result):\n${(input.editNotes ?? []).join('\n')}`,
+    '',
+    (input.modelRules ?? []).length === 0
+      ? ''
+      : `MODEL RULES FOR THE MODELS THIS STUDIO RUNS (written guides; when you write a prompt, follow the guide of the model that will draw it):\n${(input.modelRules ?? []).map(rule => `## ${rule.label}\n${rule.text}`).join('\n\n')}`,
+    '',
+    (input.lessons ?? []).length === 0
+      ? ''
+      : `LESSONS FROM EARLIER CHECKS (recurring faults this studio's own checks found; act on them):\n${(input.lessons ?? []).map(line => `- ${line}`).join('\n')}`,
     '',
     'THE PROJECT',
     files.length === 0

@@ -8,6 +8,19 @@ versions follow [semantic versioning](https://semver.org/).
 
 ### Added
 
+- **A written guide for each model's prompt.** The rules the prompt-writing
+  passes and the agent follow are now per model family, written in
+  `server/vendor/tool-comfy/model-rules/` (Krea 2, MiniMax H3, MiniMax Music 3,
+  Qwen-Image 2.1, FLUX.3 Klein, and operational notes for the models that take
+  no prompt), read by the family the graph's loaders name. A studio can file
+  its own notes in `<data>/comfy/model-rules/<slug>.md`: they are appended to
+  the built-in guide and stay out of the repository. The agent instruction
+  shows the guides of the graphs it can run; the edit, clip and song prompt
+  passes read the guide of their model (docs/model-rules.md).
+- **Lessons from the edit checks.** The faults the vision check finds
+  (`verifyEdit`) are counted by kind. A fault seen twice becomes a lesson the
+  agent and the edit prompt writer read; three clean checks retire it. Only
+  the verdict counts, never the model's own words (model-lessons.ts).
 - **Photo to 3D.** A new card in "New generation" turns a photo of an object or
   a character into a textured 3D model (`.glb`), with Pixal3D on ComfyUI's own
   nodes. Photos of its left, back and right are optional and are followed when

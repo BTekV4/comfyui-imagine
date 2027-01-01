@@ -16,6 +16,7 @@ import { eyesOf } from './eyes.ts'
 import { lookWith } from './imagine-models.ts'
 import type { ModelRoute } from '../../../shared/imagine-types.ts'
 import { labelledValue, stripFences } from './model-json.ts'
+import { modelRulesSection } from './model-rules/index.ts'
 
 /*
  * No fixed wait on the vision pass (2026-09-21). It used to give up after 90 s
@@ -94,7 +95,7 @@ overall_soundscape: [ambience and physical sounds, 1-4 sentences, ONLY what is h
 
 non_diegetic_music: [instruments, rhythm, dynamics] or N/A if there is none
 
-Rules: the anchor comes BEFORE the actions and is never skipped: it is what holds the face, the hair and the clothes for the whole clip, and without it the model reinvents them. After the anchor do not restate the rest of the frame (every object, every corner): tell only what changes. Prefer concrete details to abstract words ("cinematic", "beautiful"). At most 1-2 camera movements, at most 2-3 actions, and the description must cover exactly ${seconds} seconds. NO NEGATIONS ABOUT AUDIO: do not write "no singing", "no voices", "no dialogue", "no vocal sounds" or any other sentence that names a prohibition — H3 has no negative branch, a prohibition names the thing and sometimes pronounces it. Describe only what is heard.`
+The description covers exactly ${seconds} seconds.`
 }
 
 /**
@@ -196,7 +197,7 @@ const VOICE_WORD = new RegExp([
  * @param seconds - the clip length, which bounds how many actions fit.
  * @returns the instruction sent alongside the still.
  */
-function videoPromptInstruction(intent: string, seconds: number, still: StillRole = 'first-frame'): string {
+function videoPromptInstruction(intent: string, seconds: number, still: StillRole = 'first-frame', rules = ''): string {
   const opening = still === 'reference'
     ? `Look at this image: it is the REFERENCE PHOTO of a ${seconds}-second video — the subject and the scene to start from, not the first frame.`
     : `Look at this image: it is the first frame of a ${seconds}-second video.`
@@ -206,7 +207,7 @@ The user asked for: "${intent}"
 
 Write the prompt for MiniMax H3 I2VA that delivers EXACTLY that request. ${LITERAL_REQUEST} Complete it with what the model needs to know (camera movement, sound ambience, music).
 
-${voiceRule(intent)}${h3ReplyFormat(seconds, intent, still)}`
+${voiceRule(intent)}${h3ReplyFormat(seconds, intent, still)}${rules}`
 }
 
 /**
@@ -282,7 +283,7 @@ export function soundtrackOf(prompt: string | undefined): Soundtrack {
  * @param carried - the audio fields of the clip being continued, when known.
  * @returns the instruction sent alongside the last frame.
  */
-function extendPromptInstruction(intent: string, seconds: number, carried: Soundtrack = {}): string {
+function extendPromptInstruction(intent: string, seconds: number, carried: Soundtrack = {}, rules = ''): string {
   const audio = carried.soundscape === undefined && carried.music === undefined
     ? 'The video continues: the sound ambience and the music are already running, so describe how they continue, without introducing a new ambience or a new track.'
     : `The video continues and its soundtrack is already decided. Copy these lines WORD FOR WORD, without changing a single word:
@@ -300,7 +301,7 @@ Rules of the continuation, before everything else:
 
 Write the prompt for MiniMax H3 I2VA that delivers EXACTLY the user's request inside these constraints. ${LITERAL_REQUEST}
 
-${h3ReplyFormat(seconds, intent)}`
+${h3ReplyFormat(seconds, intent)}${rules}`
 }
 
 /**
@@ -498,7 +499,7 @@ function sanitizeH3Prompt(
  * @param seconds - the segment's length, which bounds how much motion fits.
  * @returns the instruction sent alongside the still.
  */
-function loopPromptInstruction(intent: string, seconds: number): string {
+function loopPromptInstruction(intent: string, seconds: number, rules = ''): string {
   return `${videoPromptInstruction(intent, seconds, 'reference')}
 
 ANIMATED BACKGROUND THAT REPEATS: the clip is a LOOP — the last frame joins the first with no seam, and the graph gets that by wrapping the start onto the end while it samples. Write the prompt so the loop closes by itself:
@@ -507,7 +508,7 @@ ANIMATED BACKGROUND THAT REPEATS: the clip is a LOOP — the last frame joins th
 - One clear subject doing ONE continuous or cyclic thing, always in the same spot of the frame. Take the motion from the request: a slow sway, a turn, breathing, or the body motion the user's words describe — and keep its intensity: when the request is sensual or erotic, the actions are sensual or erotic, not just breathing.
 - No timelines and no "then"/"finally"; no event that is used up (a bite, a blink, an object appearing): at every pass it would be back where it started and it would read as a cut.
 - Nothing that accumulates (puddles, growing smoke, footprints): describe the final state as already present from the first frame.
-- Light, ambience and sound stable and even; no single sound event and no music with a rhythm to close. Close the description with "Continuous, smooth, unbroken motion throughout."`
+- Light, ambience and sound stable and even; no single sound event and no music with a rhythm to close. Close the description with "Continuous, smooth, unbroken motion throughout."${rules}`
 }
 
 /** Which H3 prompt a vision pass writes: a clip, an animated background, a continuation. */
@@ -544,9 +545,10 @@ export async function writeH3Prompt(
   kind: H3PromptKind,
   options: { readonly carried?: Soundtrack; readonly chosen?: ModelRoute } = {},
 ): Promise<{ prompt: string; realistic: boolean } | undefined> {
+  const rules = await modelRulesSection('minimax-h3')
   const instruction = kind === 'extend'
-    ? extendPromptInstruction(intent, seconds, options.carried ?? {})
-    : kind === 'loop' ? loopPromptInstruction(intent, seconds) : videoPromptInstruction(intent, seconds)
+    ? extendPromptInstruction(intent, seconds, options.carried ?? {}, rules)
+    : kind === 'loop' ? loopPromptInstruction(intent, seconds, rules) : videoPromptInstruction(intent, seconds, 'first-frame', rules)
   const alignment = kind === 'loop' ? ALIGNMENT.reference : ALIGNMENT.firstFrame
   return visionPass(ctx, imagePath, instruction, alignment, options.chosen, !wantsVoice(intent))
 }
@@ -569,7 +571,7 @@ export function chainSceneSeconds(seconds: number): number[] {
 /** How a continuation scene opens: the graph carries the overlap, the prompt must not restage it. */
 const CHAIN_CONTINUE = 'Continue directly from the incoming H3 Motion Context: same place, same people, same clothes, same light, one continuous take with no cut; begin the new action only after the carried overlap.'
 
-function chainPromptInstruction(intent: string, scenes: readonly number[], carried?: Soundtrack, loop = false): string {
+function chainPromptInstruction(intent: string, scenes: readonly number[], carried?: Soundtrack, loop = false, rules = ''): string {
   const total = Math.round(scenes.reduce((a, b) => a + b, 0) * 100) / 100
   const blocks = scenes.map((length, index) => index === 0 && carried === undefined
     ? `=== SCENE 1 === (${String(length)} seconds, starts from this image)`
@@ -593,7 +595,7 @@ The first line of the reply, before SCENE 1, is the realism verdict on the IMAGE
 Each block is one MiniMax H3 prompt in this format:
 ${h3ReplyFormat(scenes[0] ?? CHAIN_SCENE_SECONDS, intent).replace(/^[\s\S]*?\n\n(?=integrated_multimodal_description)/, '')}
 
-For ${carried === undefined ? 'scenes 2 and after' : 'every scene'}, the description opens with this sentence, word for word, before the anchor: "${CHAIN_CONTINUE}" — they have no Picture 1 line, and their soundscape and music continue the ones of scene 1 without introducing new ones. Each scene's description covers exactly its own length.`
+For ${carried === undefined ? 'scenes 2 and after' : 'every scene'}, the description opens with this sentence, word for word, before the anchor: "${CHAIN_CONTINUE}" — they have no Picture 1 line, and their soundscape and music continue the ones of scene 1 without introducing new ones. Each scene's description covers exactly its own length.${rules}`
 }
 
 /**
@@ -623,8 +625,9 @@ export async function writeH3ChainPrompts(
   const eyes = eyesOf(ctx, chosen)
   if (eyes === undefined) return undefined
   const silent = !wantsVoice(intent)
+  const rules = await modelRulesSection('minimax-h3')
   // A continuation is a chain even in one scene: every scene opens on the carried overlap.
-  const result = scenes.length > 1 || carried !== undefined ? await lookWith(eyes.vision, imagePath, chainPromptInstruction(intent, scenes, carried, loop), eyes.route) : undefined
+  const result = scenes.length > 1 || carried !== undefined ? await lookWith(eyes.vision, imagePath, chainPromptInstruction(intent, scenes, carried, loop, rules), eyes.route) : undefined
   if (result !== undefined) {
     const parts = stripFences(result.text).split(/^\s*=+\s*SCENE\s*\d+\s*=+.*$/im).slice(1)
     const prompts = parts.map((part, index) => {
