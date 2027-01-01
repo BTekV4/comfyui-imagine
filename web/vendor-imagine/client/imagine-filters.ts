@@ -80,6 +80,7 @@ export const HISTORY_KIND_KEYS: Readonly<Record<MediaKind, ComfyLocaleKey>> = {
   image: 'imagine.images',
   video: 'imagine.videos',
   audio: 'imagine.audios',
+  mesh: 'imagine.meshes',
 }
 
 /** Copy key per origin seat. */
@@ -138,6 +139,7 @@ const GALLERY_TOOLS: Readonly<Record<GalleryTool, { readonly origin: HistoryOrig
   swap_person: { origin: 'video', labelKey: 'imagine.label.personaggio-cambiato' },
   // A photo relit by a light look: for the History it is an edited photo.
   relight: { origin: 'edited', labelKey: 'imagine.label.illuminata' },
+  create_model: { origin: 'generated', labelKey: 'imagine.label.modello-3d' },
   animated_background: { origin: 'loop', labelKey: 'imagine.label.sfondo-animato' },
   upscale_image: { origin: 'upscale', labelKey: 'imagine.label.upscale-foto' },
   upscale_video: { origin: 'upscale', labelKey: 'imagine.label.upscale-video' },
@@ -185,6 +187,7 @@ const ACTION_LABEL_KEYS: Readonly<Record<ImagineAction | HostEdit, ComfyLocaleKe
   objectSwap: 'imagine.label.oggetto-cambiato',
   swapPerson: 'imagine.label.personaggio-cambiato',
   relight: 'imagine.label.illuminata',
+  model3d: 'imagine.label.modello-3d',
   custom: 'imagine.label.workflow-personale',
   crop: 'imagine.label.ritaglio',
   duplicate: 'imagine.fileDuplicate',
@@ -207,7 +210,7 @@ export function actionLabelOf(action: string): string | undefined {
 }
 
 /** A file's kind, as a word, when nothing else names it. */
-const KIND_LABEL: Readonly<Record<MediaKind, ComfyLocaleKey>> = { image: 'imagine.label.image', video: 'imagine.label.video', audio: 'imagine.label.audio' }
+const KIND_LABEL: Readonly<Record<MediaKind, ComfyLocaleKey>> = { image: 'imagine.label.image', video: 'imagine.label.video', audio: 'imagine.label.audio', mesh: 'imagine.label.modello-3d' }
 
 /**
  * What made a file, in the studio's words: the tool, else the host edit its
@@ -301,7 +304,7 @@ export function historyKindCounts(
  * @returns one count per kind.
  */
 export function kindCounts(items: readonly GalleryItem[]): Readonly<Record<MediaKind, number>> {
-  const counts: Record<MediaKind, number> = { image: 0, video: 0, audio: 0 }
+  const counts: Record<MediaKind, number> = { image: 0, video: 0, audio: 0, mesh: 0 }
   for (const item of items) counts[item.kind] += 1
   return counts
 }

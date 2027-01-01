@@ -49,6 +49,8 @@ export type WorkflowOption = 'aspect' | 'resolution' | 'seconds' | 'loopSeconds'
    * thumbnails. The look IS the prompt, so the panel has no text field.
    */
   | 'light'
+  /** "Photo to 3D": the detailed recipe instead of the quick one. */
+  | 'fineDetail'
 
 export interface WorkflowSpec {
   readonly id: string
@@ -73,6 +75,8 @@ export interface WorkflowSpec {
    * them: without this both read as required and the card cannot run.
    */
   readonly eitherGroups?: readonly (readonly string[])[]
+  /** The slots are places, not an order: a file stays in the one it was put in. */
+  readonly fixedSlots?: true
   /** The text field: absent when the run needs no words. */
   readonly prompt?: { readonly labelKey: ComfyLocaleKey; readonly placeholderKey: ComfyLocaleKey; readonly required: boolean; readonly exampleKeys: readonly ComfyLocaleKey[] }
   readonly options: readonly WorkflowOption[]
@@ -324,6 +328,22 @@ const SPECS = {
     },
     options: [],
     actionKey: 'imagine.specAct.compose',
+  },
+  model3d: {
+    id: 'model3d',
+    titleKey: 'imagine.model3d',
+    summaryKey: 'imagine.actionModel3dHint',
+    canKeys: ['imagine.spec.model3d.can1', 'imagine.spec.model3d.can2', 'imagine.spec.model3d.can3'],
+    notesKeys: ['imagine.spec.model3d.notes1', 'imagine.spec.model3d.notes2'],
+    slots: [
+      PHOTO('imagine.slot.model3d.photo', 'imagine.slot.model3d.photoHint'),
+      { key: 'left', labelKey: 'imagine.slot.model3d.left', hintKey: 'imagine.slot.model3d.leftHint', kinds: ['image'], required: false },
+      { key: 'back', labelKey: 'imagine.slot.model3d.back', hintKey: 'imagine.slot.model3d.backHint', kinds: ['image'], required: false },
+      { key: 'right', labelKey: 'imagine.slot.model3d.right', hintKey: 'imagine.slot.model3d.rightHint', kinds: ['image'], required: false },
+    ],
+    fixedSlots: true,
+    options: ['fineDetail'],
+    actionKey: 'imagine.specAct.model3d',
   },
   bg: {
     id: 'bg',

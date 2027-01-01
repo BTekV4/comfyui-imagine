@@ -6,6 +6,7 @@
  * @module run-extras
  */
 
+import type { ModelViews } from '../../../shared/model-views.ts'
 import type { ImagineAspect, ImagineResolution } from '../../../shared/imagine-media.ts'
 import type { ImagineProject } from '../../../shared/imagine-projects.ts'
 import type {
@@ -67,6 +68,8 @@ export interface RunOverride {
   objectMode?: ImagineObjectMode
   /** `objectSwap` → `add`: the box the new object goes into. */
   placement?: ImaginePlacement
+  /** `model3d` only: the object's other sides, by gallery name. */
+  views?: ModelViews
   /** `relight` only: the light look to paint, by slug. */
   light?: string
   /**
@@ -214,6 +217,9 @@ export function extrasFor(action: ImagineAction, choices: RunChoices): JobExtras
           : { placement: over?.placement ?? state.placement },
         ...reference === undefined ? {} : { reference: reference.name },
       }
+    // The photo sizes the model; only its other sides travel.
+    case 'model3d':
+      return over?.views === undefined ? {} : { views: over.views }
     // The light decides the prompt: the look's id is sent, not a sentence.
     case 'relight':
       return { light: over?.light ?? state.light }

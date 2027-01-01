@@ -43,6 +43,17 @@ uses its 6-step sigma schedule and the core `QwenImage21Cache` node. Spark
 `ForecastCache` (the relight graph) are core nodes of recent ComfyUI (0.50 for
 `ForecastCache`).
 
+## 3D models
+
+| File | Used by | What it does |
+|---|---|---|
+| `model_pixal3d_photo_API.json` | `createModel` (default) | One photo to a textured GLB: BiRefNet cuts the subject out, MoGe reads the photo's angle, Pixal3D draws shape and colours, and the mesh is rebuilt, unwrapped and baked. As saved: 1024 voxels, 200,000 faces, 2K textures; `highInputs` raises them to 1536, 700,000 and 4K. |
+| `model_pixal3d_views_API.json` | `createModelViews` (default) | The same from two to four sides of the object, with the multi-view weights. The sides a run does not have are taken out of the graph. |
+
+Both render a still of the model next to it. The studio files that picture
+inside the GLB, as a chunk other programs ignore, and shows it in the tiles.
+Everything is a core node of ComfyUI 0.50.
+
 ## Images
 
 | File | Config key(s) | What it does |

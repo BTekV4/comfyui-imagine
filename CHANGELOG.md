@@ -6,6 +6,18 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Photo to 3D.** A new card in "New generation" turns a photo of an object or
+  a character into a textured 3D model (`.glb`), with Pixal3D on ComfyUI's own
+  nodes. Photos of its left, back and right are optional and are followed when
+  given; "Fine detail" trades a few minutes for finer shapes and 4K textures.
+  The model turns in the viewer, shows its own picture on the canvas, in the
+  Media page and in the Trash, and can be asked for in the chat and through the
+  MCP (`model3d`). A `.glb` can be uploaded too. Needs the new `createModel` and
+  `createModelViews` entries of `config.example.yaml`, and about 15 GB of weights
+  the setup check downloads (5.6 GB more for several sides).
+
 ### Changed
 
 - **"New generation" is separated by type of workflow.** The cards are in

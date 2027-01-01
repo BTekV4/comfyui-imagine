@@ -144,6 +144,13 @@ export const WORKFLOW_ROWS = [
    * text (`promptNodeId`), the seed and the output prefix — and the text is
    * the sentence of the chosen look, written by `readJobRequest`.
    */
+  /** «Photo to 3D»: one photo of an object, a textured model of it. */
+  { config: 'createModel', run: 'model3d', key: 'model3d', label: 'photo to 3D', fields: {} },
+  /** The same from two to four sides of the object, when the run has them. */
+  {
+    config: 'createModelViews', run: 'model3dViews', key: 'model3d-views', label: 'photos to 3D (several sides)',
+    fields: { views: { kind: 'object', members: { nodeId: TEXT, left: TEXT, back: TEXT, right: TEXT } } },
+  },
   { config: 'relight', run: 'relight', key: 'relight', label: 'relight a photo', fields: {} },
   /** Image-to-video: the "video" action. */
   { config: 'createVideo', run: 'video', key: 'video', label: 'image → video', fields: CLIP_FIELDS },

@@ -105,6 +105,7 @@ const KIND_KEYS: Readonly<Record<MediaKind, ComfyLocaleKey>> = {
   image: 'imagine.kindImage',
   video: 'imagine.kindVideo',
   audio: 'imagine.kindAudio',
+  mesh: 'imagine.kindMesh',
 }
 
 /**

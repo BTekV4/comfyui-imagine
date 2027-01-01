@@ -78,6 +78,9 @@ export interface WorkflowPanelProps {
   readonly keepAudio?: boolean
   /** "Character swap": whether the new person mouths the clip's vocals. */
   readonly lipSync?: boolean
+  /** "Photo to 3D": the detailed recipe, minutes instead of one. */
+  readonly fineDetail?: boolean
+  readonly onFineDetail?: (value: boolean) => void
   readonly busy: boolean
   readonly note: string | undefined
   readonly onBack: () => void
@@ -142,7 +145,7 @@ const OBJECT_MODE_KEYS: Readonly<Record<ImagineObjectMode, ComfyLocaleKey>> = {
   add: 'imagine.objectModeAdd',
 }
 
-const ACCEPT: Record<MediaKind, string> = { image: 'image/*', video: 'video/*', audio: 'audio/*' }
+const ACCEPT: Record<MediaKind, string> = { image: 'image/*', video: 'video/*', audio: 'audio/*', mesh: '.glb' }
 
 /** The panel's pill rows. */
 const PILLS: PillClasses = { row: css.option, label: css.optionLabel, group: css.pills, pill: css.pill }
@@ -226,8 +229,9 @@ function Slot({ slot, label, hint, item, items, onStage, onUpload }: {
   )
 }
 
-/** A decision about the sound: the switch, and what it means as it stands. */
-function AudioCheck({ checked, onChange, label, state }: {
+/** A yes-or-no decision about the run (its sound, its detail): the switch, and what it means as it stands. */
+function RunCheck({ title, checked, onChange, label, state }: {
+  title: string
   checked: boolean
   onChange: (value: boolean) => void
   label: string
@@ -235,7 +239,7 @@ function AudioCheck({ checked, onChange, label, state }: {
 }) {
   return (
     <div className={css.block}>
-      <h3 className={css.blockTitle}>{translate('imagine.label.audio')}</h3>
+      <h3 className={css.blockTitle}>{title}</h3>
       <label className={css.check}>
         <input type="checkbox" checked={checked} onChange={(event) => { onChange(event.target.checked) }} />
         <span>{label}</span>
@@ -259,6 +263,8 @@ const NO_OPTIONS = {
   lyrics: '',
   keepAudio: false,
   lipSync: true,
+  fineDetail: false,
+  onFineDetail: () => undefined,
   onReferences: () => undefined,
   onObjectMode: () => undefined,
   onPlacement: () => undefined,
@@ -403,7 +409,8 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
             * the clip's own audio, or the one written under the new picture.
             */}
           {spec.options.includes('keepAudio') && (
-            <AudioCheck
+            <RunCheck
+              title={translate('imagine.label.audio')}
               checked={props.keepAudio}
               onChange={props.onKeepAudio}
               label={translate('imagine.keepAudioHint')}
@@ -416,8 +423,19 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
             * round. Off, H3 hears silence and is told nobody sings: for music
             * the people only move to.
             */}
+          {spec.options.includes('fineDetail') && (
+            <RunCheck
+              title={translate('imagine.quality')}
+              checked={props.fineDetail}
+              onChange={props.onFineDetail}
+              label={translate('imagine.fineDetailHint')}
+              state={translate(props.fineDetail ? 'imagine.fineDetailOn' : 'imagine.fineDetailOff')}
+            />
+          )}
+
           {spec.options.includes('lipSync') && (
-            <AudioCheck
+            <RunCheck
+              title={translate('imagine.label.audio')}
               checked={props.lipSync}
               onChange={props.onLipSync}
               label={translate('imagine.lipSyncHint')}

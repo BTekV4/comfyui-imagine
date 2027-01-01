@@ -49,6 +49,7 @@ export const FLOW_GROUP: Readonly<Record<JobCardId, HomeGroupId>> = {
   recreate: 'video',
   regenerate: 'video',
   compose: 'image',
+  model3d: 'threeD',
   loop: 'video',
   bg: 'image',
   // A still comes out, but it is a clip one works on.

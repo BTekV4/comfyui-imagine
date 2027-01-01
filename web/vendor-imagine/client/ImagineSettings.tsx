@@ -83,6 +83,8 @@ const WORKFLOW_LABEL: Readonly<Record<string, ComfyLocaleKey>> = {
   extendVideoChain: 'imagine.workflowExtendChain',
   loopVideoChain: 'imagine.workflowLoopChain',
   relight: 'imagine.workflowRelight',
+  createModel: 'imagine.model3d',
+  createModelViews: 'imagine.workflowModelViews',
   videoOnSong: 'imagine.workflowVideoSong',
   upscaleImage: 'imagine.workflowUpscaleImage',
   upscaleVideo: 'imagine.workflowUpscaleVideo',

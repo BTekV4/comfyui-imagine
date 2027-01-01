@@ -34,7 +34,7 @@ function frameOf(width: number, height: number, short: number): string {
  * grow the short side by at least 5%: 1056 → 1080 is a rounding, not an upscale.
  */
 export function upscaleChoicesOf(item: Pick<GalleryItem, 'kind' | 'width' | 'height'>): readonly UpscaleChoice[] {
-  if (item.width === undefined || item.height === undefined || item.kind === 'audio') return []
+  if (item.width === undefined || item.height === undefined || item.kind === 'audio' || item.kind === 'mesh') return []
   const short = Math.min(item.width, item.height)
   const steps = item.kind === 'video' ? CLIP_STEPS : STILL_STEPS
   // A clip's ceiling is 1920 on the long side, whatever its shape.

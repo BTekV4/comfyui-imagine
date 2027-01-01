@@ -9,7 +9,7 @@
  * them. Split out of ImaginePage.tsx on 2026-10-20.
  */
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { IconBack, IconTrashOutlineRegular } from '../../shims/primitives/index.ts'
 import { IconSidePanel } from './canvas-icons.tsx'
 import { mediaUrlOf } from './gallery-api.ts'
@@ -35,6 +35,8 @@ import { ViewerPrompt, type FileOrigin } from './ViewerPrompt.tsx'
 import shared from './imagine-shared.module.css'
 import css from './Viewer.module.css'
 import { translate } from './locale-store.ts'
+
+const MeshView = lazy(() => import('./MeshView.tsx').then(module => ({ default: module.MeshView })))
 
 /** The zoom steps of the "− 100% +" control, as Grok Imagine has it. */
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const
@@ -309,7 +311,7 @@ export function Viewer({
         <button type="button" className={css.round} aria-label={translate('imagine.close')} title={translate('imagine.close')} onClick={onClose}>
           <IconBack />
         </button>
-        {current.kind !== 'audio' && (
+        {current.kind !== 'audio' && current.kind !== 'mesh' && (
           <div className={css.zoom} role="group" aria-label={translate('imagine.zoom')}>
             <button type="button" className={css.zoomStep} aria-label={translate('imagine.zoomOut')} disabled={zoom <= ZOOMS[0] || cropOn} onClick={() => { stepZoom(-1) }}>−</button>
             <button type="button" className={css.zoomValue} title={translate('imagine.zoomReset')} onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }) }}>
@@ -379,6 +381,14 @@ export function Viewer({
               {...transport.events}
             />
           )}
+          {current.kind === 'mesh' && (
+            // The drag turns the model: the frame's own pan must not see it.
+            <div className={css.viewerMesh} onPointerDown={(event) => { event.stopPropagation() }}>
+              <Suspense fallback={null}>
+                <MeshView src={`${mediaUrlOf(current.name)}?v=${String(current.mtime)}`} label={current.name} />
+              </Suspense>
+            </div>
+          )}
           {current.kind === 'audio' && (
             <audio ref={videoRef} className={css.viewerAudio} src={mediaUrlOf(current.name)} autoPlay {...transport.events} />
           )}
@@ -431,7 +441,7 @@ export function Viewer({
             />
           )}
         </div>
-        {current.kind !== 'image' && (
+        {(current.kind === 'video' || current.kind === 'audio') && (
           <div className={css.viewerScrub}>
             <PlayToggle transport={transport} className={shared.iconBtn} size={16} />
             <span>{formatClock(currentTime)}</span>
@@ -440,7 +450,7 @@ export function Viewer({
             <QualityBadge item={current} />
           </div>
         )}
-        {current.kind !== 'audio' && !cropOn && (
+        {current.kind !== 'audio' && current.kind !== 'mesh' && !cropOn && (
           <div className={css.viewerPrompt}>
             <ViewerPrompt
               item={current}

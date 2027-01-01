@@ -355,6 +355,7 @@ function WorkflowPanelBox({ store, spec, cover, motion, items, busy, actions }: 
   const onSeconds = useEvent((value: number) => { set({ seconds: value }) })
   const onLyrics = useEvent((value: string) => { set({ lyrics: value }) })
   const onKeepAudio = useEvent((value: boolean) => { set({ keepAudio: value }) })
+  const onFineDetail = useEvent((value: boolean) => { set({ quality: value ? 'high' : 'standard' }) })
   const onLipSync = useEvent((value: boolean) => { set({ lipSync: value }) })
   // Stable: the model select reloads its list whenever this changes.
   const onModel = useEvent((route: ModelRoute) => { set({ chatModel: route }) })
@@ -365,7 +366,7 @@ function WorkflowPanelBox({ store, spec, cover, motion, items, busy, actions }: 
       cover={cover}
       motion={motion}
       items={items}
-      staged={slotsOf(spec, state.sources)}
+      staged={slotsOf(spec, state.sources, state.slotFiles)}
       prompt={state.prompt}
       aspect={state.aspect}
       resolution={state.resolution}
@@ -378,6 +379,8 @@ function WorkflowPanelBox({ store, spec, cover, motion, items, busy, actions }: 
       lyrics={state.lyrics}
       keepAudio={state.keepAudio}
       lipSync={state.lipSync}
+      fineDetail={state.quality === 'high'}
+      onFineDetail={onFineDetail}
       busy={busy}
       note={state.note}
       onBack={actions.onBack}

@@ -370,6 +370,7 @@ function mediaOf(output: ComfyNodeOutput | undefined): readonly ComfyMediaRef[] 
     ...(output.gifs ?? []),
     ...(output.videos ?? []),
     ...(output.audio ?? []),
+    ...(output['3d'] ?? []),
   ]
   const seen = new Set<string>()
   return refs.filter((ref) => {
@@ -383,7 +384,11 @@ function mediaOf(output: ComfyNodeOutput | undefined): readonly ComfyMediaRef[] 
 
 /** A settled run's media, refusing a run that produced none. */
 function collect(promptId: string, outputs: Record<string, ComfyNodeOutput>): ComfyRunResult {
-  const media = Object.values(outputs).flatMap(output => mediaOf(output))
+  // A 3D model comes before the still rendered of it, whichever node ran first:
+  // the first file is the run's result and takes the declared name.
+  const nodes = Object.values(outputs)
+  const media = [...nodes.filter(output => output['3d'] !== undefined), ...nodes.filter(output => output['3d'] === undefined)]
+    .flatMap(output => mediaOf(output))
   if (media.length === 0) {
     throw new ComfyError(`run ${promptId} completed but produced no media`, 'COMFY_FETCH_FAILED')
   }

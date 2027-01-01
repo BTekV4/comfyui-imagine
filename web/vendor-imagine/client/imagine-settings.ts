@@ -160,7 +160,7 @@ export function qualityBadgeOf(
  * @returns true when upscale can still help.
  */
 export function upscaleEligible(item: { kind: MediaKind; width?: number; height?: number }): boolean {
-  if (item.kind === 'audio') return false
+  if (item.kind === 'audio' || item.kind === 'mesh') return false
   if (item.width === undefined || item.height === undefined) return true
   return !upscaleBlocked(item.kind, item.width, item.height)
 }
@@ -190,7 +190,8 @@ export function itemRatio(item: { width?: number; height?: number; kind?: MediaK
   // A track has no picture to take a shape from: it gets a square tile, not
   // the portrait frame a file without dimensions falls back to (asked
   // 2026-09-10).
-  if (item.kind === 'audio') return 1
+  // The picture a 3D model carries is square too.
+  if (item.kind === 'audio' || item.kind === 'mesh') return 1
   const { width, height } = item
   if (width === undefined || height === undefined || width <= 0 || height <= 0) return undefined
   return height / width

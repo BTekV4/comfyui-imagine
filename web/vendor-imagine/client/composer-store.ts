@@ -39,6 +39,8 @@ export interface ComposerState {
   readonly keepAudio: boolean
   /* "Character swap": on by default, the new person follows the clip's vocals. */
   readonly lipSync: boolean
+  /** The file put in each slot of a panel whose slots keep their place (`fixedSlots`), by slot key. */
+  readonly slotFiles: Readonly<Record<string, string>>
   /*
    * "Speed", for the clips: `fast` is the graph as it ships (the 4-step Pika
    * recipe since 2026-11-05), `slow` the high recipe the workflow declares
@@ -107,6 +109,7 @@ const INITIAL: ComposerState = {
   lyrics: '',
   keepAudio: true,
   lipSync: true,
+  slotFiles: {},
   speed: 'fast',
   quality: 'standard',
   frameCandidates: 4,

@@ -187,7 +187,7 @@ way a person would be told what is wrong.
 | `change_voice` | `source`, `voice?`, `pitch?` | Queues `voice` on a track or a clip. |
 | `upscale` | `source`, `upscaleTo?` | Queues `upscale`; 4K on a still is always confirmed. |
 | `run_card` | `customWorkflowId`, `prompt?`, `customFields?`, `customFiles?` | Queues `custom`; the card's id and inputs are checked against the inventory. Always confirmed. |
-| `run_action` | `action`, `prompt?`, `source?`, `reference?`, `extras?` | Any other studio action with its own fields: object swap, character swap, recreate, relight, compose, bg, redo, resume, scanFrame, regenerate, custom. The fields are whitelisted and validated; the same confirmation gate applies. |
+| `run_action` | `action`, `prompt?`, `source?`, `reference?`, `extras?` | Any other studio action with its own fields: object swap, character swap, recreate, relight, compose, model3d, bg, redo, resume, scanFrame, regenerate, custom. The fields are whitelisted and validated; the same confirmation gate applies. |
 | `cancel_job` | `job` | Only ever proposes: the user's yes cancels the run. |
 
 `redo_shot` and `resume_music_video` are not separate tools: they are

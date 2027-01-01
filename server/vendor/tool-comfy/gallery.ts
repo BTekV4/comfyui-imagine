@@ -57,7 +57,7 @@ export function mimeOf(name: string): string | undefined {
  */
 const GALLERY_PROBE_CONCURRENCY = 8
 
-/** Classify a basename as image, video, audio, or not gallery media. */
+/** Classify a basename as image, video, audio, 3D model, or not gallery media. */
 export function kindOf(name: string): MediaKind | undefined {
   return MEDIA_EXTENSIONS[extOf(name)]?.kind
 }
@@ -105,6 +105,8 @@ const TOOL_PREFIXES: readonly (readonly [string, GalleryTool])[] = [
   ['relight-', 'relight'],
   // «Add audio»: the clip with a track laid over it (2026-11-18).
   ['add_audio-', 'add_audio'],
+  // «Photo to 3D»: a model made from one to four photos of an object.
+  ['create_model-', 'create_model'],
 ]
 
 /**
@@ -479,7 +481,7 @@ export async function probePixels(
   path: string,
   kind: MediaKind,
 ): Promise<{ width: number; height: number; duration?: number } | Record<string, never>> {
-  if (kind === 'audio') return {}
+  if (kind === 'audio' || kind === 'mesh') return {}
   let fd: Awaited<ReturnType<typeof open>>
   try {
     fd = await open(path, 'r')

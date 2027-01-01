@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { ImagineHost } from '../../src/host.ts'
 import { message } from '../../src/messages.ts'
+import { modelViewsOf } from '../../../shared/model-views.ts'
 import { ERASE_FEATHER, grownRegion } from '../../../shared/imagine-grounding.ts'
 import {
   IMAGE_RESOLUTIONS, IMAGINE_ASPECTS, UPSCALE_IMAGE_STEPS, UPSCALE_VIDEO_STEPS,
@@ -29,7 +30,7 @@ import {
 import { VIDEO_RESOLUTIONS, megapixelsFor, sizeFor, videoAspectLabel } from '../../../shared/imagine-sizing.ts'
 import { MAX_CARD_BATCH, type ImagineChatEvent } from '../../../shared/imagine-chat.ts'
 import {
-  IMAGINE_ACTIONS, type GalleryItem, type ImagineAction, type ImagineJobView, type ImagineRegion,
+  IMAGINE_ACTIONS, MEDIA_KINDS, type GalleryItem, type ImagineAction, type ImagineJobView, type ImagineRegion,
   type MediaFileRef, type ModelRoute,
 } from '../../../shared/imagine-types.ts'
 import type { AgentToolSchema } from '../../../shared/agent-chat.ts'
@@ -827,7 +828,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         parameters: {
           type: 'object',
           properties: {
-            kind: { type: 'string', enum: ['image', 'video', 'audio'], description: 'Only this kind, when set.' },
+            kind: { type: 'string', enum: [...MEDIA_KINDS], description: 'Only this kind, when set; mesh is a 3D model.' },
             limit: { type: 'integer', minimum: 1, maximum: FILES_MAX, description: 'How many files, newest first.' },
           },
           additionalProperties: false,
@@ -836,8 +837,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     },
     async run(args, deps) {
       const kind = str(args['kind'])
-      if (kind !== undefined && kind !== 'image' && kind !== 'video' && kind !== 'audio') {
-        return refused('kind must be image, video or audio')
+      if (kind !== undefined && !(MEDIA_KINDS as readonly string[]).includes(kind)) {
+        return refused(`kind must be one of ${MEDIA_KINDS.join(', ')}`)
       }
       const limit = args['limit'] === undefined ? FILES_DEFAULT : Number(args['limit'])
       if (!Number.isInteger(limit) || limit < 1 || limit > FILES_MAX) {
@@ -1565,7 +1566,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       type: 'function',
       function: {
         name: 'run_action',
-        description: 'Run any other studio action with the studio\'s own fields, for parity with the composer: objectSwap (objectMode change, remove, background or add; a photo in `reference` replaces the object), swapPerson (a video and the photo of the new person), recreate (a video shot again; `extras.keepAudio`), relight (a photo and a `light` id), compose (a person and a reference photo), bg, redo, resume, scanFrame, regenerate, custom. Use the dedicated tool when one exists. `extras` carries the action\'s own fields exactly as the studio sends them.',
+        description: 'Run any other studio action with the studio\'s own fields, for parity with the composer: objectSwap (objectMode change, remove, background or add; a photo in `reference` replaces the object), swapPerson (a video and the photo of the new person), recreate (a video shot again; `extras.keepAudio`), relight (a photo and a `light` id), compose (a person and a reference photo), model3d (a photo of an object made into a textured 3D model, a .glb; `extras.views` takes photos of its other sides as { left, back, right }, `extras.quality` high for the detailed one, which takes minutes), bg, redo, resume, scanFrame, regenerate, custom. Use the dedicated tool when one exists. `extras` carries the action\'s own fields exactly as the studio sends them.',
         parameters: {
           type: 'object',
           properties: {
@@ -1575,7 +1576,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
             reference: { type: 'string', description: 'The second file, by gallery name, when the action takes one.' },
             extras: {
               type: 'object',
-              description: 'The action\'s other fields: seconds, size, aspectRatio, megapixels, swapResolution, speed, quality, lyrics, voice, pitch, count, candidates, customWorkflowId, customFields, customFiles, frame, song, light, objectMode, placement, upscaleTo, region, lastSource, sources, keepAudio, lipSync, hardCuts.',
+              description: 'The action\'s other fields: seconds, size, aspectRatio, megapixels, swapResolution, speed, quality, lyrics, voice, pitch, count, candidates, customWorkflowId, customFields, customFiles, frame, song, light, objectMode, placement, upscaleTo, region, lastSource, sources, keepAudio, lipSync, hardCuts, views.',
               additionalProperties: true,
             },
           },
@@ -1614,6 +1615,10 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         const name = extras[field]
         if (typeof name !== 'string') continue
         const item = await galleryKind(deps, name, ['image', 'video', 'audio'])
+        if (typeof item === 'string') return refused(item)
+      }
+      for (const name of Object.values(modelViewsOf(extras['views']) ?? {})) {
+        const item = await galleryKind(deps, name, ['image'])
         if (typeof item === 'string') return refused(item)
       }
       if (Array.isArray(extras['sources'])) {
@@ -1947,6 +1952,7 @@ export function numbersInLine(asked: string): { seconds?: number; count?: number
 const NEEDS_SOURCE = new Set([
   'remix', 'video', 'loop', 'extend', 'upscale', 'bg', 'voice', 'redo', 'resume', 'scanFrame',
   'recreate', 'regenerate', 'relight', 'compose', 'objectSwap', 'swapPerson',
+  'model3d',
 ])
 
 /**
@@ -1962,6 +1968,7 @@ const EXTRA_TYPES: Readonly<Record<string, 'string' | 'number' | 'boolean' | 'st
   upscaleTo: 'number', clipSeconds: 'number',
   keepAudio: 'boolean', lipSync: 'boolean', hardCuts: 'boolean', canvasAsked: 'boolean',
   sources: 'strings', placement: 'object', region: 'object', customFields: 'object', customFiles: 'object',
+  views: 'object',
 }
 
 /**

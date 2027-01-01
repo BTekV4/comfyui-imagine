@@ -25,6 +25,7 @@ const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'image', label: translate('imagine.libImages') },
   { id: 'video', label: translate('imagine.libVideos') },
   { id: 'audio', label: translate('imagine.libAudios') },
+  { id: 'mesh', label: translate('imagine.libMeshes') },
 ]
 
 const DAY = 24 * 60 * 60 * 1000

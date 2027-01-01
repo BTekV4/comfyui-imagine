@@ -41,6 +41,7 @@ export const MEDIA_TYPES = {
   flac: { kind: 'audio', mime: 'audio/flac' },
   ogg: { kind: 'audio', mime: 'audio/ogg' },
   m4a: { kind: 'audio', mime: 'audio/mp4' },
+  glb: { kind: 'mesh', mime: 'model/gltf-binary' },
 } as const satisfies Readonly<Record<string, MediaType>>
 
 /**
@@ -58,6 +59,7 @@ export type SniffedMedia =
   | 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
   | 'video/mp4' | 'video/webm'
   | 'audio/ogg' | 'audio/flac' | 'audio/wav' | 'audio/mpeg'
+  | 'model/gltf-binary'
 
 /** True when `bytes` carry `signature` at `at`. */
 function carries(bytes: Uint8Array, at: number, signature: readonly number[] | string): boolean {
@@ -92,6 +94,7 @@ export function sniffMedia(bytes: Uint8Array): SniffedMedia | undefined {
   if (carries(bytes, 0, 'OggS')) return 'audio/ogg'
   if (carries(bytes, 0, 'fLaC')) return 'audio/flac'
   if (carries(bytes, 0, 'RIFF') && carries(bytes, 8, 'WAVE')) return 'audio/wav'
+  if (carries(bytes, 0, 'glTF')) return 'model/gltf-binary'
   // MPEG audio is either ID3-tagged or a bare frame sync (0xFF Ex/Fx).
   if (carries(bytes, 0, 'ID3')) return 'audio/mpeg'
   const first = bytes[0]

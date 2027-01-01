@@ -17,12 +17,12 @@ import { ACTION_TRAITS, inputKindOf } from '../web/vendor-imagine/client/action-
 import { ACTION_TABLE } from '../shared/imagine-action-table.ts'
 import { ACTION_RUNS } from '../server/vendor/tool-comfy/job-request.ts'
 
-const OLD_NO_PROMPT = new Set<ImagineAction>(['upscale', 'bg', 'redo', 'resume', 'scanFrame', 'recreate', 'regenerate', 'relight'])
+const OLD_NO_PROMPT = new Set<ImagineAction>(['upscale', 'bg', 'redo', 'resume', 'scanFrame', 'recreate', 'regenerate', 'relight', 'model3d'])
 const OLD_EMPTY_LINE: Partial<Record<ImagineAction, string>> = { upscale: 'upscale', bg: 'bg' }
 const OLD_CLIP_INPUT = new Set<ImagineAction>(['scanFrame', 'recreate', 'regenerate', 'objectSwap', 'swapPerson'])
 const OLD_NEEDS: Partial<Record<ImagineAction, 'image' | 'video'>> = {
   remix: 'image', video: 'image', loop: 'image', bg: 'image', extend: 'video', redo: 'video', resume: 'video',
-  scanFrame: 'video', recreate: 'video', regenerate: 'video', objectSwap: 'video', swapPerson: 'video', relight: 'image',
+  scanFrame: 'video', recreate: 'video', regenerate: 'video', objectSwap: 'video', swapPerson: 'video', relight: 'image', model3d: 'image',
 }
 const OLD_VIDEO_LADDER = new Set<ImagineAction>([
   'video', 'loop', 'extend', 'story', 'redo', 'resume', 'recreate', 'scanFrame', 'regenerate', 'objectSwap', 'swapPerson',
@@ -32,7 +32,7 @@ const OLD_FAILED_KEYS: Partial<Record<ImagineAction, string>> = {
   redo: 'imagine.failedVideo', resume: 'imagine.failedVideo', extend: 'imagine.failedExtend', generate: 'imagine.failedGenerate',
   remix: 'imagine.failedRemix', upscale: 'imagine.failedUpscale', bg: 'imagine.failedBg', voice: 'imagine.failedVoice',
   objectSwap: 'imagine.failedObjectSwap', swapPerson: 'imagine.failedSwapPerson', relight: 'imagine.failedRelight',
-  speak: 'imagine.failedSpeak',
+  speak: 'imagine.failedSpeak', model3d: 'imagine.failedModel3d',
 }
 const OLD_DONE_KEYS: Partial<Record<ImagineAction, readonly [string, string]>> = {
   video: ['imagine.doneVideoOne', 'imagine.doneVideo'],
@@ -50,6 +50,7 @@ const OLD_DONE_KEYS: Partial<Record<ImagineAction, readonly [string, string]>> =
   scanFrame: ['imagine.doneScanFrameOne', 'imagine.doneScanFrame'],
   extend: ['imagine.doneExtendOne', 'imagine.doneVideo'],
   speak: ['imagine.doneSpeakOne', 'imagine.doneSpeak'],
+  model3d: ['imagine.doneModel3dOne', 'imagine.doneModel3d'],
 }
 
 for (const action of IMAGINE_ACTIONS) {
@@ -66,7 +67,7 @@ for (const action of IMAGINE_ACTIONS) {
     assert.equal(traits.reference === 'named', action === 'remix', 'named reference')
     assert.equal(traits.titleFrom === 'input',
       action === 'bg' || action === 'upscale' || action === 'recreate' || action === 'regenerate'
-      || action === 'objectSwap' || action === 'swapPerson' || action === 'relight', 'title from input')
+      || action === 'objectSwap' || action === 'swapPerson' || action === 'relight' || action === 'model3d', 'title from input')
     assert.equal(traits.titleFrom === 'lyrics', action === 'music', 'title from lyrics')
     assert.equal(traits.keepsStaging === true, action === 'generate' || action === 'music', 'keeps staging')
     assert.equal(traits.failedKey, OLD_FAILED_KEYS[action], 'failed key')
@@ -78,13 +79,13 @@ for (const action of IMAGINE_ACTIONS) {
 const OLD_SERVER_KINDS: Partial<Record<ImagineAction, readonly string[]>> = {
   remix: ['image'], video: ['image'], loop: ['image'], bg: ['image'], upscale: ['image', 'video'],
   voice: ['audio', 'video'], recreate: ['video'], scanFrame: ['video'], regenerate: ['video'],
-  objectSwap: ['video'], swapPerson: ['video'], relight: ['image'], compose: ['image'],
+  objectSwap: ['video'], swapPerson: ['video'], relight: ['image'], compose: ['image'], model3d: ['image'],
 }
-const OLD_UNPROMPTED: Partial<Record<ImagineAction, string>> = { upscale: 'upscale', bg: 'bg', voice: 'voice', swapPerson: 'character swap' }
-const OLD_RUN_OUTPUT: Partial<Record<ImagineAction, 'image' | 'video' | 'audio'>> = {
+const OLD_UNPROMPTED: Partial<Record<ImagineAction, string>> = { upscale: 'upscale', bg: 'bg', voice: 'voice', swapPerson: 'character swap', model3d: '3D model' }
+const OLD_RUN_OUTPUT: Partial<Record<ImagineAction, 'image' | 'video' | 'audio' | 'mesh'>> = {
   generate: 'image', video: 'video', loop: 'video', extend: 'video', bg: 'image', voice: 'audio', music: 'audio', speak: 'audio',
   scanFrame: 'image', recreate: 'video', regenerate: 'video', objectSwap: 'video', swapPerson: 'video',
-  relight: 'image', compose: 'image',
+  relight: 'image', compose: 'image', model3d: 'mesh',
 }
 
 for (const action of IMAGINE_ACTIONS) {

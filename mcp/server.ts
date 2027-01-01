@@ -791,7 +791,7 @@ export function buildServer(): McpServer {
       'upscale: source photo/video (extras.upscaleTo: short side). bg: remove background from a photo. loop: photo → seamless looping clip (extras.seconds up to 60; past 6 s chained scenes, the last landing back on the first frame). extend: continue a video (extras.seconds up to 60; past 6 s chained scenes, the result is the whole clip with its continuation).',
       'music: prompt = style (extras.lyrics, extras.seconds). speak: prompt = text to read. voice: source audio re-sung by the RVC voice. relight: source photo, extras.light = look id.',
       'objectSwap and swapPerson have their own tools: imagine_object_swap, imagine_swap_person.',
-      'compose: source person photo + reference costume/setting photo (Qwen). recreate: source video redrawn and shot again (extras.keepAudio). regenerate: source video rebuilt at 1.5x.',
+      'compose: source person photo + reference costume/setting photo (Qwen). recreate: source video redrawn and shot again (extras.keepAudio). regenerate: source video rebuilt at 1.5x. model3d: source photo of one object or character → a textured 3D model (.glb, kind mesh); extras.views = { left, back, right } gallery photos of its other sides, extras.quality "high" for finer detail (minutes).',
       'scanFrame: source video → candidate opening frames for a recreate (extras.candidates). custom: extras.customWorkflowId from imagine_custom_workflows, extras.customFields/customFiles.',
     ].join(' '),
     inputSchema: {

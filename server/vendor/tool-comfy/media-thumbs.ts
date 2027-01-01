@@ -8,12 +8,13 @@
  * @module tool-comfy/media-thumbs
  */
 
-import { mkdir, readdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import { renameWithRetry, rmWithRetry } from '../retry-fs/index.ts'
 import { join } from 'node:path'
 import { dataPath } from '../home-paths/index.ts'
 import { kindOf } from './gallery.ts'
 import { execFileAsync } from './media-tools.ts'
+import { posterOf } from './mesh-poster.ts'
 
 /** The widths a thumbnail is cut at; a request is rounded up to one of them. */
 export const THUMB_WIDTHS = [256, 640, 1280] as const
@@ -49,11 +50,12 @@ export function thumbWidthFor(asked: string | null): number | undefined {
 /**
  * Whether a gallery file has a picture to cut a thumbnail from.
  * @param name - the gallery basename.
- * @returns true for stills and clips. Audio has no picture.
+ * @returns true for stills, clips and 3D models, which carry their own
+ *   (mesh-poster.ts). Audio has no picture.
  */
 export function canThumb(name: string): boolean {
   const kind = kindOf(name)
-  return kind === 'image' || kind === 'video'
+  return kind === 'image' || kind === 'video' || kind === 'mesh'
 }
 
 /**
@@ -252,6 +254,23 @@ function rememberFailedCut(key: string): void {
   failedUntil.set(key, now + FAILED_CUT_TTL_MS)
 }
 
+/** Cut the given widths from a file's picture: for a 3D model, the one filed inside it. */
+async function cutFrom(source: string, name: string, outs: readonly (readonly [number, string])[]): Promise<void> {
+  if (kindOf(name) !== 'mesh') {
+    await execFileAsync('ffmpeg', thumbsArgs(source, outs), { timeout: 30_000 })
+    return
+  }
+  const picture = await posterOf(source)
+  if (picture === undefined) throw new Error(`${name} carries no picture`)
+  const scratch = `${outs[0]?.[1] ?? source}.png`
+  try {
+    await writeFile(scratch, picture)
+    await execFileAsync('ffmpeg', thumbsArgs(scratch, outs), { timeout: 30_000 })
+  } finally {
+    await rmWithRetry(scratch, { force: true })
+  }
+}
+
 /**
  * Cut every missing width of one source version, then forget older versions.
  * @returns the path of each width, or undefined when ffmpeg failed.
@@ -268,7 +287,7 @@ async function cut(source: string, name: string, stamp: string): Promise<Readonl
       // mid-write never serves half a file as the finished thumbnail.
       const outs = missing.map(width => [width, `${paths.get(width) ?? ''}.part`] as const)
       try {
-        await execFileAsync('ffmpeg', thumbsArgs(source, outs), { timeout: 30_000 })
+        await cutFrom(source, name, outs)
         for (const [, partial] of outs) await renameWithRetry(partial, partial.slice(0, -'.part'.length))
       } catch (error) {
         await Promise.all(outs.map(([, partial]) => rmWithRetry(partial, { force: true })))

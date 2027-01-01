@@ -160,7 +160,7 @@ export function FileDetails({ item, anchor, onClose, onOpenSource, onReuse }: Fi
             {made !== undefined && <><dt>{translate('imagine.detailsCreated')}</dt><dd>{made}</dd></>}
             <dt>{translate('imagine.detailsFile')}</dt><dd className={css.name} title={details.name}>{details.name}</dd>
           </dl>
-          {item.kind !== 'audio' && (
+          {item.kind !== 'audio' && item.kind !== 'mesh' && (
             <div className={css.section} data-imagine-sight={details.sight === undefined ? 'missing' : 'filed'}>
               <span className={css.label}>{translate('imagine.whatYouSee')}</span>
               {details.sight !== undefined

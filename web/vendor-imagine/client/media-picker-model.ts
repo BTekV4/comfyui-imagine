@@ -22,7 +22,7 @@ import { MAX_STAGED_FILES } from '../../../shared/imagine-chat.ts'
 const UPLOAD_PREFIX = 'upload-'
 
 /** The files the upload route takes, for the file inputs that stage into the composer. */
-export const UPLOAD_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,audio/mpeg,audio/wav,audio/flac,audio/ogg,audio/mp4'
+export const UPLOAD_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,audio/mpeg,audio/wav,audio/flac,audio/ogg,audio/mp4,.glb'
 
 /** Whether a gallery name is a file the user uploaded rather than drew. */
 export function isUploaded(name: string): boolean {

@@ -26,6 +26,8 @@ const MODEL_NAMES: readonly (readonly [RegExp, string | ((text: string) => strin
   [/seedvr2/i, 'SeedVR2'],
   [/relayvsr/i, 'RelayVSR'],
   [/wan.?2(?:\.1)?/i, 'Wan 2.1'],
+  [/pixal3d/i, 'Pixal3D'],
+  [/trellis.?2/i, 'TRELLIS.2'],
   [/birefnet/i, 'BiRefNet'],
   [/ltx.?2/i, 'LTX 2'],
   [/hidream/i, 'HiDream'],

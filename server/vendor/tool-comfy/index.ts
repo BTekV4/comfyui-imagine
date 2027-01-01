@@ -20,7 +20,9 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { unlinkWithRetry } from '../retry-fs/index.ts'
+import { embedPoster } from './mesh-poster.ts'
 import { extname, join } from 'node:path'
 import type { ImagineHost } from '../../src/host.ts'
 import { message } from '../../src/messages.ts'
@@ -45,7 +47,8 @@ import {
 import type { CustomWorkflowMeta } from '../../../shared/custom-workflows.ts'
 import { imagineHandler, type ImagineSettingsSurface } from './imagine-routes.ts'
 import { parseSize } from './snap-size.ts'
-import { applyHighInputs, type HighInput } from './high-inputs.ts'
+import { applyHighInputs, dropUnused, isComfyLink, type HighInput } from './high-inputs.ts'
+import { MODEL_VIEW_SIDES, type ModelViewSide } from '../../../shared/model-views.ts'
 import { ensureComfyReady, type SetupHooks } from './comfy-setup.ts'
 import {
   BASE_FIELDS, OPTION_PINS, WORKFLOW_ROWS, type FieldSpec, type WorkflowEntries, type WorkflowGraphs,
@@ -192,6 +195,13 @@ export interface WorkflowConfig {
  * types and documents the fields.
  */
 export interface WorkflowExtras {
+  /**
+   * The sides of an object beside its front: `nodeId` is the node that reads
+   * them, on inputs called `left`, `back` and `right`, and each side names the
+   * `LoadImage` its photo goes into. A side the run does not have leaves the
+   * graph with everything only it fed.
+   */
+  views?: { readonly nodeId: string } & Readonly<Record<ModelViewSide, string>>
   /**
    * Where the sampler steps sit, and the count the high recipe asks for.
    *
@@ -440,6 +450,8 @@ export interface RunInputs {
    * and the bytes. Written by `parameterize` after uploading them to ComfyUI.
    */
   readonly customFiles?: readonly { readonly node: string; readonly kind: 'image' | 'video' | 'audio'; readonly name: string; readonly bytes: Uint8Array }[] | undefined
+  /** The other sides of a 3D model's object (`views`). */
+  readonly views?: Readonly<Partial<Record<ModelViewSide, MediaBytes>>> | undefined
   /** Fired as soon as the prompt id is known. */
   readonly onPrompt?: ((promptId: string) => void) | undefined
   /** Fired when the host restarts ComfyUI mid-run. */
@@ -977,6 +989,23 @@ function parameterize(
     uploads.push({ file: refImage, kind: 'image', write: (uploaded) => { (node.inputs)['image'] = uploaded } })
   }
 
+  if (workflow.views !== undefined) {
+    const reader = graph[workflow.views.nodeId]
+    if (reader === undefined) throw new ComfyError(`no node at ${workflow.views.nodeId}`, 'COMFY_GRAPH_REJECTED')
+    for (const side of MODEL_VIEW_SIDES) {
+      const file = inputs.views?.[side]
+      if (file === undefined) {
+        const link = reader.inputs[side]
+        Reflect.deleteProperty(reader.inputs, side)
+        if (isComfyLink(link)) dropUnused(graph, [link[0]])
+        continue
+      }
+      const node = graph[workflow.views[side]]
+      if (node === undefined) throw new ComfyError(`no node at ${workflow.views[side]}`, 'COMFY_GRAPH_REJECTED')
+      uploads.push({ file, kind: 'image', write: (uploaded) => { (node.inputs)['image'] = uploaded } })
+    }
+  }
+
   if (inputVideo !== undefined) {
     const videoId = workflow.videoNodeId ?? videoInputNode(graph)?.id
     if (videoId === undefined) {
@@ -1233,7 +1262,24 @@ export async function runWorkflow(
     const kind = IMAGE_EXTENSIONS.has(ext) ? 'image' : kindOf(target) ?? (AUDIO_EXTENSIONS.has(ext) ? 'audio' : 'video')
     files.push({ path: target, kind })
   }
-  return { files, promptId: run.promptId }
+  return { files: await withPoster(files), promptId: run.promptId }
+}
+
+/**
+ * A 3D model and the still its graph rendered of it, made one file: the still
+ * goes inside the model, where its thumbnail is cut from (mesh-poster.ts).
+ * @param files - what the run wrote.
+ * @returns the files to deliver.
+ */
+async function withPoster(files: readonly ComfyProducedFile[]): Promise<ComfyProducedFile[]> {
+  const mesh = files.find(file => file.kind === 'mesh')
+  if (mesh === undefined) return [...files]
+  const still = files.find(file => file.kind === 'image')
+  if (still === undefined) return [...files]
+  // A model without its picture is still the result: the tile shows a mark.
+  await embedPoster(mesh.path, await readFile(still.path)).catch(() => false)
+  await unlinkWithRetry(still.path).catch(() => undefined)
+  return files.filter(file => file !== still)
 }
 
 /**

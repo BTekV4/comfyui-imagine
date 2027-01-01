@@ -76,7 +76,7 @@ function offered(kind: MediaActionKind, item: GalleryItem, ctx: MediaActionConte
   const clip = item.kind === 'video'
   switch (kind) {
     case 'open':
-      return still || clip
+      return still || clip || item.kind === 'mesh'
     case 'publish':
       // Nowhere to publish without the Instagram plugin; offered while unknown.
       return (still || clip) && pluginEnabled(INSTAGRAM_PLUGIN) !== false
