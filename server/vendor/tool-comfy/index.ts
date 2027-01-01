@@ -670,6 +670,12 @@ interface UploadSlot {
   readonly write: (uploaded: string) => void
 }
 
+/** The longest song MiniMax Music 3 composes: 9000 frames at 25 a second. */
+const MAX_SONG_SECONDS = 360
+
+/** How far past its planned length a song may run before it is cut. */
+const SONG_HEADROOM = 1.2
+
 /**
  * Parameterize a loaded workflow: inject prompt/seed/size and the video extras
  * where the nodes exist and the caller provided a value, randomize an unpinned
@@ -885,12 +891,20 @@ function parameterize(
    * MiniMax Music 3's `max_duration` is only a cap: the text encoder returns a
    * length of its own choosing and the model may end the song earlier (a 30 s
    * request came back 17.9 s and 21.9 s). The empty latent is what fixes the
-   * audio's length, so a requested length is written there too; a run that
-   * asks for none keeps the graph's own choice.
+   * audio's length, so an instrumental's length is written there too; a run
+   * that asks for none keeps the graph's own choice.
+   *
+   * A sung track ends where its words do. Pinned to 165 s, a song the encoder
+   * closed at 125 s went on for 40 s with nothing to follow (2027-01-01), so
+   * its latent keeps the encoder's length; and the cap gets some room, because
+   * a song that reaches it is cut in the middle of a line.
    */
   if (opts.seconds !== undefined && workflow.duration?.field === 'max_duration') {
-    const latent = Object.entries(graph).find(([, node]) => node.class_type === 'EmptyMiniMaxMusic3LatentAudio')
-    if (latent !== undefined) latent[1].inputs.seconds = opts.seconds
+    const latent = Object.values(graph).find(node => node.class_type === 'EmptyMiniMaxMusic3LatentAudio')
+    const sung = (opts.lyrics ?? '').trim().length > 0
+    if (sung && Array.isArray(latent?.inputs.seconds)) {
+      setInput(graph, workflow.duration, Math.min(MAX_SONG_SECONDS, Math.ceil(opts.seconds * SONG_HEADROOM)))
+    } else if (latent !== undefined) latent.inputs.seconds = opts.seconds
   }
   if (workflow.realism !== undefined) {
     // Always written, both ways: the node stays in the graph, so leaving the

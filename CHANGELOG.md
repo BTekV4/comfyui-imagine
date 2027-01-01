@@ -16,6 +16,10 @@ versions follow [semantic versioning](https://semver.org/).
   for an instrumental, a beat or background music still has no voice. The MCP's
   `imagine_generate_music` does the same when `lyrics` is left out, and makes an
   instrumental when it is empty.
+- **A song ends where its words end.** The file was always as long as the
+  length planned for it: a song that closed earlier went on with music that
+  followed nothing, and one that needed longer was cut. A sung track now lasts
+  as long as the model composed it, with some room past the plan.
 
 ## 0.5.6 — 2027-01-01
 
