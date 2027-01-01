@@ -55,6 +55,7 @@ import { asksAllCardValues, cardPromptInFields } from './card-prompt.ts'
 import { cardBatch, cardFieldProblem, inheritedCardFields } from './card-run.ts'
 import { MAX_JOB_COUNT } from './job-request.ts'
 import { loadCustomWorkflow } from './custom-workflows.ts'
+import { lyricsWereSaid } from './music-prompt.ts'
 import type { RunnableGraph } from './imagine-chat.ts'
 import { droppedGateWords, planRunTweaks, readGraph, readingLines } from './graph-reading.ts'
 
@@ -82,6 +83,8 @@ export interface AgentToolDeps {
   readonly language?: string
   /** The user's line: a closed choice they named is recovered when the model drops it. */
   readonly asked: string
+  /** Everything written in the conversation so far, the user's line included. */
+  readonly said?: string
   /** The last line they wrote before this one, for a "riprova" that repeats it. */
   readonly previous?: string
   /** Stops a look when the chat closes. */
@@ -1180,7 +1183,9 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         return refused('music runs from 30 to 300 seconds, or leaves the length to the studio')
       }
       // Empty words are an instrumental, absent ones are the studio's to write.
-      const lyrics = str(args['lyrics']) ?? (args['instrumental'] === true ? '' : undefined)
+      const passed = str(args['lyrics'])
+      const given = passed !== undefined && lyricsWereSaid(passed, deps.said ?? deps.asked)
+      const lyrics = given ? passed : args['instrumental'] === true ? '' : undefined
       if (lyrics !== undefined && lyrics.length > 8_000) return refused('lyrics are longer than 8000 characters')
       if (deps.canQueue() < 1) return refused(queueRefusal(deps.canQueue()))
       deps.say({ kind: 'step', step: 'tool', name: 'make_music', detail: prompt })
@@ -1193,7 +1198,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         ...deps.model === undefined ? {} : { model: deps.model },
       })
       for (const job of jobs) deps.say({ kind: 'step', step: 'queued', jobId: job.id, detail: job.action })
-      return { result: { ok: true, queued: jobs.map(job => job.id), state: 'queued', ...seconds === undefined ? {} : { seconds } }, jobs, files: [] }
+      return { result: { ok: true, queued: jobs.map(job => job.id), state: 'queued', ...seconds === undefined ? {} : { seconds }, ...lyrics === undefined ? { lyrics: 'written by the studio' } : {} }, jobs, files: [] }
     },
   },
   {
@@ -1625,12 +1630,16 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           if (typeof item === 'string') return refused(item)
         }
       }
+      // Words the model made up are the studio's to write, as in make_music.
+      const invented = action === 'music' && typeof extras['lyrics'] === 'string' && extras['lyrics'].trim().length > 0
+        && !lyricsWereSaid(extras['lyrics'], deps.said ?? deps.asked)
+      const { lyrics: _invented, ...withoutLyrics } = extras
       const body: JobBody = {
         action: action as ImagineAction,
         prompt,
         ...source === undefined ? {} : { source },
         ...reference === undefined ? {} : { reference },
-        ...extras,
+        ...invented ? withoutLyrics : extras,
       }
       const invalid = jobBodyProblem(body)
       if (invalid !== undefined) return refused(invalid)

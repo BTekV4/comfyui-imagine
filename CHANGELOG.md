@@ -11,7 +11,8 @@ versions follow [semantic versioning](https://semver.org/).
 - **A song asked for without its words is sung.** With no lyrics the track was
   always made as a 60-second instrumental, although the panel says the studio
   writes them. The writing model now writes the lyrics, in the language of the
-  request and with their section tags, and sets the length from them; a request
+  request and with their section tags (the chat's model no longer makes up its
+  own), and sets the length from them; a request
   for an instrumental, a beat or background music still has no voice. The MCP's
   `imagine_generate_music` does the same when `lyrics` is left out, and makes an
   instrumental when it is empty.

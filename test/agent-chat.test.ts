@@ -648,6 +648,29 @@ test('run_action goes through the confirmation gate too', async () => {
   assert.equal(plain.started.length, 1)
 })
 
+test('lyrics the model made up are left to the studio, and the user\'s are kept', async () => {
+  const mine = 'Piove sul molo e nessuno torna, la radio suona una canzone storta'
+  const cases = [
+    ['make_music', { prompt: 'rap sulla malasorte', lyrics: '[Strofa]\nHo perso il treno e pure il portafoglio' }, 'una canzone rap sulla malasorte', undefined],
+    ['make_music', { prompt: 'ballata', lyrics: `[Verse]\n${mine}` }, `canta questo: ${mine}`, `[Verse]\n${mine}`],
+    ['make_music', { prompt: 'base lo-fi', instrumental: true }, 'una base lo-fi', ''],
+    ['run_action', { action: 'music', prompt: 'rap', extras: { lyrics: 'Ho perso il treno e pure il portafoglio' } }, 'una canzone rap', undefined],
+  ] as const
+  for (const [name, args, line, expected] of cases) {
+    const { deps, started } = turn([toolCall(name, args), text('ok')], { text: line, outputDir: mediaDir })
+    const first = await readAgentChat(deps)
+    await readAgentChat({ ...deps, request: { ...deps.request, confirmation: { token: first.pending?.token ?? '', accept: true } } })
+    assert.equal(started.length, 1, name)
+    assert.equal((started[0] as { lyrics?: string }).lyrics, expected)
+  }
+  // Words given in an earlier message are the user's too.
+  const { deps, started } = turn([toolCall('make_music', { prompt: 'ballata', lyrics: mine }), text('ok')], { text: 'ora cantala' })
+  const request = { ...deps.request, history: [{ role: 'user' as const, text: mine }] }
+  const first = await readAgentChat({ ...deps, request })
+  await readAgentChat({ ...deps, request: { ...request, confirmation: { token: first.pending?.token ?? '', accept: true } } })
+  assert.equal((started[0] as { lyrics?: string }).lyrics, mine)
+})
+
 test('a line that asks only for a track is refused by make_story, and pointed at make_music', async () => {
   const { deps, started, model } = turn([
     toolCall('make_story', { prompt: 'musica rilassante', seconds: 30 }),
