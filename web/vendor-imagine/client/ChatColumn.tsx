@@ -322,14 +322,19 @@ function ReadingTrace({ trace, reading, onStop }: {
    */
   const kept = useMemo(() => thoughts.filter(thought => thought.keep === true), [thoughts])
   /*
-   * What is shown while the reading is still going: the model's own thinking
-   * and the steps that are news, not the studio saying which model it is
-   * reading with or that it is deciding. Those lines were on screen under
-   * every sentence for the seconds they took and read as narration — the
-   * user asked for the studio to keep quiet about its own machinery
-   * (2026-09-10). The "reading…" line below the trace says all of it.
+   * What is shown while the reading is still going: the steps that are news and
+   * the model's own thinking, not the studio saying which model it is reading
+   * with or that it is deciding. Those lines were on screen under every
+   * sentence for the seconds they took and read as narration — the user asked
+   * for the studio to keep quiet about its own machinery (2026-09-10). The
+   * "reading…" line below the trace says all of it.
    */
-  const liveTrace = useMemo(() => thoughts.filter(thought => thought.kind === 'reasoning' || thought.keep === true), [thoughts])
+  const steps = useMemo(() => kept.filter(thought => thought.kind === 'step'), [kept])
+  const reasoning = useMemo(() => thoughts
+    .filter(thought => thought.kind === 'reasoning')
+    .map(thought => thought.text.trim())
+    .filter(text => text.length > 0)
+    .join('\n\n'), [thoughts])
   if (!reading && kept.length === 0) return null
   return (
     <div className={`${css.bubble} ${css.thinking}`} data-role="status">
@@ -339,23 +344,32 @@ function ReadingTrace({ trace, reading, onStop }: {
       * that understood it, and an ordinary one leaves the column to the
       * answer instead of to its own commentary.
       */}
-      {(reading ? liveTrace : kept).map(thought => (
-        <p
-          key={thought.id}
-          className={thought.kind === 'reasoning' ? css.thinkingReasoning : css.thinkingStep}
-          /*
-          * Thinking is capped at a few lines and scrolls inside itself, so
-          * without this it shows its first sentence for the whole reading
-          * while the model is eleven hundred pixels further down. Measured:
-          * the box stays 140px and the text reached 1093.
-          */
-          ref={thought.kind === 'reasoning'
-            ? (element) => { if (element !== null) element.scrollTop = element.scrollHeight }
-            : undefined}
-        >
-          {reading || thought.kind === 'reasoning' ? thought.text : thought.text.replace(/(…|\.\.\.)\s*$/u, '')}
+      {(reading ? steps : kept).map(thought => (
+        <p key={thought.id} className={css.thinkingStep}>
+          {reading ? thought.text : thought.text.replace(/(…|\.\.\.)\s*$/u, '')}
         </p>
       ))}
+      {reading && reasoning.length > 0 && (
+        /*
+         * Folded from the first word, like the thinking kept under an answer:
+         * one line to press, however many passes the model thinks in. The fold
+         * is the browser's, so a token arriving leaves it as the user set it.
+         */
+        <details className={css.thinkingKept}>
+          <summary>{translate('imagine.thinking')}</summary>
+          <p
+            className={css.thinkingReasoning}
+            /*
+             * Opened, it scrolls inside itself, so without this it shows its
+             * first sentence for the whole reading while the model is eleven
+             * hundred pixels further down.
+             */
+            ref={(element) => { if (element !== null) element.scrollTop = element.scrollHeight }}
+          >
+            {reasoning}
+          </p>
+        </details>
+      )}
       {reading && (
         <p className={css.thinkingLive}>
           {translate('imagine.reading')}

@@ -57,6 +57,9 @@ versions follow [semantic versioning](https://semver.org/).
   fast recipe is chosen by name (`quality: 'standard'`, `speed: 'fast'`). The
   composer, the card panels, the chat agent's tools, the classic reading and
   the MCP all start on Qualità.
+- **The model's thinking stays folded while it is being written.** The chat
+  shows one "Thinking" line to press, as it already did under a finished
+  answer, instead of the text running by.
 - **The model's answers are drawn, not shown as typed.** The chat reads the
   Markdown a model writes: headings, bold, italics, code, lists, tables, quotes
   and links. The user's lines sit on the right, as wide as they need.
