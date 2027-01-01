@@ -39,6 +39,17 @@ versions follow [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **Prompts are written in English, in positive form.** Every prompt the studio
+  writes for a model is now in English whatever language the user wrote in,
+  with proper names, titles and words written in the picture kept exactly as
+  the user wrote them: the agent instruction (rule 1), the classic reading
+  instruction, the edit, clip and song passes. A prompt returned in Italian is
+  refused with "write it in English" instead of running. The Krea 2 guide and
+  the MiniMax H3 guide say the same, and the Krea 2 guide asks for positive
+  form only: at cfg 1 there is no negative prompt and a negation names the
+  thing it wants kept out. This also ends the mixed prompt the studio's notes
+  produced (an Italian prompt with an English closing). The edit "più X" steps
+  add their phrase in English too.
 - **The default recipe is «Qualità».** A run that names no quality and no speed
   now uses the high recipe when the deployment has one (a card's
   `graph_quality.json`, the entry's `pathHigh`, `steps.high` or `highInputs`):

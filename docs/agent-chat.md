@@ -37,8 +37,9 @@ a model that does not call tools.
   workflow files, pins and card definitions are read-only for tools; a personal
   card runs with validated inputs, as the MCP's `custom` action does.
 - A tool argument is validated, not rewritten. Measures, durations, the closed
-  lists of workflows and "the prompt is the user's words" become checks that
-  refuse with a reason the model can correct, never a server-side restyle.
+  lists of workflows and "the prompt is written in English from the user's words"
+  become checks that refuse with a reason the model can correct, never a
+  server-side restyle.
 - The classic lane (`readImagineChat`) keeps working, with its own tests, so
   switching back is a settings change. It has no route of its own any more:
   `/comfy-imagine/agent` answers for both lanes.
@@ -166,7 +167,7 @@ way a person would be told what is wrong.
 
 | Tool | Arguments (checked) | What it does |
 |---|---|---|
-| `generate_image` | `prompt`, `aspect?`, `resolution?`, `count?` | Queues `generate`; the prompt is the user's words. |
+| `generate_image` | `prompt`, `aspect?`, `resolution?`, `count?` | Queues `generate`; the prompt is written in English from the user's words. |
 | `edit_image` | `prompt`, `source`, `target?`, `region?` | Queues `remix` (whole photo, a grounded thing, or a marked zone). The fixed "keep the rest" sentence is not an argument: it is applied where it belongs today, in `run-job.ts`. |
 | `erase` | `source`, `target?`, `region?` | Masked removal: grounds the thing, builds a feather-edged mask server-side, calls the host's IOPaint route. |
 | `look` | `file`, `frame?`, `question?` | Describes a still (or one frame of a clip) through the vision client; the result is cached as the file's sight. |
@@ -420,7 +421,7 @@ first ten; the long-memory summary stays in F3. F1's own leftovers were fixed
 with F2: a count the user named ("tre foto") and a length ("16 secondi") are
 recovered from their line when the model drops them, and the instruction now
 says that a reply stays in the interface's language even when the user writes
-in another one (the prompt keeps their words).
+in another one (the prompt is written in English from their words).
 
 ### Proved on a trial instance (2026-11-18)
 
@@ -484,8 +485,8 @@ was 60 on the trial so a real clip would outlive the wait.
 - **The language retry**: with the interface in Italian, "Which files are in
   this project? Name them in one sentence, in your own words." answered "Nel
   progetto c'è un solo file, `photo.png`, ed è un'immagine tutta di un unico
-  colore blu uniforme…": an English line, an Italian reply, the user's words
-  untouched in the prompt.
+  colore blu uniforme…": an English line, an Italian reply, the prompt in
+  English.
 - **The cancel proposal, on a real run**: a `generate` job was queued through
   the studio's own route, then "Annulla il lavoro che è appena partito."
   produced a `cancel` offer naming that job's id, with the run untouched.

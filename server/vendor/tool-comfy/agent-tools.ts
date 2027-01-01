@@ -7,7 +7,8 @@
  * client and sight cache, a project file through the same gallery and notes.
  * Arguents are validated, never restyled: a ratio off the ladder, a name that
  * is not in the gallery, a zone past the edge is refused with a sentence the
- * model can correct. The prompt is the user's words, passed as they arrived.
+ * model can correct. The prompt is written in English from the user's words
+ * and passed as the model wrote it; the code only checks that it is English.
  *
  * F1 covers a still, an edit, the masked removal, a look, the project's files
  * and a run's state. Everything that renders a clip is F2; a line asking for
@@ -139,25 +140,22 @@ function refused(error: string): AgentToolOutcome {
 }
 
 /**
- * A prompt that was translated instead of copied, when it clearly was.
+ * A prompt written in Italian instead of English.
  *
- * The instruction says the prompt is the user's words and not to translate
- * them; a model still wrote "Make the light darker." for "come prima ma più
- * scuro" (2026-11-19). A prompt the user themselves wrote in the other
- * language is left alone: only a language that appears nowhere in their line
- * is refused, so the model can write it again in their words.
+ * The model guides ask for the prompt in English whatever language the user
+ * wrote in: the models read English and the studio's own notes are English
+ * phrases copied word for word. Measured on 2027-01-01: an Italian chat asked
+ * for a picture, the Krea 2 guide said "in the language the user wrote" and
+ * the studio's notes demanded an English closing, and the prompt came out
+ * mixed ("bikini che copre completamente il body"). Proper names, titles and
+ * words written in the picture stay exactly as the user wrote them; they do
+ * not make the prompt Italian.
  * @param prompt - the prompt the model wrote.
- * @param asked - the user's line.
  * @returns the refusal, or undefined when the prompt may run.
  */
-function translatedPrompt(prompt: string, asked: string): string | undefined {
-  const user = languageOfPrompt(asked)
-  const drawn = languageOfPrompt(prompt)
-  if (user === 'unknown' || drawn === 'unknown' || user === drawn) return undefined
-  if (asked.toLowerCase().includes(prompt.toLowerCase())) return undefined
-  const userName = user === 'it' ? 'Italian' : 'English'
-  const drawnName = drawn === 'it' ? 'Italian' : 'English'
-  return `the prompt is in ${drawnName} but the user wrote in ${userName}: copy their words into the prompt, do not translate it`
+function englishPromptRefusal(prompt: string): string | undefined {
+  if (languageOfPrompt(prompt) !== 'it') return undefined
+  return 'the prompt is in Italian: write it in English, keeping the proper names, the titles and any written text exactly as the user wrote them'
 }
 
 /**
@@ -411,11 +409,11 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       type: 'function',
       function: {
         name: 'generate_image',
-        description: 'Queue a new picture. The prompt is the user\'s own description, copied as they wrote it: do not add style words they did not write.',
+        description: 'Queue a new picture. The prompt is written in English from the user\'s own description: keep their subject and adjectives, do not add style words they did not write.',
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'What to draw, in the user\'s words.' },
+            prompt: { type: 'string', description: 'What to draw, in English, from the user\'s words.' },
             aspect: { type: 'string', enum: [...IMAGINE_ASPECTS], description: 'Frame shape; omit for the studio default.' },
             resolution: { type: 'string', enum: [...IMAGE_RESOLUTIONS], description: 'Short side; the studio\'s default shape (9:16) when no aspect is named.' },
             count: { type: 'integer', minimum: 1, maximum: MAX_COUNT, description: 'How many variants.' },
@@ -431,8 +429,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       const prompt = str(args['prompt'])
       if (prompt === undefined) return refused('prompt is required and cannot be empty')
       if (prompt.length > MAX_PROMPT) return refused(`prompt is longer than ${String(MAX_PROMPT)} characters`)
-      const translated = translatedPrompt(prompt, deps.asked)
-      if (translated !== undefined) return refused(translated)
+      const notEnglish = englishPromptRefusal(prompt)
+      if (notEnglish !== undefined) return refused(notEnglish)
       const lost = lostNameRefusal(deps.asked, prompt)
       if (lost !== undefined) return refused(lost)
       // A run never widens the content: "sensuale" is not permission for nudity.
@@ -510,11 +508,11 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       type: 'function',
       function: {
         name: 'edit_image',
-        description: 'Change an existing picture. One change per call. The prompt is the user\'s words; name the thing to change in `target` when they did ("the red handbag"), or pass `region` for a marked zone. The rest of the photo is kept by the studio.',
+        description: 'Change an existing picture. One change per call. The prompt is the one change, in English; name the thing to change in `target` when they did ("the red handbag"), or pass `region` for a marked zone. The rest of the photo is kept by the studio.',
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'The one change, in the user\'s words.' },
+            prompt: { type: 'string', description: 'The one change, in English.' },
             source: { type: 'string', description: 'The picture to edit, by gallery name.' },
             target: { type: 'string', description: 'The thing in the photo the change is about, in the photo\'s own words.' },
             region: {
@@ -540,20 +538,10 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       let prompt = str(args['prompt'])
       if (prompt === undefined) return refused('prompt is required and cannot be empty')
       if (prompt.length > MAX_PROMPT) return refused(`prompt is longer than ${String(MAX_PROMPT)} characters`)
-      /*
-       * A model that translated the line has done the one thing the rule
-       * forbids. The line itself is the prompt the rule asks for, so it is
-       * used instead of failing the request (measured: an Italian edit was
-       * sent as "Change the colour of the mug…" and the model then stopped to
-       * ask whether to try again).
-       */
-      const translated = translatedPrompt(prompt, deps.asked)
-      if (translated !== undefined) {
-        const line = deps.asked.trim()
-        if (line.length === 0) return refused(translated)
-        prompt = line
-        deps.say({ kind: 'step', step: 'tool', name: 'edit_image', detail: 'prompt-from-line' })
-      }
+      // The prompt is written in English (rule 1); the edit prompt pass reads
+      // it and writes the instruction for the editing model in English too.
+      const notEnglish = englishPromptRefusal(prompt)
+      if (notEnglish !== undefined) return refused(notEnglish)
       const source = str(args['source'])
       if (source === undefined) return refused('source is required: the picture to edit, by gallery name')
       const item = await galleryImage(deps, source)
@@ -951,7 +939,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           type: 'object',
           properties: {
             source: { type: 'string', description: 'The starting picture, by gallery name.' },
-            prompt: { type: 'string', description: 'What happens (motion, camera), in the user\'s words. Empty lets the studio write it from the picture.' },
+            prompt: { type: 'string', description: 'What happens (motion, camera), in English, from the user\'s words. Empty lets the studio write it from the picture.' },
             seconds: { type: 'integer', minimum: 2, maximum: 60, description: 'Length in seconds; the user\'s length when they named one.' },
             aspect: { type: 'string', enum: [...IMAGINE_ASPECTS], description: 'Frame shape; omit for the studio default.' },
             resolution: { type: 'string', enum: [...VIDEO_RESOLUTIONS], description: 'Clip ladder: 480p or 720p.' },
@@ -1028,7 +1016,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           type: 'object',
           properties: {
             source: { type: 'string', description: 'The clip to continue, by gallery name.' },
-            prompt: { type: 'string', description: 'What happens next, in the user\'s words. Empty continues the clip\'s own motion.' },
+            prompt: { type: 'string', description: 'What happens next, in English, from the user\'s words. Empty continues the clip\'s own motion.' },
             seconds: { type: 'integer', minimum: 2, maximum: 60, description: 'How much to add, in seconds.' },
           },
           required: ['source'],
@@ -1069,7 +1057,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           type: 'object',
           properties: {
             source: { type: 'string', description: 'The picture, by gallery name.' },
-            prompt: { type: 'string', description: 'What moves in the background, in the user\'s words.' },
+            prompt: { type: 'string', description: 'What moves in the background, in English, from the user\'s words.' },
             seconds: { type: 'integer', minimum: 5, maximum: 60, description: 'Length in seconds; the studio joins its segments past 10.' },
           },
           required: ['source'],
@@ -1112,7 +1100,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'What the video is about, in the user\'s words.' },
+            prompt: { type: 'string', description: 'What the video is about, in English, from the user\'s words.' },
             source: { type: 'string', description: 'One picture or clip the story grows from, by gallery name.' },
             sources: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 12, description: 'One gallery photo per shot (a montage).' },
             seconds: { type: 'integer', minimum: 20, maximum: 300, description: 'Total length; a song decides it when one is given.' },
@@ -1204,7 +1192,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'The genre and style AND what the song is about, in the user\'s words and language: the studio writes the lyrics from this line.' },
+            prompt: { type: 'string', description: 'The genre and style AND what the song is about, in English, from the user\'s words: the studio writes the lyrics from this line.' },
             lyrics: { type: 'string', description: 'The words to sing, copied from the user\'s message. Leave it out when they gave none.' },
             instrumental: { type: 'boolean', description: 'True only when the user asked for a track with no voice.' },
             seconds: { type: 'integer', minimum: 30, maximum: 300, description: 'The length the user asked for, when they named one.' },
@@ -1464,7 +1452,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           type: 'object',
           properties: {
             customWorkflowId: { type: 'string', description: 'The card id, copied exactly from the list.' },
-            prompt: { type: 'string', description: 'What to draw, in the user\'s words.' },
+            prompt: { type: 'string', description: 'What to draw, in English, from the user\'s words.' },
             customFields: { type: 'object', description: 'The card\'s exposed inputs, keyed "<node>.<field>".', additionalProperties: true },
             customFiles: { type: 'object', description: 'The card\'s file slots: node id → gallery file name.', additionalProperties: { type: 'string' } },
             batchAll: { type: 'boolean', description: 'True to run one picture for every value of the card\'s batch control (all the poses), keeping the other controls.' },
@@ -1498,6 +1486,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       const inherited = inheritedCardFields(card, deps.known.map(file => notes.get(file.name)?.origin))
       const fields = { ...inherited, ...customFieldsOf(args['customFields'], card) ?? {} }
       if (cardPromptInFields(card)) prompt = ''
+      const notEnglish = englishPromptRefusal(prompt)
+      if (notEnglish !== undefined) return refused(notEnglish)
       // Refused here with the list, so the model copies a real value or asks
       // the user (`cardFieldProblem`).
       const problem = cardFieldProblem(card, fields, batchAll)
@@ -1610,7 +1600,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           type: 'object',
           properties: {
             action: { type: 'string', enum: [...IMAGINE_ACTIONS], description: 'The studio action to run.' },
-            prompt: { type: 'string', description: 'What to do, in the user\'s words; empty when the action does not take one.' },
+            prompt: { type: 'string', description: 'What to do, in English, from the user\'s words; empty when the action does not take one.' },
             source: { type: 'string', description: 'The main file, by gallery name, when the action starts from one.' },
             reference: { type: 'string', description: 'The second file, by gallery name, when the action takes one.' },
             extras: {
@@ -1631,13 +1621,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       }
       let prompt = str(args['prompt']) ?? ''
       if (prompt.length > MAX_PROMPT) return refused(`prompt is longer than ${String(MAX_PROMPT)} characters`)
-      const translated = translatedPrompt(prompt, deps.asked)
-      if (translated !== undefined) {
-        const line = deps.asked.trim()
-        if (line.length === 0) return refused(translated)
-        prompt = line
-        deps.say({ kind: 'step', step: 'tool', name: 'run_action', detail: 'prompt-from-line' })
-      }
+      const notEnglish = englishPromptRefusal(prompt)
+      if (notEnglish !== undefined) return refused(notEnglish)
       const source = str(args['source'])
       if (source !== undefined) {
         const item = await galleryKind(deps, source, ['image', 'video', 'audio'])
