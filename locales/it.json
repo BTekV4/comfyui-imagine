@@ -379,7 +379,7 @@
   "imagine.jobCancelled": "Generazione annullata.",
   "imagine.historyMore": "Mostra altri {count} (ne restano {total})",
   "imagine.lyrics": "Liriche",
-  "imagine.lyricsHint": "Liriche da cantare (lascia vuoto per uno strumentale)",
+  "imagine.lyricsHint": "Testo da cantare (lascia vuoto e lo scrive lo studio)",
   "imagine.itemCount": "{count} elementi",
   "imagine.itemCountOne": "1 elemento",
   "imagine.errOffline": "Non riesco a contattare il server di generazione. Controlla che sia acceso e riprova.",

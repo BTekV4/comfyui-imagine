@@ -1043,14 +1043,17 @@ async function writeRemixPrompt(pass: PromptPass): Promise<void> {
  */
 async function writeMusicPrompt({ ctx, state }: PromptPass): Promise<void> {
   const job = state.job
-  const score = await writeMusicScore(ctx, job.prompt, job.lyrics ?? '', job.seconds, job.model, job.singer)
+  const score = await writeMusicScore(ctx, job.prompt, job.lyrics, job.seconds, job.model, job.singer)
   if (score !== undefined) {
     state.prompt = score.caption
     state.musicLyrics = score.lyrics
     state.writtenPrompt = score.caption
     if (job.seconds === undefined && score.seconds !== undefined) state.musicSeconds = score.seconds
     state.job = { ...job, seconds: state.musicSeconds }
-    patchJob(job.id, { writtenPrompt: score.caption, seconds: state.musicSeconds })
+    // The words the writer made up are the song's from here on: a video cut
+    // over this track reads them from the job.
+    const wrote = job.lyrics === undefined && score.lyrics.length > 0
+    patchJob(job.id, { writtenPrompt: score.caption, seconds: state.musicSeconds, ...wrote ? { lyrics: score.lyrics } : {} })
   } else {
     /*
      * The song still runs, on the line the user wrote: a caption in one

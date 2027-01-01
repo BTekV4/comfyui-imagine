@@ -180,7 +180,8 @@ export async function startMusicClip(
     prompt: songLine(request.genre, request.voice),
     seconds,
     clipId,
-    ...request.lyrics.trim().length === 0 ? {} : { lyrics: request.lyrics.trim() },
+    // Empty is the form's instrumental; left out, the writer would make words up.
+    lyrics: request.lyrics.trim(),
     ...request.model === undefined ? {} : { model: request.model },
     // The form's Voce field, carried to the caption rather than left to
     // survive a rewrite of the user's own sentence into English.

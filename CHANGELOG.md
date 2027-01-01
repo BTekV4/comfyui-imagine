@@ -4,6 +4,18 @@ Notable changes, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project's
 versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- **A song asked for without its words is sung.** With no lyrics the track was
+  always made as a 60-second instrumental, although the panel says the studio
+  writes them. The writing model now writes the lyrics, in the language of the
+  request and with their section tags, and sets the length from them; a request
+  for an instrumental, a beat or background music still has no voice. The MCP's
+  `imagine_generate_music` does the same when `lyrics` is left out, and makes an
+  instrumental when it is empty.
+
 ## 0.5.6 — 2027-01-01
 
 This release adds a 30-day Trash for deleted media and a queue that survives a

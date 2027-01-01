@@ -413,7 +413,7 @@ export const en = {
   "imagine.jobCancelled": "Generation cancelled.",
   "imagine.historyMore": "Show {count} more ({total} left)",
   "imagine.lyrics": "Lyrics",
-  "imagine.lyricsHint": "Lyrics to sing (leave empty for an instrumental)",
+  "imagine.lyricsHint": "Lyrics to sing (leave empty and the studio writes them)",
   "imagine.itemCount": "{count} items",
   "imagine.itemCountOne": "1 item",
   "imagine.errOffline": "I cannot reach the generation server. Check that it is running and try again.",

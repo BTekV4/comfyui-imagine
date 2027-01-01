@@ -81,17 +81,23 @@ export const MUSIC_MAX_SECONDS = 300
 /**
  * The instruction that turns one line into a caption and a tagged lyric sheet.
  * @param line - what the user asked for, in their own words.
- * @param lyrics - the words to sing, empty for an instrumental.
+ * @param lyrics - the words to sing; empty for an instrumental, absent when nobody gave any and the writer decides.
  * @param seconds - the length the song is generated at; absent, the writer decides it from the words.
  * @returns the prompt sent to the writing model.
  */
-function musicScoreInstruction(line: string, lyrics: string, seconds?: number): string {
-  const sung = lyrics.trim()
+function musicScoreInstruction(line: string, lyrics: string | undefined, seconds?: number): string {
+  const sung = lyrics?.trim() ?? ''
+  /** Nobody gave the words, and nobody said there are none. */
+  const unwritten = lyrics === undefined
   return `Write the two texts the MiniMax Music 3 music model takes as input${seconds === undefined ? ', and decide how long the track should be' : `, for a track of about ${String(Math.round(seconds))} seconds`}.
 
 The user asked for: "${line}"
 
-${sung.length === 0
+${unwritten
+  ? `The user gave no words. Decide first whether the track is sung:
+- it is an instrumental ONLY when the request says so or can only mean that: "instrumental", "no vocals", a beat, a backing track, background or ambient music, a score, a jingle with no words. Then "instrumental" is true and "lyrics" stays empty;
+- anything else — a song, a rap, a ballad, a piece about someone or something — is SUNG: "instrumental" is false and YOU write the lyrics.`
+  : sung.length === 0
   ? 'There are no words to sing: this is an instrumental track, and "lyrics" stays empty.'
   : `Words to sing (they are the user's: do NOT change them, do not translate them, do not add any, do not drop any):
 """
@@ -99,7 +105,7 @@ ${sung}
 """`}
 
 Reply ONLY with a JSON object:
-{"caption": "<the musical description>", "lyrics": "<the words with their structure tags>"${seconds === undefined ? ', "seconds": <duration in seconds, whole number>' : ''}}
+{${unwritten ? '"instrumental": <true or false>, ' : ''}"caption": "<the musical description>", "lyrics": "<the words with their structure tags>"${seconds === undefined ? ', "seconds": <duration in seconds, whole number>' : ''}}
 ${seconds === undefined
   ? `
 How to decide "seconds": the duration needed to sing ALL the words at a normal pace for the genre (roughly 2-3 words per second, more in rap), plus a short intro and outro and the instrumental parts you placed between sections, PLUS 5-10 seconds of margin. A whole number between ${String(MUSIC_MIN_SECONDS)} and ${String(MUSIC_MAX_SECONDS)}: a few lines are 40-60 seconds, a song with verses and a chorus 90-180, a long piece up to 240-300. The margin is needed because "seconds" is a CEILING: if the model does not close on its own, the code cuts hard there and the last sung line disappears. Do not round to 60/120/180. With no words, 60.
@@ -111,8 +117,16 @@ Vocal Details: which voice sings (timbre, register, sex, technique), how it pron
 Arrangement: the instruments and what each one does, and then section by section (intro, verses, choruses, instrumentals, bridge, outro) what comes in and what drops out.
 Be specific and concrete: the more precise it is, the closer the track matches the request. No empty words ("beautiful", "epic") and no real artist names.
 
-How to write "lyrics"${sung.length === 0 ? ' (empty: instrumental track)' : ''}:
-${sung.length === 0
+How to write "lyrics"${unwritten ? ' (empty only for an instrumental)' : sung.length === 0 ? ' (empty: instrumental track)' : ''}:
+${unwritten
+  ? `- write a whole song about what the user asked for, in the language of their request unless they name another one: keep their subject, names and tone, with concrete images and lines that rhyme and scan in the genre;
+- put the section tags on a line of their own: [Intro] [Verse] [Pre-Chorus] [Chorus] [Post-Chorus] [Bridge] [Instrumental] [Solo] [Outro]; they are the only thing that decides the structure of the track;
+- one short sung line per row, the chorus written out every time it comes back;
+- ${seconds === undefined
+    ? 'two verses and a chorus that returns, unless the user asked for something shorter or longer; then set "seconds" from the words you wrote'
+    : `as many words as fit in ${String(Math.round(seconds))} seconds, intro and outro included: about ${String(Math.round(seconds * 1.5))} words, up to ${String(Math.round(seconds * 2.5))} in rap`};
+- only words to sing: no stage directions, no singer names, no notes in brackets other than the tags.`
+  : sung.length === 0
   ? '- empty string.'
   : `- the user's exact same words, in the same order and in their own language;
 - add ONLY the section tags on a line of their own: [Intro] [Verse] [Pre-Chorus] [Chorus] [Post-Chorus] [Bridge] [Instrumental] [Solo] [Outro];
@@ -190,16 +204,29 @@ function withSinger(caption: string, singer: Singer | undefined): string {
 /**
  * Read the caption and the lyric sheet out of the model's reply.
  * @param text - the raw reply.
- * @param lyrics - the user's own words, kept when the sheet rewrote them.
+ * @param lyrics - the user's own words, kept when the sheet rewrote them; absent, the sheet's are the song's.
  * @returns the score, or undefined when no caption came back.
  */
-function parseMusicScore(text: string | undefined, lyrics: string): MusicScore | undefined {
+function parseMusicScore(text: string | undefined, lyrics: string | undefined): MusicScore | undefined {
   const object = jsonObjectOf(text)
   if (object === undefined) return undefined
   const caption = textField(object, 'caption')
   if (caption === undefined || caption.length > MAX_CAPTION_LENGTH) return undefined
   const written = textField(object, 'lyrics')
+  const seconds = object.seconds
+  const decided = typeof seconds === 'number' && Number.isFinite(seconds)
+    ? Math.max(MUSIC_MIN_SECONDS, Math.min(MUSIC_MAX_SECONDS, Math.round(seconds)))
+    : undefined
+  const length = decided === undefined ? {} : { seconds: decided }
+  if (lyrics === undefined) {
+    if (object.instrumental === true) return { caption, lyrics: '', ...length }
+    // A song nobody wrote the words of: the next route may still write them.
+    if (written === undefined || written.length > MAX_LYRICS_LENGTH || wordsOf(written).length === 0) return undefined
+    // The music model's tags carry no number: `[Verse 2]` is `[Verse]`.
+    return { caption, lyrics: written.replace(/\[([A-Za-z-]+) \d+\]/g, '[$1]'), ...length }
+  }
   const sung = lyrics.trim()
+  if (sung.length === 0) return { caption, lyrics: '', ...length }
   /*
    * The words are the user's. A sheet that dropped them, or that came back
    * longer than a song, leaves the original untagged: a flat structure is a
@@ -221,11 +248,7 @@ function parseMusicScore(text: string | undefined, lyrics: string): MusicScore |
   if (discarded !== undefined) {
     console.warn(`[imagine] song: the sung text the model wrote was discarded (${discarded}), using the user's words without the structure tags`)
   }
-  const seconds = object.seconds
-  const decided = typeof seconds === 'number' && Number.isFinite(seconds)
-    ? Math.max(MUSIC_MIN_SECONDS, Math.min(MUSIC_MAX_SECONDS, Math.round(seconds)))
-    : undefined
-  return { caption, lyrics: tagged, ...decided === undefined ? {} : { seconds: decided } }
+  return { caption, lyrics: tagged, ...length }
 }
 
 /**
@@ -236,7 +259,7 @@ function parseMusicScore(text: string | undefined, lyrics: string): MusicScore |
  * before this existed.
  * @param ctx - plugin context, carrying `llm` and Imagine's own models.
  * @param line - what the user asked for.
- * @param lyrics - the words to sing, empty for an instrumental.
+ * @param lyrics - the words to sing; empty for an instrumental, absent to have them written when the line asks for a song.
  * @param seconds - the length the song is generated at.
  * @param chosen - the text model the composer picked, when not the default.
  * @param singer - the voice to sing it, when one was chosen.
@@ -245,7 +268,7 @@ function parseMusicScore(text: string | undefined, lyrics: string): MusicScore |
 export async function writeMusicScore(
   ctx: ImagineHost,
   line: string,
-  lyrics: string,
+  lyrics: string | undefined,
   seconds: number | undefined,
   chosen?: ModelRoute,
   singer?: Singer,

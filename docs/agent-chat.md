@@ -181,7 +181,7 @@ way a person would be told what is wrong.
 | `extend_video` | `source`, `prompt?`, `seconds?` | Queues `extend` on a clip. |
 | `loop_video` | `source`, `seconds?` | Queues `loop`: an animated background that repeats. |
 | `make_story` | `prompt`, `source?`, `sources?`, `seconds?`, `song?`, `lyrics?`, `hard_cuts?` | Queues `story`: a chain of shots, over a song or across photos. Always confirmed. |
-| `make_music` | `prompt`, `lyrics?`, `seconds?` | Queues `music`. Always confirmed. |
+| `make_music` | `prompt`, `lyrics?`, `instrumental?`, `seconds?` | Queues `music`; without `lyrics` the studio writes them, unless `instrumental`. Always confirmed. |
 | `add_audio` | `video`, `track` | Lays a track over a clip on the host route; no run, no question. |
 | `speak` | `text` | Queues `speak`. |
 | `change_voice` | `source`, `voice?`, `pitch?` | Queues `voice` on a track or a clip. |
