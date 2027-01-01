@@ -33,12 +33,23 @@ versions follow [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **The model's answers are drawn, not shown as typed.** The chat reads the
+  Markdown a model writes: headings, bold, italics, code, lists, tables, quotes
+  and links. The user's lines sit on the right, as wide as they need.
+- **Settings in rows.** What a setting is on the left, its control on the
+  right, in a centred column; «Apply» appears when there is something to apply.
+- **The workflow panels.** They start at the top of the page, the upload boxes
+  of a row line up, a yes-or-no is a switch, and the run bar stays at the foot.
+  On a phone the fields come before the notes.
 - **"New generation" is separated by type of workflow.** The cards are in
   sections — Images, Video, Audio and the user's own workflows — and the chips
   keep one type, 3D included. They replace Photo, People, Product and Graphics.
 
 ### Fixed
 
+- The switches in the settings showed no knob, and a LoRA without a
+  description was not marked: two selectors were written with escaped quotes.
+- A long LoRA name pushed its menu out of the card on a phone.
 - **A song asked for without its words is sung.** With no lyrics the track was
   always made as a 60-second instrumental, although the panel says the studio
   writes them. The writing model now writes the lyrics, in the language of the

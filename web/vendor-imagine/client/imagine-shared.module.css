@@ -219,3 +219,47 @@
 }
 
 .popItem:hover { background: var(--imagine-hover); }
+
+/* A checkbox drawn as a switch, the same control on every page. */
+.switch {
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--imagine-line-3);
+  border-radius: var(--imagine-radius-pill);
+  corner-shape: round;
+  background: var(--imagine-chip-on);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--imagine-muted);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.switch:checked {
+  background: var(--imagine-ink);
+  border-color: var(--imagine-ink);
+}
+
+.switch:checked::after {
+  transform: translateX(16px);
+  background: var(--imagine-bg);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--imagine-focus);
+  outline-offset: 2px;
+}

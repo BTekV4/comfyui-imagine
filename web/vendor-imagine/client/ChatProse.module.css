@@ -1,0 +1,119 @@
+/* The studio's written answer (ChatProse.tsx). It has no chip: the assistant is
+   a voice in the column, and the user's own lines stand out in it. */
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose pre,
+.prose blockquote { margin: 0; }
+
+.prose strong { font-weight: 650; }
+
+.prose .heading {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+/* A title belongs to what follows it, not to what came before. */
+.prose > .heading:not(:first-child) { margin-top: 8px; }
+.prose > .heading + * { margin-top: -4px; }
+
+.prose ul,
+.prose ol {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 20px;
+}
+
+.prose li > ul { margin-top: 5px; }
+
+.prose li::marker {
+  color: var(--imagine-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.prose code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--imagine-chip-on);
+  font-family: var(--imagine-mono);
+  font-size: 0.9em;
+}
+
+.prose pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--imagine-line);
+  border-radius: 10px;
+  background: var(--imagine-media-bed);
+  line-height: 1.5;
+}
+
+/* What is put in a block is mostly a prompt, which is prose: it wraps. */
+.prose pre code {
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+.prose blockquote {
+  display: grid;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--imagine-line-4);
+  color: var(--imagine-muted);
+}
+
+.prose a {
+  color: var(--imagine-accent);
+  text-underline-offset: 2px;
+}
+
+.prose hr {
+  width: 100%;
+  margin: 2px 0;
+  border: none;
+  border-top: 1px solid var(--imagine-line-2);
+}
+
+.tableBox {
+  overflow-x: auto;
+  border: 1px solid var(--imagine-line-2);
+  border-radius: 10px;
+}
+
+.tableBox table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tableBox th,
+.tableBox td {
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+
+.tableBox th {
+  background: var(--imagine-hover);
+  color: var(--imagine-muted);
+  font-weight: 600;
+}
+
+.tableBox tbody tr { border-top: 1px solid var(--imagine-line); }

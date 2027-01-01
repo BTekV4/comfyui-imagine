@@ -49,6 +49,7 @@
 /* The group's name, above the title: a chip, not the card's floating badge. */
 .group {
   display: inline-block;
+  justify-self: start;
   margin-top: 14px;
   padding: 3px 10px;
   border-radius: var(--imagine-radius-pill);
@@ -180,4 +181,9 @@
   .cover { aspect-ratio: 16 / 7; }
   .glyph { font-size: 42px; }
   .chip { width: 72px; height: 72px; }
+}
+
+/* As the flows' cover on a phone (WorkflowPanel.module.css): a band, not a screen. */
+@media (max-width: 900px) {
+  .cover { aspect-ratio: 16 / 7; overflow: hidden; }
 }

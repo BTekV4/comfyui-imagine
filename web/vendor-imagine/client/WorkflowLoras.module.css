@@ -6,5 +6,5 @@
 .name { flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop { border: 1px solid var(--imagine-line); background: transparent; color: inherit; border-radius: 8px; width: 26px; height: 26px; cursor: pointer; font: inherit; }
 .addRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.select { flex: 1 1 240px; background: var(--imagine-media-bed); color: inherit; border: 1px solid var(--imagine-line); border-radius: 8px; padding: 8px; font: inherit; font-size: 12.5px; }
+.select { flex: 1 1 240px; min-width: 0; max-width: 100%; background: var(--imagine-media-bed); color: inherit; border: 1px solid var(--imagine-line); border-radius: 8px; padding: 8px; font: inherit; font-size: 12.5px; }
 .number { width: 84px; background: var(--imagine-media-bed); color: inherit; border: 1px solid var(--imagine-line); border-radius: 8px; padding: 8px; font: inherit; font-size: 12.5px; }

@@ -20,6 +20,8 @@ import { clockStamp, formatGigabytes } from './format.ts'
 import { AudioMark, GeneratingLabel } from './imagine-bits.tsx'
 import { joinStage, Percent, ProgressBar, stageLineOf, useJobProgress } from './job-progress.tsx'
 import { useTrace, type TraceStore } from './reading-trace.ts'
+import { ChatProse } from './ChatProse.tsx'
+import { proseBlocks, type ProseBlock } from './chat-prose.ts'
 import css from './ChatColumn.module.css'
 import { translate } from './locale-store.ts'
 import { noticeText } from './imagine-messages.ts'
@@ -161,39 +163,6 @@ function bubblesOf(messages: readonly ImagineMessage[]): ChatBubble[] {
     }
   }
   return out
-}
-
-/** One block of a written answer: a paragraph, or the items of a list. */
-interface ProseBlock {
-  kind: 'p' | 'ul'
-  lines: string[]
-}
-
-/**
- * Split an answer into paragraphs and bullet lists.
- *
- * The reader writes a few sentences and sometimes a short list, and drawing
- * it as one block of pre-wrapped text made a three-line answer read as a
- * single breath. Only the bullets the reader actually writes are recognised:
- * nothing here is parsed as markup, so a line that starts with a dash in the
- * middle of a sentence stays a sentence.
- * @param text - what the studio said.
- * @returns the blocks to draw, in order.
- */
-function proseBlocks(text: string): ProseBlock[] {
-  const blocks: ProseBlock[] = []
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim()
-    const item = /^[-*\u2022]\s+(.+)$/.exec(line)
-    if (item !== null) {
-      const last = blocks[blocks.length - 1]
-      if (last !== undefined && last.kind === 'ul') last.lines.push(item[1] as string)
-      else blocks.push({ kind: 'ul', lines: [item[1] as string] })
-    } else if (line.length > 0) {
-      blocks.push({ kind: 'p', lines: [line] })
-    }
-  }
-  return blocks
 }
 
 interface ChatColumnProps {
@@ -488,17 +457,7 @@ export const ChatColumn = memo(function ChatColumn(props: ChatColumnProps) {
               </details>
             )}
             {message.text.length > 0 && (message.role === 'assistant'
-              ? (
-                <div className={css.prose}>
-                  {(blocks ?? []).map((block, index) => (block.kind === 'ul'
-                    ? (
-                      <ul key={`block-${String(index)}`} className={css.proseList}>
-                        {block.lines.map((line, item) => <li key={`item-${String(item)}`}>{line}</li>)}
-                      </ul>
-                      )
-                    : <p key={`block-${String(index)}`} className={css.proseLine}>{block.lines[0]}</p>))}
-                </div>
-                )
+              ? <ChatProse blocks={blocks ?? []} />
               : (
                 <p className={css.bubble} data-role={message.role}>
                   {count > 1 ? `${message.text} ×${String(count)}` : message.text}

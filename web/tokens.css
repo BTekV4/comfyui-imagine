@@ -81,3 +81,5 @@
 }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--imagine-bg); color: var(--imagine-ink); font-family: var(--imagine-font); }
+/* Thin and dark everywhere: the system's own bar was the brightest thing on the page. */
+* { scrollbar-width: thin; scrollbar-color: var(--imagine-line-4) transparent; }
