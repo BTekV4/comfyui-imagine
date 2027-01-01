@@ -87,7 +87,8 @@
   white-space: pre-wrap;
 }
 
-/* The thinking kept under an answer, folded until asked for. */
+/* The model's thinking, folded until asked for: kept under an answer, and in
+   the status block while it is being written. */
 .thinkingKept {
   margin: 0 4px 6px;
 }
@@ -123,6 +124,9 @@
   max-height: 240px;
   margin: 8px 0 4px;
 }
+
+/* The status block already has the column's inset. */
+.thinking .thinkingKept { margin: 0 0 4px; }
 
 /* The studio speaking, not a job reporting: it keeps the full text colour a
    status line gives up, and loses the chip so the column reads as a
