@@ -172,6 +172,23 @@ function keepsTheWords(original: string, tagged: string): boolean {
   return added.size <= Math.max(ADDED_WORDS, Math.round(wanted.length * ADDED_SHARE))
 }
 
+/**
+ * Whether a lyric sheet is one the conversation already holds.
+ *
+ * The chat's model is told to pass only the words the user gave, and on
+ * 2027-01-01 it made up a short sheet of its own all the same, with tags the
+ * music model does not know. A sheet whose words were never said is dropped,
+ * and the writer with the whole instruction writes the song.
+ * @param lyrics - the sheet the chat's model passed.
+ * @param said - everything written in the conversation, by either side.
+ * @returns true when the words come from the conversation.
+ */
+export function lyricsWereSaid(lyrics: string, said: string): boolean {
+  const words = wordsOf(lyrics)
+  const known = new Set(wordsOf(said))
+  return words.length > 0 && words.filter(word => known.has(word)).length / words.length >= KEPT_WORDS
+}
+
 /** Which voice the studio asked to sing. */
 export type Singer = MusicClipRequest['voice']
 

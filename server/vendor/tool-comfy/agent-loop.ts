@@ -390,6 +390,7 @@ function toolDepsOf(deps: AgentTurnDeps, state: TurnState): AgentToolDeps {
     ...state.model === undefined ? {} : { model: state.model },
     ...state.language === undefined ? {} : { language: state.language },
     asked: state.asked,
+    said: [...(deps.request.history ?? []).map(entry => entry.text), state.asked].join('\n'),
     ...previousUserLine(deps.request.history) === undefined ? {} : { previous: previousUserLine(deps.request.history) as string },
     ...deps.signal === undefined ? {} : { signal: deps.signal },
     eraseTool: deps.eraseTool,
