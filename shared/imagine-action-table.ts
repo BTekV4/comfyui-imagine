@@ -80,7 +80,7 @@ export interface ActionFacts {
    * fixed by the action. Absent when the source decides (an upscale) or the
    * card does (a personal workflow).
    */
-  readonly output?: 'image' | 'video' | 'audio'
+  readonly output?: MediaKind
 }
 
 const PHOTO: readonly MediaKind[] = ['image']
@@ -230,6 +230,16 @@ export const ACTION_TABLE: Readonly<Record<ImagineAction, ActionFacts>> = {
     accepts: PHOTO,
     output: 'image',
   },
+  model3d: {
+    ladder: 'image',
+    // The photo says everything: a model is named by its source.
+    promptOptional: true,
+    input: 'image',
+    titleFrom: 'input',
+    accepts: PHOTO,
+    untitled: '3D model',
+    output: 'mesh',
+  },
   custom: {
     ladder: 'image',
     /*
@@ -259,7 +269,7 @@ export function inputKindOf(action: ImagineAction): 'image' | 'video' | undefine
  * @returns the output kind; throws when the row has none, so a server table
  *   that names an action without a fixed output fails at load, not at run.
  */
-export function outputKindOf(action: ImagineAction): 'image' | 'video' | 'audio' {
+export function outputKindOf(action: ImagineAction): MediaKind {
   const output = ACTION_TABLE[action].output
   if (output === undefined) throw new Error(`action ${action} has no fixed output kind`)
   return output

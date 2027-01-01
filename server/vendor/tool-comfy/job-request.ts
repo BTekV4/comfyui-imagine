@@ -9,6 +9,7 @@ import type { SwapResolution } from '../../../shared/imagine-sizing.ts'
 import { join } from 'node:path'
 import type { LoadedWorkflow } from './index.ts'
 import { kindOf, probePixels, safeBasename } from './gallery.ts'
+import { modelViewsOf, type ModelViews } from '../../../shared/model-views.ts'
 import { UPSCALE_IMAGE_STEPS, UPSCALE_VIDEO_STEPS, upscaleBlocked } from '../../../shared/imagine-media.ts'
 import { probeMedia } from './media-tools.ts'
 import { h3AreaCanvas } from './extend-video.ts'
@@ -199,6 +200,8 @@ export interface ImagineJobRequest {
    * of the frame. Absent means the middle of the frame.
    */
   placement?: ImaginePlacement
+  /** `model3d` only: the object's other sides, each a photo in the gallery. */
+  views?: ModelViews
   /** Recreate only: a frame already drawn, to reuse instead of drawing another. */
   frame?: string
   /**
@@ -310,7 +313,7 @@ function customGraph(workflows: WorkflowGraphs, id: string | undefined): LoadedW
 export const ACTION_RUNS: Partial<Record<ImagineAction, {
   readonly workflow: keyof ImagineWorkflows
   readonly tool: string
-  readonly output: 'video' | 'audio' | 'image'
+  readonly output: MediaKind
 }>> = {
   generate: { workflow: 'generate', tool: 'generate_image', output: outputKindOf('generate') },
   video: { workflow: 'video', tool: 'create_video', output: outputKindOf('video') },
@@ -354,6 +357,7 @@ export const ACTION_RUNS: Partial<Record<ImagineAction, {
    * from an image and not from a sentence of the user's.
    */
   relight: { workflow: 'relight', tool: 'relight', output: outputKindOf('relight') },
+  model3d: { workflow: 'model3d', tool: 'create_model', output: outputKindOf('model3d') },
   compose: { workflow: 'compose', tool: 'compose_refs', output: outputKindOf('compose') },
 }
 
@@ -433,6 +437,7 @@ function needMessages(): Partial<Record<ImagineAction, NeedMessages>> {
     // The clip whose main person changes; the photo travels in `reference`.
     swapPerson: plate,
     relight: picture,
+    model3d: picture,
     /* Two photos: the person (source) and the reference, both already in the gallery. */
     compose: photo,
   }
@@ -626,6 +631,8 @@ export async function routeRequest(
 
 /** A graph-running request, checked and resolved into what its jobs carry. */
 interface JobPlan {
+  /** The other sides of a 3D model's object. */
+  readonly views?: ModelViews
   readonly prompt: string
   readonly source?: string
   /** The second photo: an object swap's object, a composition's reference. */
@@ -711,6 +718,7 @@ export async function readJobRequest(
   const pixelsOf = pixelCache()
   await checkSource(request, sourceKind, sourcePath, pixelsOf)
   const files = referencesOf(request)
+  const views = viewsOf(request)
   const canvas = await canvasOf(request, sourcePath)
   const edit = editInputsOf(workflows, request)
   /*
@@ -736,6 +744,7 @@ export async function readJobRequest(
     ...source === undefined ? {} : { source },
     ...files.reference === undefined ? {} : { reference: files.reference },
     ...files.givenFrame === undefined ? {} : { frame: files.givenFrame },
+    ...views === undefined ? {} : { views },
     ...files.objectMode === undefined ? {} : { objectMode: files.objectMode },
     ...files.objectPlacement === undefined ? {} : { placement: files.objectPlacement },
     ...lightLook === undefined ? {} : { light: lightLook.id },
@@ -856,7 +865,7 @@ async function checkSource(
       throw new Error(message('job.upscaleTarget', { value: request.upscaleTo, steps: steps.join(', ') }))
     }
   }
-  if (action === 'upscale' && sourcePath !== undefined && sourceKind !== undefined) {
+  if (action === 'upscale' && sourcePath !== undefined && (sourceKind === 'image' || sourceKind === 'video')) {
     const measured = await pixelsOf(sourcePath, sourceKind)
     if ('width' in measured && upscaleBlocked(sourceKind, measured.width, measured.height)) {
       throw new Error(sourceKind === 'video'
@@ -989,6 +998,19 @@ function referencesOf(request: ImagineJobRequest): RequestFiles {
     ...objectPlacement === undefined ? {} : { objectPlacement },
     ...givenFrame === undefined ? {} : { givenFrame },
   }
+}
+
+/**
+ * The other sides of the object a 3D model is made from.
+ * @param request - the studio request.
+ * @returns the sides given, or undefined; throws when one is not a photo of the gallery.
+ */
+function viewsOf(request: ImagineJobRequest): ModelViews | undefined {
+  const views = request.action === 'model3d' ? modelViewsOf(request.views) : undefined
+  for (const name of Object.values(views ?? {})) {
+    if (safeBasename(name) === undefined || kindOf(name) !== 'image') throw new Error(message('job.viewNotPhoto'))
+  }
+  return views
 }
 
 /**
@@ -1153,6 +1175,9 @@ async function workflowOf(
       // The same for a continuation: past six seconds, a chain of scenes.
       : action === 'extend' && (request.seconds ?? 5) > CHAIN_SCENE_SECONDS && workflows.extendChain !== undefined
         ? workflows.extendChain
+      // One photo is a guess about the sides it does not show; two or more are measured.
+      : action === 'model3d' && modelViewsOf(request.views) !== undefined
+        ? workflows.model3dViews
       : action === 'loop' && (request.seconds ?? 5) > CHAIN_SCENE_SECONDS && workflows.loopChain !== undefined
         ? workflows.loopChain
       : wantHigh && workflows.high?.[runs.workflow] !== undefined

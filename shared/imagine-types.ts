@@ -7,8 +7,10 @@
  * without a type error to say so.
  */
 
+import type { ModelViews } from './model-views.ts'
+
 /** The kinds of media the gallery lists. */
-export const MEDIA_KINDS = ['image', 'video', 'audio'] as const
+export const MEDIA_KINDS = ['image', 'video', 'audio', 'mesh'] as const
 
 /** One kind of gallery media. */
 export type MediaKind = typeof MEDIA_KINDS[number]
@@ -52,6 +54,7 @@ export type GalleryTool =
   | 'remove_background' | 'generate_music' | 'generate_lookbook'
   | 'animated_background' | 'extend_video' | 'change_voice' | 'speak_text' | 'videoclip'
   | 'recreate_video' | 'regenerate_detail' | 'object_swap' | 'swap_person' | 'relight' | 'add_audio'
+  | 'create_model'
 
 /** One produced media file the Imagine page can render (GET /comfy-media). */
 export interface GalleryItem {
@@ -82,7 +85,7 @@ export type ImagineSettingOp =
 export const IMAGINE_ACTIONS = [
   'generate', 'remix', 'video', 'loop', 'extend', 'upscale', 'bg', 'music', 'story', 'voice',
   'speak', 'redo', 'resume', 'scanFrame', 'recreate',
-  'regenerate', 'compose', 'objectSwap', 'swapPerson', 'relight', 'custom',
+  'regenerate', 'compose', 'objectSwap', 'swapPerson', 'relight', 'model3d', 'custom',
 ] as const
 
 /** One Imagine studio action. */
@@ -252,6 +255,8 @@ export interface ImagineJobFields {
    * the reference of «Compose with references».
    */
   readonly reference?: string
+  /** `model3d` only: the object's other sides, beside the front in `source`. */
+  readonly views?: ModelViews
   /** `custom` only: the uploaded workflow this job runs. */
   readonly customWorkflowId?: string
   /** `custom` only: the card's own controls, keyed `<node>.<field>`. */

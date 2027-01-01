@@ -19,6 +19,7 @@ import { declaredOutputPath, freeOutputPath, runWorkflow } from './index.ts'
 import type { ComfyProducedFile, LoadedWorkflow } from './index.ts'
 import { FPS, dropScratch, ffmpegTo, frameAt, layPlateAudio, probeMedia, type MediaProbe } from './media-tools.ts'
 import { resolveInputImage, resolveInputVideo, type ResolvedInputVideo } from './input-image.ts'
+import { MODEL_VIEW_SIDES, type ModelViews, type ModelViewSide } from '../../../shared/model-views.ts'
 import { kindOf, probePixels, safeBasename, upscaleLongFor, upscaleTargetFor } from './gallery.ts'
 import { writeEditPrompt } from './edit-prompt.ts'
 import { writeZoneMask, type RegionEdges } from './region-mask.ts'
@@ -272,6 +273,8 @@ interface RunInputs {
   readonly regionEdges?: RegionEdges
   /** An edit's reference photo, for the graph's `refImageNodeId`. */
   readonly refImage?: { readonly bytes: Uint8Array; readonly name: string }
+  /** The other sides of a 3D model's object. */
+  readonly views?: Readonly<Partial<Record<ModelViewSide, { readonly bytes: Uint8Array; readonly name: string }>>>
   /** The recreation's opening frame, which it animates. */
   readonly drawnFrame?: string
   /** A deadline for the render longer than ComfyUI's own, for a graph that loops its own clips. */
@@ -694,6 +697,7 @@ async function readInputs(
       ? resolveInputImage({ path: join(outputDir, job.reference) }, outputDir)
       : undefined,
   ])
+  const views = job.views === undefined ? undefined : await viewImages(job.views, outputDir)
   const imageRatio = imagePixels === undefined || !('width' in imagePixels)
     ? undefined
     : ratioOf(imagePixels.width, imagePixels.height)
@@ -795,6 +799,7 @@ async function readInputs(
     ...lastImage === undefined ? {} : { lastImage },
     ...regionEdges === undefined ? {} : { regionEdges },
     ...refImage === undefined ? {} : { refImage },
+    ...views === undefined ? {} : { views },
     ...drawnFrame === undefined ? {} : { drawnFrame },
     ...imageRatio === undefined ? {} : { imageRatio },
     ...extendSource === undefined ? {} : { extendSource },
@@ -803,6 +808,17 @@ async function readInputs(
     ...timeoutMs === undefined ? {} : { timeoutMs },
     ...plateSeconds === undefined ? {} : { plateSeconds },
   }
+}
+
+/** The photos of a 3D model's other sides, read for the graph. */
+async function viewImages(views: ModelViews, outputDir: string): Promise<NonNullable<RunInputs['views']>> {
+  return Object.fromEntries((await Promise.all(MODEL_VIEW_SIDES.map(async (side) => {
+    const name = views[side]
+    if (name === undefined) return []
+    const { bytes } = await resolveInputImage({ path: join(outputDir, name) }, outputDir)
+    // Under its side too: the same photo given twice would be one upload.
+    return [[side, { bytes, name: `${side}-${name}` }] as const]
+  }))).flat())
 }
 
 /** What a prompt writer reads: the run, its graph and its resolved inputs. */
@@ -1249,7 +1265,7 @@ async function aspectForImage(
 /** The name a run's result is declared under, and what kind of file it is. */
 interface RunOutput {
   readonly tool: string
-  readonly output: 'image' | 'video' | 'audio'
+  readonly output: MediaKind
   readonly ext: string
 }
 
@@ -1268,7 +1284,7 @@ function outputOf(job: ImagineJob, workflow: LoadedWorkflow, sourceKind: MediaKi
   const output = job.action === 'custom'
     ? (workflow as { readonly customOutput?: 'image' | 'video' }).customOutput ?? 'image'
     : job.action === 'remix' ? 'image' : runs?.output ?? (sourceKind === 'video' ? 'video' : 'image')
-  const ext = workflow.outputExt ?? (output === 'video' ? 'mp4' : output === 'audio' ? 'mp3' : 'png')
+  const ext = workflow.outputExt ?? (output === 'video' ? 'mp4' : output === 'audio' ? 'mp3' : output === 'mesh' ? 'glb' : 'png')
   return { tool, output, ext }
 }
 
@@ -1296,7 +1312,7 @@ async function customFilesOf(job: ImagineJob, outputDir: string): Promise<Custom
     if (file === undefined) throw new ComfyError(`bad file name for node ${node}`, 'COMFY_GRAPH_REJECTED')
     const bytes = await readFile(join(outputDir, file))
     const kind = kindOf(file)
-    if (kind === undefined) throw new ComfyError(`unreadable file for node ${node}: ${file}`, 'COMFY_GRAPH_REJECTED')
+    if (kind === undefined || kind === 'mesh') throw new ComfyError(`unreadable file for node ${node}: ${file}`, 'COMFY_GRAPH_REJECTED')
     return { node, name: file, kind, bytes }
   }))
 }
@@ -1305,7 +1321,7 @@ async function customFilesOf(job: ImagineJob, outputDir: string): Promise<Custom
 interface CustomFile {
   readonly node: string
   readonly name: string
-  readonly kind: MediaKind
+  readonly kind: 'image' | 'video' | 'audio'
   readonly bytes: Uint8Array
 }
 
@@ -1451,6 +1467,7 @@ function rendererFor(setup: RenderSetup): Render {
         lastImage: lastImage === undefined ? undefined : { bytes: lastImage.bytes, name: lastImage.name },
         ...inputs.regionEdges === undefined ? {} : { regionEdges: inputs.regionEdges },
         refImage: refImage === undefined ? undefined : { bytes: refImage.bytes, name: refImage.name },
+        ...inputs.views === undefined ? {} : { views: inputs.views },
         ...inputs.timeoutMs === undefined ? {} : { timeoutMs: inputs.timeoutMs },
         onPrompt: (promptId) => { setJobPromptId(ctx, job.id, promptId) },
         onRestart: () => { setJobNotice(job.id, 'comfy-restart') },

@@ -182,6 +182,13 @@ export function mediaHandler(
     const thumb = thumbWidth !== undefined && canThumb(name)
       ? await thumbnailOf(source, name, thumbWidth)
       : undefined
+    // A 3D model without a picture of its own (an uploaded one) has nothing an
+    // `<img>` can draw: answering with the model would only send megabytes.
+    if (thumbWidth !== undefined && thumb === undefined && kindOf(name) === 'mesh') {
+      res.writeHead(404)
+      res.end()
+      return
+    }
     const file = thumb ?? source
     let fd: Awaited<ReturnType<typeof open>>
     try {

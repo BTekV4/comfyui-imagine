@@ -4,6 +4,7 @@
  * @module gallery-api
  */
 
+import type { ModelViews } from '../../../shared/model-views.ts'
 import { failureOf, forgetValidator, getJson, getJsonRevalidating, postJson, readJson, request, send } from './http.ts'
 import { translate } from './locale-store.ts'
 import type {
@@ -437,6 +438,8 @@ export async function startImagineJob(
     objectMode?: ImagineObjectMode
     /** `objectSwap` → `add`: the box the new object goes into. */
     placement?: ImaginePlacement
+    /** `model3d` only: the object's other sides, by gallery name. */
+    views?: ModelViews
     /** `relight` only: the light look to paint, by slug. */
     light?: string
     /**

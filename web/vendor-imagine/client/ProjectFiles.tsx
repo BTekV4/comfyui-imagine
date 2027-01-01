@@ -5,7 +5,7 @@
  */
 import { translate } from './locale-store.ts'
 import type { ComfyLocaleKey } from './locales.ts'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { mediaUrlOf, thumbUrlOf, THUMB_SMALL } from './gallery-api.ts'
 import type { GalleryItem } from '../../../shared/imagine-types.ts'
 import { IconFolderCloseRegular } from '../../shims/primitives/index.ts'
@@ -13,10 +13,13 @@ import { Still } from './Still.tsx'
 import { AudioMark } from './imagine-bits.tsx'
 import css from './ProjectFiles.module.css'
 
+const MeshView = lazy(() => import('./MeshView.tsx').then(module => ({ default: module.MeshView })))
+
 const FOLDERS: readonly { kind: GalleryItem['kind']; label: ComfyLocaleKey }[] = [
   { kind: 'image', label: 'imagine.libImages' },
   { kind: 'video', label: 'imagine.libVideos' },
   { kind: 'audio', label: 'imagine.libAudios' },
+  { kind: 'mesh', label: 'imagine.libMeshes' },
 ]
 
 export interface ProjectFilesProps {
@@ -28,7 +31,7 @@ export interface ProjectFilesProps {
 export function ProjectFiles({ items, onFullscreen, onShowOnCanvas }: ProjectFilesProps) {
   const sorted = useMemo(() => [...items].sort((a, b) => b.mtime - a.mtime), [items])
   const [pickedName, setPickedName] = useState<string | undefined>(undefined)
-  const [open, setOpen] = useState<Record<string, boolean>>({ image: true, video: true, audio: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ image: true, video: true, audio: true, mesh: true })
   // Nothing picked, or a pick that left the project, shows the newest file.
   const picked = sorted.find(item => item.name === pickedName) ?? sorted[0]
 
@@ -82,6 +85,7 @@ export function ProjectFiles({ items, onFullscreen, onShowOnCanvas }: ProjectFil
             <div className={css.previewStage}>
               {picked.kind === 'image' && <Still key={picked.name} className={css.previewMedia} urgent src={`${mediaUrlOf(picked.name)}?v=${String(picked.mtime)}`} />}
               {picked.kind === 'video' && <video key={picked.name} className={css.previewMedia} src={mediaUrlOf(picked.name)} controls playsInline preload="metadata" />}
+              {picked.kind === 'mesh' && <Suspense fallback={null}><MeshView key={picked.name} src={mediaUrlOf(picked.name)} label={picked.name} /></Suspense>}
               {picked.kind === 'audio' && <audio key={picked.name} className={css.previewAudio} src={mediaUrlOf(picked.name)} controls preload="metadata" />}
             </div>
           </>

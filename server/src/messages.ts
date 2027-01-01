@@ -195,6 +195,7 @@ export const MESSAGES = {
   'job.upscaleTarget': { it: 'risoluzione di arrivo non valida: {value} (ammesse {steps})', en: 'invalid target resolution: {value} (accepted: {steps})' },
   'job.already1080': { it: 'il video è già in 1080p', en: 'the video is already 1080p' },
   'job.already4k': { it: "l'immagine è già in 4K", en: 'the image is already 4K' },
+  'job.viewNotPhoto': { it: 'le viste di un oggetto devono essere foto della galleria', en: 'the views of an object must be photos in the gallery' },
   'job.referencePhotoRequired': { it: 'serve la foto di riferimento', en: 'the reference photo is needed' },
   'job.referenceNotGallery': { it: 'il riferimento deve essere una foto della galleria', en: 'the reference must be a gallery photo' },
   'settings.loraInvalid': { it: 'la voce LoRA {index} non ha un file e un a cosa serve: servono entrambi', en: 'LoRA entry {index} has no file or no purpose: both are needed' },

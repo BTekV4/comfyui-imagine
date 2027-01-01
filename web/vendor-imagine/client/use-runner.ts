@@ -233,7 +233,7 @@ export function useRunner(ctx: RunnerContext) {
       return
     }
     if (action === 'upscale') {
-      if (input === undefined || input.kind === 'audio') {
+      if (input === undefined || input.kind === 'audio' || input.kind === 'mesh') {
         setNote(translate('imagine.needSource'))
         return
       }

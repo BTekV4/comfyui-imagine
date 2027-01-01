@@ -68,6 +68,7 @@ export async function startImagineJob(
       ...plan.placement === undefined ? {} : { placement: plan.placement },
       ...plan.light === undefined ? {} : { light: plan.light },
       ...plan.frame === undefined ? {} : { frame: plan.frame },
+      ...plan.views === undefined ? {} : { views: plan.views },
       ...action === 'scanFrame' && request.candidates !== undefined ? { candidates: request.candidates } : {},
       ...recreate && request.keepAudio === true ? { keepAudio: true } : {},
       ...action === 'swapPerson' && request.lipSync === false ? { lipSync: false } : {},

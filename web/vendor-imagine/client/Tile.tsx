@@ -9,6 +9,7 @@ import { Fragment, memo, useEffect, useRef, useState, type MouseEvent as ReactMo
 import { IconSendOutlineRegular, Tooltip } from '../../shims/primitives/index.ts'
 import type { CanvasRect } from '../../../shared/imagine-projects.ts'
 import { mediaUrlOf, shotNumberOf, thumbUrlOf, THUMB_TILE } from './gallery-api.ts'
+import { THUMB_LARGE } from './tile-cuts.ts'
 import type { GalleryItem, ImagineJobView as ImagineJob } from '../../../shared/imagine-types.ts'
 import { formatClock } from './format.ts'
 import { AudioMark, GeneratingLabel, qualityLabelOf } from './imagine-bits.tsx'
@@ -196,6 +197,7 @@ export const Tile = memo(function Tile({
   const articleRef = useRef<HTMLElement>(null)
   const video = item.kind === 'video'
   const audio = item.kind === 'audio'
+  const mesh = item.kind === 'mesh'
   // A clip on the board plays alongside the others, heard only when it has
   // the audio (claimAudioFocus); a track still stops everything else.
   const transport = useMediaTransport(item.duration, !video)
@@ -256,8 +258,9 @@ export const Tile = memo(function Tile({
   // the browser already has instead of swapping the picture under the user.
   const cutRef = useRef(cut)
   if (cut > cutRef.current) cutRef.current = cut
-  const tileStillSrc = Number.isFinite(cutRef.current)
-    ? thumbUrlOf(item.name, cutRef.current, item.mtime)
+  // A 3D model has no original an `<img>` could draw: its largest cut is the most there is.
+  const tileStillSrc = Number.isFinite(cutRef.current) || mesh
+    ? thumbUrlOf(item.name, Math.min(cutRef.current, THUMB_LARGE), item.mtime)
     : `${mediaUrlOf(item.name)}?v=${String(item.mtime)}`
   // Pausing is enough: the tile does not resume when the viewer closes, so a
   // board of clips does not all start up again at once.
@@ -347,6 +350,7 @@ export const Tile = memo(function Tile({
               : !video && <Still className={css.media} src={tileStillSrc} lazy />}
           {/* Grok's resolution chip: top left, gone while the clip plays. */}
           {quality !== undefined && <span className={css.resBadge} data-hidden={playing || undefined}>{quality}</span>}
+          {mesh && <span className={css.resBadge}>3D</span>}
           {upscaling !== undefined && <UpscaleProgress job={upscaling} />}
           {video && !armed && (
             // Before the pointer comes by, the poster and a play mark only.
@@ -460,7 +464,7 @@ export const Tile = memo(function Tile({
              * Ask about this file right where it is: the line goes to the
              * project chat with the file staged, as Grok's mini prompt does.
              */}
-            {item.kind !== 'audio' && (
+            {!audio && !mesh && (
               <form
                 className={css.askBar}
                 onSubmit={(event) => {

@@ -30,7 +30,7 @@
 
 A chat that turns a sentence into the right graph, a queue that runs it, a
 canvas and a gallery, and a set of ready-made recipes — image to video, character
-and object swap, relighting, animated loops, music, voice, upscaling.
+and object swap, relighting, animated loops, 3D models, music, voice, upscaling.
 
 It is a single Node process plus a React interface. It talks to ComfyUI over its
 HTTP API and to any OpenAI-compatible chat-completions endpoint for the text and
@@ -176,6 +176,7 @@ point at another graph — see [The workflows](#the-workflows).
 | Regenerate detail (video at 1.5×) | **MiniMax H3** | the 3D latent upscaler `minimax_h3_latent_upscaler_3d_conv_v1` + `minimax_h3_open_regenerate_2k` LoRA, decoded by the fast non-causal `minimax_h3_sol_vae_int8_convrot` |
 | Segments (objects in a photo) | **SAM 3.1** + the vision model | `sam3.1_multiplex_fp16`, node in [comfyui-nodes/comfyui-imagine](comfyui-nodes/comfyui-imagine) |
 | Upscale photo / video | **RelayVSR** (long videos: **SeedVR2**) | `relayvsr_x4_int8_convrot` + `relayvsr_flash_vae_x4_fp32` (photo, 4×), `relayvsr_x2_lightx2v_int8_convrot` + `relayvsr_flash_vae_x2_fp32` (short video, 2×), ComfyUI's native RelayVSR nodes ([Comfy-Org/RelayVSR](https://huggingface.co/Comfy-Org/RelayVSR)); long videos keep `seedvr2_3b_int8_convrot` + `ema_vae_fp16` ([Comfy-Org/SeedVR2](https://huggingface.co/Comfy-Org/SeedVR2)) |
+| Photo to 3D model (one photo, or up to four sides) | **Pixal3D** on the **TRELLIS.2** decoders | `pixal3d_int8_convrot` (one photo) or `pixal3d_multiview_int8_convrot` (several sides), `dino_v3_L_naf_fp32`, `trellis_2_shape_vae_bf16`, `trellis_2_texture_vae_bf16` ([Comfy-Org/Pixal3D](https://huggingface.co/Comfy-Org/Pixal3D)), `moge_2_vitl_normal_fp16` ([Comfy-Org/MoGe](https://huggingface.co/Comfy-Org/MoGe)) and `birefnet`, all with ComfyUI's own nodes |
 | Remove background | **BiRefNet** | `birefnet` |
 | Music | **MiniMax Music 3** | `minimax_music3_dit_fp16`, its text encoder and `minimax_music3_dav` |
 | Change voice / extract vocals | **RVC** / **MelBand RoFormer** | your `voice-model.pth`; `MelBandRoformer_fp16` |

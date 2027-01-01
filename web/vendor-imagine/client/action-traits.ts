@@ -74,6 +74,7 @@ const ACTION_SENTENCES: Readonly<Record<ImagineAction, ActionSentences>> = {
   objectSwap: { failedKey: 'imagine.failedObjectSwap', doneKeys: ['imagine.doneObjectSwapOne', 'imagine.doneObjectSwap'] },
   swapPerson: { failedKey: 'imagine.failedSwapPerson', doneKeys: ['imagine.doneSwapPersonOne', 'imagine.doneSwapPerson'] },
   relight: { failedKey: 'imagine.failedRelight', doneKeys: ['imagine.doneRelightOne', 'imagine.doneRelight'] },
+  model3d: { failedKey: 'imagine.failedModel3d', doneKeys: ['imagine.doneModel3dOne', 'imagine.doneModel3d'] },
   custom: {},
 }
 

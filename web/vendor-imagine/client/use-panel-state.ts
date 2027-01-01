@@ -185,13 +185,14 @@ export function usePanelState({ view, composer, homeRef, addItems, setNote }: Pa
 
   const stageInSlot = (spec: WorkflowSpec, slot: WorkflowSlot, item: GalleryItem | undefined): void => {
     composer.set((state) => {
-      const assigned = slotsOf(spec, state.sources)
+      const assigned = { ...slotsOf(spec, state.sources, state.slotFiles), [slot.key]: item }
       // Slot order is the order the run reads them in (`source` is the first).
       return {
         note: undefined,
         sources: spec.slots
-          .map(entry => (entry.key === slot.key ? item : assigned[entry.key]))
+          .map(entry => assigned[entry.key])
           .filter((entry): entry is GalleryItem => entry !== undefined),
+        slotFiles: Object.fromEntries(spec.slots.flatMap(entry => (assigned[entry.key] === undefined ? [] : [[entry.key, assigned[entry.key]?.name ?? '']]))),
       }
     })
   }

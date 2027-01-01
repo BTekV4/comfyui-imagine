@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject, type CSSProperties } from 'react'
 import { attemptSrc, mediaEpoch, RETRY_DELAYS, subscribeMediaEpoch } from './media-retry.ts'
+import css from './Still.module.css'
 
 /** What a still needs to draw itself and to ask again. */
 export interface StillProps {
@@ -66,6 +67,9 @@ export function Still({ src, alt = '', className, lazy, imageRef, onLoaded, urge
   }, [epoch])
 
   useEffect(() => cancelRetry, [])
+
+  // A 3D model without a picture of its own (an uploaded one): say what it is.
+  if (state.broken && /\.glb(\?|$)/.test(src)) return <span className={`${className ?? ''} ${css.mesh ?? ''}`} style={style} aria-hidden="true">3D</span>
 
   return (
     <img

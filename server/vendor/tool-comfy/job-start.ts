@@ -17,6 +17,7 @@ import type {
   ImagineObjectMode, ImaginePlacement, ImagineQuality, ImagineRegion, ImagineSpeed, ModelRoute,
 } from '../../../shared/imagine-types.ts'
 import { kindOf, safeBasename } from './gallery.ts'
+import { modelViewsOf } from '../../../shared/model-views.ts'
 import { isPlainObject } from './guards.ts'
 import { isImagineAction } from './imagine-actions.ts'
 import { listImagineJobs, startImagineJob, type ImagineJob } from './imagine-jobs.ts'
@@ -90,6 +91,8 @@ export interface JobBody {
   song?: string
   /** The second photo of an `objectSwap` or a `compose`; the first file travels in `source`. */
   reference?: string
+  /** `model3d` only: the object's other sides, `{ left, back, right }`. */
+  views?: unknown
   /** `relight` only: the light look to paint, by slug. */
   light?: string
   /**
@@ -180,6 +183,7 @@ export async function startFromBody(routes: JobStartContext, body: JobBody): Pro
     ? Object.fromEntries(Object.entries(body.customFiles)
       .filter((entry): entry is [string, string] => /^\d+$/.test(entry[0]) && typeof entry[1] === 'string' && entry[1].length > 0))
     : undefined
+  const views = modelViewsOf(body.views)
   const job = await startImagineJob(ctx, workflows, outputDir, {
     action,
     prompt: typeof body.prompt === 'string' ? body.prompt : '',
@@ -201,6 +205,8 @@ export async function startFromBody(routes: JobStartContext, body: JobBody): Pro
       : {},
     ...body.hardCuts === true ? { hardCuts: true } : {},
     ...body.keepAudio === true ? { keepAudio: true } : {},
+    // Each name is checked with the job's other files.
+    ...views === undefined ? {} : { views },
     ...body.lipSync === false ? { lipSync: false } : {},
     // Already checked against the shared lists by `invalidChoiceReason`.
     ...body.speed === undefined ? {} : { speed: body.speed as ImagineSpeed },

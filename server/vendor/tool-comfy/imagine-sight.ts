@@ -279,7 +279,7 @@ async function lookAt(
     if (safe === undefined || eyes === undefined) return undefined
     // A song has no picture to look at: its description is its own audio.
     const kind = kindOf(safe)
-    if (kind === 'audio') return undefined
+    if (kind === 'audio' || kind === 'mesh') return undefined
     const asked = kind === 'video' ? sightInstruction(options.language) + CLIP_NOTE : sightInstruction(options.language)
     const path = join(outputDir, safe)
     const description = kind === 'video'

@@ -34,7 +34,7 @@ test('a model that renders a clip is under Video, the others under Images', () =
 })
 
 test('«All» shows the types that have cards, and the user\'s own even when empty', () => {
-  assert.deepEqual(homeSections(homeOrder(), 'all').map(section => section.group), ['image', 'video', 'audio', 'custom'])
+  assert.deepEqual(homeSections(homeOrder(), 'all').map(section => section.group), ['image', 'video', 'audio', 'threeD', 'custom'])
   const sections = homeSections(homeOrder(OWN), 'all')
   assert.deepEqual(sections.at(-1)?.entries.map(entry => entry.id), ['a', 'b'])
   assert.equal(sections.flatMap(section => section.entries).length, homeOrder(OWN).length)
@@ -42,7 +42,8 @@ test('«All» shows the types that have cards, and the user\'s own even when emp
 
 test('a chip shows its type alone, even with nothing in it', () => {
   for (const group of HOME_GROUPS) assert.deepEqual(homeSections(homeOrder(OWN), group).map(section => section.group), [group])
-  assert.deepEqual(homeSections(homeOrder(), 'threeD'), [{ group: 'threeD', entries: [] }])
+  assert.deepEqual(homeSections(homeOrder(), 'threeD')[0]?.entries.map(entry => entry.id), ['model3d'])
+  assert.deepEqual(homeSections([], 'threeD'), [{ group: 'threeD', entries: [] }])
   assert.ok(homeSections(homeOrder(OWN), 'audio')[0]?.entries.every(entry => entry.group === 'audio'))
 })
 

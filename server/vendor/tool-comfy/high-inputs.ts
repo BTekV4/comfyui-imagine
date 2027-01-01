@@ -63,7 +63,7 @@ export function isHighInputValue(value: unknown): value is HighInputValue {
  * @param graph - the run's clone, changed in place.
  * @param candidates - node ids a rewiring may have left unused.
  */
-function dropUnused(graph: ComfyGraph, candidates: Iterable<string>): void {
+export function dropUnused(graph: ComfyGraph, candidates: Iterable<string>): void {
   const pending = [...candidates]
   while (pending.length > 0) {
     const id = pending.pop()

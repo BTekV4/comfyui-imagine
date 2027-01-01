@@ -114,7 +114,8 @@ export const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // `blob:` is how the 3D viewer reads the textures packed inside a model.
+  "connect-src 'self' blob:",
   "frame-src 'self'",
   "worker-src 'self'",
   "object-src 'none'",

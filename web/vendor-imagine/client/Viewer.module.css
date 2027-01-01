@@ -146,6 +146,12 @@ video.viewerMedia {
   touch-action: none;
 }
 
+/* A 3D model fills the stage and is framed by its own camera. */
+.viewerMesh {
+  width: 100%;
+  height: 100%;
+}
+
 .viewerAudio { width: min(720px, 100%); }
 
 .viewerScrub {

@@ -100,6 +100,19 @@ const PANEL_RUNS: Readonly<Record<string, (panel: PanelState) => PanelRun | unde
   compose: ({ staged: { photo, reference }, line }) => photo && reference && {
     action: 'compose', from: photo, over: { ...line, reference },
   },
+  // The front of the object, and its other sides when there are any.
+  model3d: ({ staged: { photo, left, back, right }, title }) => photo && {
+    action: 'model3d',
+    from: photo,
+    over: {
+      prompt: title,
+      views: {
+        ...left === undefined ? {} : { left: left.name },
+        ...back === undefined ? {} : { back: back.name },
+        ...right === undefined ? {} : { right: right.name },
+      },
+    },
+  },
   // Two photos: one clip from the first to the second, not one clip each.
   video: ({ staged, state }) => (staged['start']?.kind === 'image' && staged['end'] !== undefined
     ? { action: 'video', from: staged['start'], over: { lastSource: staged['end'].name, ...videoLineOf(staged, state.prompt) } }
@@ -115,7 +128,7 @@ const PANEL_RUNS: Readonly<Record<string, (panel: PanelState) => PanelRun | unde
 export function panelRunOf(spec: WorkflowSpec, state: ComposerState): PanelRun | undefined {
   const prompt = state.prompt.trim()
   return PANEL_RUNS[spec.id]?.({
-    staged: slotsOf(spec, state.sources),
+    staged: slotsOf(spec, state.sources, state.slotFiles),
     state,
     title: translate(spec.titleKey),
     line: prompt === '' ? {} : { prompt },

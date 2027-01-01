@@ -48,6 +48,8 @@ export interface ComfyNodeOutput {
   readonly gifs?: readonly ComfyMediaRef[]
   readonly videos?: readonly ComfyMediaRef[]
   readonly audio?: readonly ComfyMediaRef[]
+  /** The 3D files of `SaveGLB`. */
+  readonly '3d'?: readonly ComfyMediaRef[]
 }
 
 /** `POST /prompt` acceptance response. */

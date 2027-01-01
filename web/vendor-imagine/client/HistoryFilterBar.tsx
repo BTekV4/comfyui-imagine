@@ -48,7 +48,7 @@ export function HistoryFilterBar({ filters, counts, total, shown, onChange }: Hi
   const bar = useRef<HTMLDivElement>(null)
   // An open menu closes on a press outside the bar or on Escape.
   useDismiss(bar, () => { setMenu(undefined) }, menu !== undefined)
-  const all = counts.image + counts.video + counts.audio
+  const all = Object.values(counts).reduce((sum, count) => sum + count, 0)
   /** Add or drop one value from one of the two multi-seat lists. */
   const toggle = <T,>(list: readonly T[], value: T): readonly T[] =>
     list.includes(value) ? list.filter(entry => entry !== value) : [...list, value]

@@ -162,6 +162,42 @@ toolComfy:
       seedNodeId: "noise"
       seedField: noise_seed
 
+    # "Photo to 3D" (Pixal3D on the TRELLIS.2 decoders): one photo of an object,
+    # a textured GLB of it. As saved the graph is the quick recipe; "Fine
+    # detail" writes the highInputs. The still it renders of the model goes
+    # inside the GLB and is the picture the studio shows.
+    createModel:
+      path: ./workflows/model_pixal3d_photo_API.json
+      description: "When to use it: make a 3D model of an object or a character from one photo."
+      outputExt: glb
+      imageNodeId: "122"
+      seedNodeId: "3"
+      seedField: seed
+      highInputs:
+        - { nodeId: "94", field: target_resolution, value: 1536 }
+        - { nodeId: "241", field: resolution, value: 768 }
+        - { nodeId: "186", field: target_face_count, value: 700000 }
+        - { nodeId: "196", field: resolution, value: 4096 }
+        - { nodeId: "147", field: texture_size, value: 4096 }
+
+    # The same from two to four sides of the object. `views` names the node that
+    # reads them and the loader of each side beside the front; a side the run
+    # does not have is taken out of the graph.
+    createModelViews:
+      path: ./workflows/model_pixal3d_views_API.json
+      description: "When to use it: the same, when there are photos of the other sides too."
+      outputExt: glb
+      imageNodeId: "view:front"
+      views: { nodeId: "324", left: "view:left", back: "view:back", right: "view:right" }
+      seedNodeId: "3"
+      seedField: seed
+      highInputs:
+        - { nodeId: "94", field: target_resolution, value: 1536 }
+        - { nodeId: "241", field: resolution, value: 768 }
+        - { nodeId: "186", field: target_face_count, value: 700000 }
+        - { nodeId: "196", field: resolution, value: 4096 }
+        - { nodeId: "147", field: texture_size, value: 4096 }
+
     # "Relight the photo" (FLUX.3 Klein): the text is the chosen lighting look.
     # The graph derives its canvas from the photo, so there is no sizeNodeId.
     relight:
