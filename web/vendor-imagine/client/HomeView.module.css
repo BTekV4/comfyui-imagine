@@ -29,6 +29,9 @@
   flex-direction: column;
   align-items: center;
   width: min(900px, 100%);
+  /* Held at the top: centred, a chip with few cards moved the whole page, and
+     the chips with it, from under the pointer. */
+  margin-bottom: auto;
 }
 
 /*
@@ -84,7 +87,7 @@
 }
 
 /*
- * The chips over the grid (All · Photo · People · …): one row, the grid's
+ * The chips over the grid (All · Images · Video · …): one row, the grid's
  * width. When they do not fit (a phone, a long language) the row scrolls on
  * its own, sideways, and the page never does.
  */
@@ -248,17 +251,31 @@
   opacity: 0.8;
 }
 
-/*
- * The line between the studio's own cards (workflows and models) and the
- * user's workflows: the same width as the grid, one hairline, nothing else.
- */
-.ownDivider {
+/* One type of workflow: its title, when «All» shows them together, and its cards. */
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.sectionTitle {
   width: 100%;
   max-width: 760px;
-  height: 1px;
-  margin-top: 18px;
-  background: var(--imagine-line-2);
-  flex: none;
+  margin: 24px 0 0;
+  font-family: var(--imagine-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.sectionEmpty {
+  width: 100%;
+  max-width: 760px;
+  margin: 24px 0 0;
+  font-family: var(--imagine-font-text);
+  font-size: 14px;
+  opacity: 0.7;
 }
 
 /* An uploaded workflow's card: the same face, with its delete in a corner. */
@@ -387,6 +404,8 @@
 
   .hero {
     margin-top: 0;
+    /* A type with few cards still keeps the composer at the bottom. */
+    min-height: 100%;
   }
 
   /* On a phone the composer is stuck to the bottom of the scrollport and must
@@ -416,10 +435,14 @@
     order: 1;
   }
 
-  /* The divider between the fixed and the personal blocks stays between them. */
-  .ownDivider {
+  /* Before the composer, like the chips; the sections keep their own order. */
+  .section {
     order: 1;
-    margin-top: 14px;
+  }
+
+  .sectionTitle,
+  .sectionEmpty {
+    margin-top: 18px;
   }
 
   /* The desktop's three stacks do not exist here: the cards are direct
@@ -437,6 +460,7 @@
   .heroComposer {
     display: block;
     order: 2;
+    margin-top: auto;
     position: sticky;
     bottom: 0;
     z-index: 10;

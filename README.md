@@ -116,8 +116,8 @@ Docker, the from-source checkout, and how updates work.
   loops (the last scene lands back on the first frame) and both swaps work this
   way; the swaps render at 480p, 720p or 1080p.
 - **Ready-made models, one form each.** Sixteen templates in the home page's
-  grid, mixed in with the workflow cards and filtered by the same chips (All,
-  Photo, People, Product, Video, Graphics, Audio): photo edit, background,
+  grid, next to the workflow cards of their type (Images, Video, Audio, 3D and
+  Personal, each a section and a chip): photo edit, background,
   headshot, profile picture, restyle, product
   colour, smart resize, collage, e-commerce set, UGC photos, editorial poster,
   icon maker, emoji pack, mascot, character sprite, hero reveal. Fill in the
