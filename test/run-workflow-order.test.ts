@@ -118,3 +118,20 @@ test('a requested music length is written on the latent, not only the cap', asyn
   // The loaded graph still carries the encoder link.
   assert.deepEqual(MUSIC_GRAPH['37:15']?.inputs.seconds, ['37:13', 1])
 })
+
+test('a sung track ends where the encoder ends it, with room before the cap', async () => {
+  configureComfySetup(() => ({ hfToken: '', autoSetup: false }), 5)
+  let submitted: ComfyGraph | undefined
+  const host = {
+    comfy: {
+      setupCall: async () => ({ ready: true, packs: [], models: [], bytes: 0, unknownClasses: [], unknownFiles: [], substitutions: {} }),
+      run: async (graph: ComfyGraph) => { submitted = graph; return { promptId: 'p', media: [] } },
+    },
+  } as unknown as ImagineHost
+  const outputDir = await mkdtemp(join(tmpdir(), 'imagine-song-'))
+  await runWorkflow(host, MUSIC_WORKFLOW, outputDir, { prompt: 'rap', lyrics: '[Verse]\nuna riga', seconds: 165 }, {})
+  assert.deepEqual(submitted?.['37:15']?.inputs.seconds, ['37:13', 1])
+  assert.equal(submitted?.['37:13']?.inputs.max_duration, 198)
+  await runWorkflow(host, MUSIC_WORKFLOW, outputDir, { prompt: 'rap', lyrics: 'una riga', seconds: 350 }, {})
+  assert.equal(submitted?.['37:13']?.inputs.max_duration, 360)
+})
