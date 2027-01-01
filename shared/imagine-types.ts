@@ -126,6 +126,18 @@ export const IMAGINE_QUALITIES = ['standard', 'high'] as const
 export type ImagineQuality = typeof IMAGINE_QUALITIES[number]
 
 /**
+ * The recipe a run starts from when the request names no quality and no speed:
+ * «Qualità». The fast recipe is chosen by name (`standard` for a photo, `fast`
+ * for a clip). Measured on the studio's own chat (2027-01-01): with the fast
+ * recipe as the default, a plain "fai una foto" ran the 3-step graph with its
+ * distillation LoRA instead of the 8-step teacher.
+ */
+export const DEFAULT_QUALITY: ImagineQuality = 'high'
+
+/** The clip half of the default recipe: «Qualità» on a clip is its slow graph. */
+export const DEFAULT_SPEED: ImagineSpeed = 'slow'
+
+/**
  * What an object swap does with the thing it tracks in the clip (2026-11-06).
  *
  * One action, four recipes, because they are one gesture with four answers:

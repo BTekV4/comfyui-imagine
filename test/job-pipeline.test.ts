@@ -77,11 +77,16 @@ test('a card with a quality graph runs it only for the high recipe', async () =>
   const high = { graph: { high: { class_type: 'KSampler', inputs: {} } }, outputExt: 'webp' }
   const workflows = { 'custom:card-1': fast, high: { 'custom:card-1': high } } as never
   const standard = await readJobRequest(workflows, '/tmp', {
-    action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {},
+    action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {}, quality: 'standard',
   })
   assert.deepEqual((standard.workflow as { graph: unknown }).graph, fast.graph)
   const quality = await readJobRequest(workflows, '/tmp', {
     action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {}, quality: 'high',
   })
   assert.deepEqual((quality.workflow as { graph: unknown }).graph, high.graph)
+  // The studio's default recipe is the quality one: a request that names neither quality nor speed runs it.
+  const defaulted = await readJobRequest(workflows, '/tmp', {
+    action: 'custom', prompt: '', customWorkflowId: 'card-1', customFields: {},
+  })
+  assert.deepEqual((defaulted.workflow as { graph: unknown }).graph, high.graph)
 })

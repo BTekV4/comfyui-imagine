@@ -83,6 +83,17 @@ test('the built-in guide of a family is there, and the studio notes are appended
   }
 })
 
+test('the Krea 2 guide asks for English in positive form, and the H3 guide asks for English too', async () => {
+  const krea = (await modelRulesOf('krea-2'))?.text ?? ''
+  assert.match(krea, /Write the prompt in English/)
+  assert.match(krea, /positive form/)
+  assert.match(krea, /Never put "no \.\.\."/, 'the guide states the prompt carries no negation')
+  assert.doesNotMatch(krea, /in the language the user wrote/)
+  assert.doesNotMatch(krea, /no human figures/)
+  const h3 = (await modelRulesOf('minimax-h3'))?.text ?? ''
+  assert.match(h3, /Write the prompt in English/)
+})
+
 test('the agent reads the guides of the graphs it can run, and the prompt says when it has none', async () => {
   const inventory = {
     cards: [],

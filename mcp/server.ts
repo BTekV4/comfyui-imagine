@@ -522,7 +522,7 @@ export function buildServer(): McpServer {
       prompt: z.string().min(1).describe('What to draw, in English.'),
       aspect,
       resolution: z.enum(IMAGE_RESOLUTIONS).default('1080p').describe('Short side of the picture.'),
-      quality: z.enum(IMAGINE_QUALITIES).default('standard').describe('high = 16 sampler steps instead of 8 (slower).'),
+      quality: z.enum(IMAGINE_QUALITIES).default('high').describe('high = 16 sampler steps instead of 8 (slower).'),
       count: z.number().int().min(1).max(8).default(1).describe('How many pictures, each its own job.'),
       project: projectArg,
     },
@@ -544,7 +544,7 @@ export function buildServer(): McpServer {
       segments: segmentsArg.optional(),
       region: zoneArg.optional(),
       reference: fileName('A reference picture').optional(),
-      quality: z.enum(IMAGINE_QUALITIES).default('standard'),
+      quality: z.enum(IMAGINE_QUALITIES).default('high'),
       project: projectArg,
     },
   }, async ({ source, prompt, segments, region, reference, quality, project }) => guarded(async () => {
@@ -726,7 +726,7 @@ export function buildServer(): McpServer {
       seconds: z.number().int().min(2).max(60).default(5).describe('Length in seconds: up to 6 one clip, up to 60 chained scenes.'),
       aspect,
       resolution: z.enum(VIDEO_RESOLUTIONS).default('720p'),
-      speed: z.enum(IMAGINE_SPEEDS).default('fast').describe('slow = the high-quality graph (several times longer).'),
+      speed: z.enum(IMAGINE_SPEEDS).default('slow').describe('slow = the high-quality graph (several times longer).'),
       last_frame: z.string().optional().describe('Gallery picture the clip should end on.'),
       project: projectArg,
     },
@@ -805,7 +805,7 @@ export function buildServer(): McpServer {
   }, async ({ action, prompt, source, reference, extras, project }) => guarded(async () => {
     await requireFiles([source, reference])
     return await startJob({
-      quality: 'standard', speed: 'fast', ...extras,
+      quality: 'high', speed: 'slow', ...extras,
       action, prompt, ...source === undefined ? {} : { source }, ...reference === undefined ? {} : { reference },
     }, project)
   }))

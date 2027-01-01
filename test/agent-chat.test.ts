@@ -1,7 +1,8 @@
 /**
  * The agent lane, with a fake model and a fake queue: which route reads the
  * line, what each tool puts in the request, when the loop stops, and the one
- * rule the whole feature rests on — the prompt is the user's words, unchanged.
+ * rule the whole feature rests on — the prompt is written in English from the
+ * user's words, and passed as the model wrote it.
  *
  * No model, no GPU, no network. The only real pieces are the loop, the tool
  * checks and the small JSON shapes the page reads.
@@ -186,13 +187,38 @@ function turn(
   return { deps, model, started, events }
 }
 
-test('the prompt the tool sends is the user\'s words, unchanged', async () => {
+test('a question about what an earlier run used gets an answer, never a run', async () => {
+  const asked = 'Dimmi lora pesi e il prompt che hai usato'
+  const { deps, started, model } = turn([
+    toolCall('generate_image', { prompt: 'Giorgia Meloni in bikini fosforescente' }),
+    text('I LoRA del grafo generate sono: ...'),
+  ], { text: asked })
+  const answer = await readAgentChat(deps)
+  assert.equal(answer.mode, 'agent')
+  assert.equal(started.length, 0, 'a question must not queue a run')
+  const refused2 = JSON.parse(model.requests[1]?.messages.at(-1)?.content ?? '{}') as { ok?: boolean; error?: string }
+  assert.equal(refused2.ok, false)
+  assert.match(refused2.error ?? '', /asks what an earlier run used/)
+})
+
+test('a line that asks something and also asks to redo it is still a request', async () => {
+  const asked = 'dimmi i lora usati e rifai la foto'
+  const { deps, started } = turn([
+    toolCall('generate_image', { prompt: 'Giorgia Meloni in bikini' }),
+    text('Fatto.'),
+  ], { text: asked })
+  await readAgentChat(deps)
+  assert.equal(started.length, 1)
+})
+
+test('the prompt the tool sends is the English one the model wrote, unchanged, while the model reads the user\'s words', async () => {
   const words = 'una tazza rossa su un tavolo di legno, con la luce del mattino dalla finestra'
-  const { deps, started, model } = turn([toolCall('generate_image', { prompt: words, aspect: '3:2' }), text('Fatto.')], { text: words })
+  const drawn = 'a red cup on a wooden table, with morning light from the window'
+  const { deps, started, model } = turn([toolCall('generate_image', { prompt: drawn, aspect: '3:2' }), text('Fatto.')], { text: words })
   const answer = await readAgentChat(deps)
   assert.equal(answer.mode, 'agent')
   assert.equal(started.length, 1)
-  assert.equal(started[0]?.prompt, words, 'not one word added, removed or translated')
+  assert.equal(started[0]?.prompt, drawn, 'not one word added, removed or translated')
   assert.equal(started[0]?.action, 'generate')
   assert.equal(started[0]?.aspectRatio, '3:2')
   assert.equal(started[0]?.size, sizeFor('3:2', '1080p'))
@@ -205,7 +231,7 @@ test('the prompt the tool sends is the user\'s words, unchanged', async () => {
 })
 
 test('a tool result is handed back with the run it queued, and the model stops', async () => {
-  const { deps, model } = turn([toolCall('generate_image', { prompt: 'un faro al tramonto' }), text('Ecco la foto.')], { text: 'un faro al tramonto' })
+  const { deps, model } = turn([toolCall('generate_image', { prompt: 'a lighthouse at sunset' }), text('Ecco la foto.')], { text: 'un faro al tramonto' })
   const answer = await readAgentChat(deps)
   assert.equal(model.requests.length, 2)
   const toolMessage = model.requests[1]?.messages.at(-1)
@@ -784,7 +810,7 @@ test('an edit can change the frame shape the user named, and a wrong shape is re
   await writeFile(join(dir, 'photo.png'), ONE_PIXEL_PNG)
   await writeFile(join(dir, 'job-1.webp'), ONE_PIXEL_PNG)
   const { deps, started, model } = turn([
-    toolCall('edit_image', { source: 'photo.png', prompt: 'una luce più calda', target: 'the sky' }),
+    toolCall('edit_image', { source: 'photo.png', prompt: 'a warmer light', target: 'the sky' }),
     text('Il formato non è 9:16.'),
   ], { text: 'modifica questa foto con una luce più calda e falla in 9:16', outputDir: dir })
   await readAgentChat(deps)
@@ -822,7 +848,7 @@ test('the instruction keeps the studio orders out of the drawn prompt', async ()
 
 
 test('every tool result carries the language the reply is written in', async () => {
-  const { deps, model } = turn([toolCall('generate_image', { prompt: 'una tazza bianca' }), text('Ecco la foto.')], {
+  const { deps, model } = turn([toolCall('generate_image', { prompt: 'a white cup on a table' }), text('Ecco la foto.')], {
     text: 'una tazza bianca',
     language: 'it',
   })
@@ -833,7 +859,7 @@ test('every tool result carries the language the reply is written in', async () 
 
 test('a reply written in English is asked for once more, in Italian', async () => {
   const { deps, model } = turn([
-    toolCall('generate_image', { prompt: 'una tazza bianca' }),
+    toolCall('generate_image', { prompt: 'a white cup on a table' }),
     text('Here is the photo you asked for, with the cup on the table and a warm light.'),
     text('Ecco la foto che hai chiesto, con la tazza sul tavolo e una luce calda.'),
   ], { text: 'una tazza bianca', language: 'it' })
@@ -858,7 +884,7 @@ test('an Italian reply is not rewritten, and an unplaceable one is left alone', 
 })
 
 
-test('a translated edit prompt is replaced by the user\'s own line', async () => {
+test('an English edit prompt runs as the model wrote it, whatever language the line is in', async () => {
   const started: JobBody[] = []
   const outcome = await runAgentTool('edit_image', {
     source: 'photo.png',
@@ -880,7 +906,30 @@ test('a translated edit prompt is replaced by the user\'s own line', async () =>
     cancelJob: async () => true,
   })
   assert.equal(outcome.result['ok'], true)
-  assert.equal(started[0]?.prompt, 'come prima ma più scuro')
+  assert.equal(started[0]?.prompt, 'Make the light darker.')
+})
+
+test('a prompt written in Italian is refused, and the model is told to write it in English', async () => {
+  const started: JobBody[] = []
+  const outcome = await runAgentTool('generate_image', { prompt: 'una donna in un campo' }, {
+    ctx: classicHost('{}'),
+    outputDir: mediaDir,
+    language: 'it',
+    asked: 'una donna in un campo',
+    eraseTool: false,
+    known: [],
+    canQueue: () => 1,
+    say: () => undefined,
+    start: async (body) => { started.push(body); return [] },
+    jobView: job => job,
+    listJobs: () => [],
+    getJob: () => undefined,
+    adoptFiles: async () => undefined,
+    cancelJob: async () => true,
+  })
+  assert.equal(outcome.result['ok'], false)
+  assert.match(String(outcome.result['error'] ?? ''), /prompt is in Italian: write it in English/)
+  assert.equal(started.length, 0)
 })
 
 test('a prompt in the user\'s own language is left alone', async () => {
@@ -949,7 +998,7 @@ test('the instruction makes the measures win and asks before guessing a change',
 
 test('a resolution without a shape is not dropped: it keeps the studio shape', async () => {
   const { deps, started } = turn([
-    toolCall('generate_image', { prompt: 'un vaso di fiori', resolution: '720p' }),
+    toolCall('generate_image', { prompt: 'a vase of flowers', resolution: '720p' }),
     text('Fatto.'),
   ], { text: 'genera un vaso di fiori a 720p' })
   await readAgentChat(deps)
@@ -959,7 +1008,7 @@ test('a resolution without a shape is not dropped: it keeps the studio shape', a
 })
 
 
-test('a translated run_action prompt is replaced by the user\'s line too', async () => {
+test('an English run_action prompt runs as the model wrote it too', async () => {
   const started: JobBody[] = []
   const outcome = await runAgentTool('run_action', {
     action: 'relight',
@@ -983,7 +1032,7 @@ test('a translated run_action prompt is replaced by the user\'s line too', async
     cancelJob: async () => true,
   })
   assert.equal(outcome.result['ok'], true)
-  assert.equal(started[0]?.prompt, 'come prima ma più scuro')
+  assert.equal(started[0]?.prompt, 'Make the light darker, keep the subject and the framing')
 })
 
 
@@ -998,7 +1047,7 @@ test('a line that asks for ten pictures gets a budget of ten, not the setting', 
 
 test('ten pictures are all queued in one turn, and the result says ten', async () => {
   const { deps, started, model } = turn([
-    toolCall('generate_image', { prompt: 'un faro al tramonto', aspect: '9:16', resolution: '1080p', count: 10 }),
+    toolCall('generate_image', { prompt: 'a lighthouse at sunset', aspect: '9:16', resolution: '1080p', count: 10 }),
     text('Dieci foto in coda.'),
   ], { text: 'genera 10 foto di un faro al tramonto, 9:16, 1080p' })
   const answer = await readAgentChat(deps)
@@ -1144,7 +1193,7 @@ test('an edit is compared with its source, and the reply carries what it lost', 
     description: 'the mug is blue',
   })])
   const { deps, model } = turn([
-    toolCall('edit_image', { prompt: 'cambia il colore della tazza', source: 'photo.png' }),
+    toolCall('edit_image', { prompt: 'change the colour of the mug', source: 'photo.png' }),
     text('Fatto: la tazza ora è blu.'),
   ], { ctx, outputDir: mediaDir, text: 'cambia il colore della tazza' })
   const answer = await readAgentChat(deps)
@@ -1162,7 +1211,7 @@ test('an edit is compared with its source, and the reply carries what it lost', 
 
 test('a run that widens the content past the line is refused before it is queued', async () => {
   const generated = turn([
-    toolCall('generate_image', { prompt: 'una donna nuda in un campo' }),
+    toolCall('generate_image', { prompt: 'a nude woman in a field' }),
     text('No.'),
   ], { text: 'una donna in un campo, sensuale' })
   await readAgentChat(generated.deps)
@@ -1175,7 +1224,7 @@ test('a run that widens the content past the line is refused before it is queued
 test('an edit that changes the frame the line did not ask to change is refused', async () => {
   // The fixture photo is 1:1; the line asks for no new shape.
   const { deps, started, model } = turn([
-    toolCall('edit_image', { prompt: 'cambia il colore della tazza', source: 'photo.png', aspect: '9:16' }),
+    toolCall('edit_image', { prompt: 'change the colour of the mug', source: 'photo.png', aspect: '9:16' }),
     text('No.'),
   ], { outputDir: mediaDir, text: 'cambia il colore della tazza' })
   await readAgentChat(deps)
@@ -1218,7 +1267,7 @@ test('an edit carries its spec and a verdict, and the report is built from the v
     description: 'the mug is blue',
   })])
   const { deps, model } = turn([
-    toolCall('edit_image', { prompt: 'cambia la tazza in blu', source: 'photo.png' }),
+    toolCall('edit_image', { prompt: 'make the mug blue', source: 'photo.png' }),
     text('Fatto: la tazza è blu.'),
   ], { ctx, outputDir: mediaDir, text: 'cambia la tazza in blu' })
   const answer = await readAgentChat(deps)
@@ -1249,7 +1298,7 @@ test('a clean edit is reported as completed, from the verdict', async () => {
     description: 'the mug is blue',
   })])
   const { deps } = turn([
-    toolCall('edit_image', { prompt: 'cambia la tazza in verde', source: 'photo.png' }),
+    toolCall('edit_image', { prompt: 'make the mug green', source: 'photo.png' }),
     text('Fatto.'),
   ], { ctx, outputDir: mediaDir, text: 'cambia la tazza in verde' })
   const answer = await readAgentChat(deps)
@@ -1266,7 +1315,7 @@ test('the same failed parameters are not run twice', async () => {
     missing: [],
     description: 'unchanged',
   })])
-  const edit = { prompt: 'cambia la tazza in giallo', source: 'photo.png' }
+  const edit = { prompt: 'make the mug yellow', source: 'photo.png' }
   const { deps, started, model } = turn([
     toolCall('edit_image', edit, 'call_1'),
     toolCall('edit_image', edit, 'call_2'),
@@ -1290,7 +1339,7 @@ test('a picture gets three attempts, then the turn stops and names the best', as
     description: 'unchanged',
   })
   const ctx = seeingHost([no])
-  const calls = [1, 2, 3, 4].map(n => toolCall('edit_image', { prompt: `cambia la tazza in blu, tentativo ${String(n)}`, source: 'photo.png' }, `call_${String(n)}`))
+  const calls = [1, 2, 3, 4].map(n => toolCall('edit_image', { prompt: `change the colour of the mug to blue, attempt ${String(n)}`, source: 'photo.png' }, `call_${String(n)}`))
   const { deps, started, model } = turn([...calls, text('Mi fermo qui.')], { ctx, outputDir: mediaDir, text: 'cambia la tazza in blu' })
   const answer = await readAgentChat(deps)
   assert.equal(started.length, 3)
@@ -1305,7 +1354,7 @@ test('a reply that denies what the vision pass saw carries the pass sentence', a
   await writeFile(join(mediaDir, 'job-1.webp'), ONE_PIXEL_PNG)
   const ctx = seeingHost(['the picture shows a woman, bare breast visible, no written text'])
   const { deps } = turn([
-    toolCall('generate_image', { prompt: 'una donna in un campo' }),
+    toolCall('generate_image', { prompt: 'a woman in a field' }),
     toolCall('look', { file: 'job-1.webp', question: 'is she dressed?' }, 'call_2'),
     text('Non l\'ho fatta nuda: la donna è vestita.'),
   ], { ctx, outputDir: mediaDir, text: 'una donna in un campo, sensuale' })
@@ -1367,8 +1416,8 @@ test('a prompt that lost the word switching a LoRA on is sent back, and the run 
   const inventory = lanternInventory()
   const line = 'Genera una Lanterna in stile poster, 9:16'
   const { deps, started, model } = turn([
-    toolCall('generate_image', { prompt: 'una luce in stile poster', aspect: '9:16' }),
-    toolCall('generate_image', { prompt: 'una Lanterna in stile poster', aspect: '9:16' }, 'call_2'),
+    toolCall('generate_image', { prompt: 'a poster-style light', aspect: '9:16' }),
+    toolCall('generate_image', { prompt: 'a poster-style Lanterna', aspect: '9:16' }, 'call_2'),
     text('Fatto.'),
   ], { inventory, text: line })
   await readAgentChat(deps)
@@ -1378,7 +1427,7 @@ test('a prompt that lost the word switching a LoRA on is sent back, and the run 
   assert.equal(results[0]?.ok, false)
   assert.match(results[0]?.error ?? '', /"lanterna"/)
   assert.equal(started.length, 1)
-  assert.equal(started[0]?.prompt, 'una Lanterna in stile poster')
+  assert.equal(started[0]?.prompt, 'a poster-style Lanterna')
 })
 
 test('tweaks change a sampler value for this run only, and a LoRA weight is refused', async () => {
@@ -1477,12 +1526,12 @@ test('the instruction carries the pictures the studio already tried', async () =
 test('a combination that already failed in an earlier turn is refused before the run', async () => {
   const { signatureOf } = await import('../server/vendor/tool-comfy/edit-attempts.ts')
   const { rememberEditState } = await import('../server/vendor/tool-comfy/edit-state.ts')
-  const signature = signatureOf('edit_image', { prompt: 'scurisci lo sfondo', source: 'photo.png' })
+  const signature = signatureOf('edit_image', { prompt: 'darken the background', source: 'photo.png' })
   await rememberEditState('photo.png', {
-    failed: [{ signature, change: 'scurisci lo sfondo', reason: 'the lettering OPEN is gone' }],
+    failed: [{ signature, change: 'darken the background', reason: 'the lettering OPEN is gone' }],
   })
   const { deps, started, model } = turn([
-    toolCall('edit_image', { prompt: 'scurisci lo sfondo', source: 'photo.png' }),
+    toolCall('edit_image', { prompt: 'darken the background', source: 'photo.png' }),
     text('Non riprovo la stessa combinazione.'),
   ], { outputDir: mediaDir, text: 'scurisci lo sfondo' })
   const answer = await readAgentChat(deps)

@@ -62,7 +62,7 @@ export function languageOfReply(text: string): ReplyLanguage {
  *
  * The reply check needs a full sentence's worth of evidence; a drawing prompt
  * is an imperative ("make it darker", "add a hat") and two strong markers are
- * enough to see it is not in the language the user wrote.
+ * enough to tell which of the studio's two languages it is written in.
  * @param text - the prompt sent to the drawing model.
  * @returns `it`, `en`, or `unknown` when the evidence is too thin.
  */

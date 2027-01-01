@@ -5,6 +5,13 @@ with the code in `server/vendor/tool-comfy/model-rules/`. The guides are data,
 not code: a prompt-writing pass reads the guide of the model it is writing
 for, and the agent reads the guides of the graphs it can run.
 
+The guides ask for the prompt in English whatever language the user wrote in:
+proper names, titles and words written in the picture stay exactly as the user
+wrote them. The guides whose model samples at cfg 1 (Krea 2, MiniMax H3) ask
+for positive form only — a negation names the thing it wants kept out. The
+agent instruction (rule 1) and `englishPromptRefusal` in `agent-tools.ts` say
+the same, so a prompt written in Italian is refused instead of running.
+
 ## Which family a graph draws with
 
 `familyOfGraph` reads the model files the graph's loaders name (`unet_name`,

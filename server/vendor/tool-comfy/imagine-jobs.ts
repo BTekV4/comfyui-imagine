@@ -10,6 +10,7 @@
  */
 
 import { SWAP_PLAN_RESOLUTION } from '../../../shared/imagine-sizing.ts'
+import { DEFAULT_QUALITY } from '../../../shared/imagine-types.ts'
 import { randomUUID } from 'node:crypto'
 import type { ImagineHost } from '../../src/host.ts'
 import type { ImagineWorkflows } from './workflow-fields.ts'
@@ -93,7 +94,7 @@ export async function startImagineJob(
       ...request.seconds === undefined || recreate ? {} : { seconds: request.seconds },
       ...request.megapixels === undefined ? {} : { megapixels: request.megapixels },
       ...request.speed === undefined ? {} : { speed: request.speed },
-      ...request.quality === undefined ? {} : { quality: request.quality },
+      quality: request.quality ?? DEFAULT_QUALITY,
       ...request.canvasAsked === true ? { canvasAsked: true } : {},
       ...action === 'upscale' && request.upscaleTo !== undefined ? { upscaleTo: request.upscaleTo } : {},
       ...plan.region === undefined ? {} : { region: plan.region },

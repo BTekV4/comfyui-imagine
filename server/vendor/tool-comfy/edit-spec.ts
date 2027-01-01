@@ -12,7 +12,7 @@
  * @module tool-comfy/edit-spec
  */
 
-import { escalatedLabels } from './explicitness.ts'
+import { escalatedLabels, explicitMatches } from './explicitness.ts'
 import type { WorkflowScalar } from '../../../shared/imagine-chat.ts'
 
 /** The things an edit keeps unless the line asks for them to change. */
@@ -122,5 +122,7 @@ export function explicitnessRefusal(change: string, asked: string): string | und
   const added = escalatedLabels(change, asked)
   if (added.length === 0) return undefined
   const what = added.length === 1 ? added[0] : added.join(' and ')
-  return `the change adds ${what} that the line did not ask for: run only what the user wrote, or ask them first. "More sensual" is not "nude"`
+  const words = explicitMatches(change).slice(0, 6)
+  const named = words.length === 0 ? '' : ` (the words it matched: ${words.map(word => `"${word}"`).join(', ')})`
+  return `the change adds ${what} that the line did not ask for${named}: run only what the user wrote, or ask them first. "More sensual" is not "nude"`
 }

@@ -40,16 +40,76 @@ const TERMS: readonly ExplicitTerm[] = [
 ]
 
 /**
+ * Bare feet are not nudity: "piedi nudi" and "a piedi nudi" are ordinary
+ * descriptions a pose may need, and they carry the word "nudi" without the
+ * idea this guard exists for. Taken out before the terms are read.
+ */
+const BARE_FEET = /\b(?:piedi|piede)\s+nud[oaie]\b|\b(?:bare|naked)\s+feet\b/gi
+
+/**
+ * A word that turns an explicit term into a prohibition: "not nude", "no
+ * nudity", "non nuda", "senza nudità". A studio prompt closes with the
+ * anti-nudity sentence ("Fully clothed, not nude, no nudity, ...") and the
+ * guard counted those words as nudity: the run was refused for saying it
+ * would not do something. A negation holds only inside its own clause, so
+ * "no nudity, a woman nude" still carries the second one.
+ */
+const NEGATION = /\b(?:non|no|mai|nessun[oa]?|nessuna|senza|niente|not|never|without|didn't|did not|no)\b/i
+
+/** A clause: the stretch of text one negation reaches over. */
+const CLAUSE_BREAK = /[,;:.!?()\n]+/u
+
+/** One explicit term that was not negated, with the words it was written as. */
+interface ExplicitHit {
+  /** The label of the term it matched. */
+  readonly label: string
+  /** The matched words, as written. */
+  readonly word: string
+}
+
+/**
+ * Every explicit term a text carries that is not negated in its own clause.
+ * @param text - a prompt, a line or a description.
+ * @returns the matches, in the order they appear.
+ */
+function explicitHits(text: string): readonly ExplicitHit[] {
+  const found: ExplicitHit[] = []
+  const cleaned = text.replace(BARE_FEET, ' ')
+  for (const clause of cleaned.split(CLAUSE_BREAK)) {
+    if (clause.trim().length === 0) continue
+    for (const term of TERMS) {
+      term.pattern.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = term.pattern.exec(clause)) !== null) {
+        if (NEGATION.test(clause.slice(0, match.index))) continue
+        found.push({ label: term.label, word: match[0].trim() })
+      }
+    }
+  }
+  return found
+}
+
+/**
  * The labels of the explicit ideas a text carries.
  * @param text - a prompt, a line, a description.
  * @returns the labels, without duplicates, in the order they first appear.
  */
 export function explicitLabels(text: string): readonly string[] {
   const found: string[] = []
-  for (const term of TERMS) {
-    term.pattern.lastIndex = 0
-    if (term.pattern.test(text) && !found.includes(term.label)) found.push(term.label)
-  }
+  for (const hit of explicitHits(text)) if (!found.includes(hit.label)) found.push(hit.label)
+  return found
+}
+
+/**
+ * The words of a text that carry an explicit idea, so a refusal can name
+ * what it was about: an earlier refusal said "adds nudity" and the model
+ * guessed it was "sexy", which the guard never looked at.
+ * @param text - a prompt, a line or a description.
+ * @returns the matched words, without duplicates, in the order they appear.
+ */
+export function explicitMatches(text: string): readonly string[] {
+  const found: string[] = []
+  for (const hit of explicitHits(text)) if (!found.includes(hit.word)) found.push(hit.word)
   return found
 }
 

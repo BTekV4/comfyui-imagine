@@ -8,6 +8,12 @@ versions follow [semantic versioning](https://semver.org/).
 
 ### Added
 
+- **A question about a past run gets an answer, not a run.** The chat no longer
+  queues a generation to answer "dimmi lora pesi e il prompt che hai usato":
+  a line that asks what an earlier run used (workflow, LoRA, prompt) is answered
+  from what the studio already records, and the queuing tools are refused for
+  it. When a tool refuses a prompt, the refusal names the words it matched, and
+  the agent instruction says to report that reason instead of inventing one.
 - **A written guide for each model's prompt.** The rules the prompt-writing
   passes and the agent follow are now per model family, written in
   `server/vendor/tool-comfy/model-rules/` (Krea 2, MiniMax H3, MiniMax Music 3,
@@ -33,6 +39,24 @@ versions follow [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **Prompts are written in English, in positive form.** Every prompt the studio
+  writes for a model is now in English whatever language the user wrote in,
+  with proper names, titles and words written in the picture kept exactly as
+  the user wrote them: the agent instruction (rule 1), the classic reading
+  instruction, the edit, clip and song passes. A prompt returned in Italian is
+  refused with "write it in English" instead of running. The Krea 2 guide and
+  the MiniMax H3 guide say the same, and the Krea 2 guide asks for positive
+  form only: at cfg 1 there is no negative prompt and a negation names the
+  thing it wants kept out. This also ends the mixed prompt the studio's notes
+  produced (an Italian prompt with an English closing). The edit "più X" steps
+  add their phrase in English too.
+- **The default recipe is «Qualità».** A run that names no quality and no speed
+  now uses the high recipe when the deployment has one (a card's
+  `graph_quality.json`, the entry's `pathHigh`, `steps.high` or `highInputs`):
+  for Krea 2 the 8-step teacher graph without the 3-step distillation LoRA. The
+  fast recipe is chosen by name (`quality: 'standard'`, `speed: 'fast'`). The
+  composer, the card panels, the chat agent's tools, the classic reading and
+  the MCP all start on Qualità.
 - **The model's answers are drawn, not shown as typed.** The chat reads the
   Markdown a model writes: headings, bold, italics, code, lists, tables, quotes
   and links. The user's lines sit on the right, as wide as they need.
@@ -46,6 +70,11 @@ versions follow [semantic versioning](https://semver.org/).
   keep one type, 3D included. They replace Photo, People, Product and Graphics.
 
 ### Fixed
+- **An anti-nudity sentence is no longer falsified as nudity.** The guard that
+  keeps a run from adding what the line did not ask for now ignores a negated
+  term in its own clause ("Fully clothed, not nude, no nudity", "non nuda,
+  nessuna nudità") and bare feet ("piedi nudi", "bare feet"); the refusal names
+  the words it matched, so the reply can report the reason instead of guessing.
 
 - The switches in the settings showed no knob, and a LoRA without a
   description was not marked: two selectors were written with escaped quotes.
