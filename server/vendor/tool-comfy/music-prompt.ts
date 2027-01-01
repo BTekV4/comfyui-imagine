@@ -24,6 +24,7 @@ import { jsonObjectOf } from './model-json.ts'
 import { firstTextReply } from './text-pass.ts'
 import { textField } from './guards.ts'
 import type { MusicClipRequest } from '../../../shared/imagine-types.ts'
+import { modelRulesSection } from './model-rules/index.ts'
 
 /**
  * New words a tagging pass may add before the sheet counts as invented.
@@ -85,7 +86,7 @@ export const MUSIC_MAX_SECONDS = 300
  * @param seconds - the length the song is generated at; absent, the writer decides it from the words.
  * @returns the prompt sent to the writing model.
  */
-function musicScoreInstruction(line: string, lyrics: string | undefined, seconds?: number): string {
+function musicScoreInstruction(line: string, lyrics: string | undefined, seconds: number | undefined, rules: string): string {
   const sung = lyrics?.trim() ?? ''
   /** Nobody gave the words, and nobody said there are none. */
   const unwritten = lyrics === undefined
@@ -132,7 +133,7 @@ ${unwritten
 - add ONLY the section tags on a line of their own: [Intro] [Verse] [Pre-Chorus] [Chorus] [Post-Chorus] [Bridge] [Instrumental] [Solo] [Outro];
 - break the line where a verse ends, and put [Chorus] on the chorus (the part that repeats, or the part the user repeats);
 - the tags are the only thing that decides the structure of the track: without them the model sings one single stream;
-- you may repeat a block that is already there (a chorus that comes back) and you may put [Instrumental] between two parts, but you may not invent new lines.`}`
+- you may repeat a block that is already there (a chorus that comes back) and you may put [Instrumental] between two parts, but you may not invent new lines.`}${rules}`
 }
 
 /** The words of a lyric sheet, lowercased, with tags and punctuation dropped. */
@@ -301,7 +302,8 @@ export async function writeMusicScore(
    * lyrics sung as one flat stream. Falling through to the deployment's own
    * text model costs one wait and saves the song.
    */
-  const score = await firstTextReply(ctx, chosen, musicScoreInstruction(line, lyrics, seconds),
+  const rules = await modelRulesSection('minimax-music-3')
+  const score = await firstTextReply(ctx, chosen, musicScoreInstruction(line, lyrics, seconds, rules),
     written => parseMusicScore(written, lyrics), 'the song\'s caption')
   return score === undefined ? undefined : { ...score, caption: withSinger(score.caption, singer) }
 }

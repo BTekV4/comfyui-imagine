@@ -36,6 +36,7 @@ import { verifyEdit, type EditVerdict } from './edit-verify.ts'
 import { specFor, type EditSpec, PRESERVE_ITEMS } from './edit-spec.ts'
 import { attemptRefusal, editReport, localizedDefect, signatureOf, verdictFailed, type EditAttempt } from './edit-attempts.ts'
 import { editStateNotes, recallEditState, rememberEditState } from './edit-state.ts'
+import { activeEditLessons, recordEditLessons } from './model-lessons.ts'
 import { reportGaps, withGaps } from './report-guard.ts'
 import type { LoraCard } from './lora-catalog.ts'
 import { replyNeedsRewrite, rewriteAsk } from './reply-language.ts'
@@ -45,6 +46,7 @@ import {
   agentToolSchemas, confirmationFor, isRetryLine, numbersInLine, runAgentTool, type AgentPendingOffer, type AgentToolDeps,
   type AgentToolOutcome,
   graphNotes,
+  modelRuleNotes,
 } from './agent-tools.ts'
 
 /** What the host hands the loop: the switch, the limits and the declarations. */
@@ -489,6 +491,8 @@ async function runAgentTurn(deps: AgentTurnDeps, route: ModelRoute): Promise<Age
     ...deps.request.voices === undefined ? {} : { voices: deps.request.voices },
     graphs: await graphNotes({ ...deps.inventory === undefined ? {} : { inventory: deps.inventory } }).catch(() => []),
     editNotes: await editStateNotes(known.map(file => file.name)).catch(() => []),
+    modelRules: await modelRuleNotes({ ...deps.inventory === undefined ? {} : { inventory: deps.inventory } }).catch(() => []),
+    lessons: await activeEditLessons().catch(() => []),
     ...surfaceLoras(deps.surface) === undefined ? {} : { loraCatalog: surfaceLoras(deps.surface) as readonly LoraCard[] },
   }) + (() => {
     const note = historyDroppedNote(fitted)
@@ -1184,6 +1188,9 @@ async function checkedForReport(
     ...lastVerdict === undefined ? {} : { lastVerdict },
     failed: failed.filter((entry, index) => failed.findIndex(other => other.signature === entry.signature) === index).slice(-12),
   })
+  // What the check found feeds the lessons the next prompts read; only the
+  // verdict counts, never the model's own account of it.
+  if (verdict !== undefined) await recordEditLessons(verdict)
   return {
     ...result,
     spec,

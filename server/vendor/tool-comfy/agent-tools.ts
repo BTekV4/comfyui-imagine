@@ -59,6 +59,7 @@ import { loadCustomWorkflow } from './custom-workflows.ts'
 import { lyricsWereSaid } from './music-prompt.ts'
 import type { RunnableGraph } from './imagine-chat.ts'
 import { droppedGateWords, planRunTweaks, readGraph, readingLines } from './graph-reading.ts'
+import { familyOfGraph, modelRulesOf } from './model-rules/index.ts'
 
 /** What one tool call produced: the result the model reads, and the runs to wait for. */
 export interface AgentToolOutcome {
@@ -321,6 +322,44 @@ export async function graphNotes(deps: Pick<AgentToolDeps, 'inventory'>): Promis
     if (runnable === undefined) continue
     const lines = readingLines(readGraph(runnable.graph, runnable.promptNodeId))
     notes.push(`- ${target.label}: ${lines.join('; ')}`)
+  }
+  return notes
+}
+
+/** One model's written guide, as the agent instruction shows it. */
+export interface ModelRuleNote {
+  /** The family key, like `krea-2`. */
+  readonly family: string
+  /** The public name of the family. */
+  readonly label: string
+  /** The guide, built-in plus the studio's own notes when filed. */
+  readonly text: string
+}
+
+/**
+ * The written guides of the models this turn can run: the generation graph,
+ * the edit graph and every personal card, one guide per family. The agent
+ * writes prompts for them, so it reads their rules instead of guessing them.
+ * @param deps - the turn's inventory.
+ * @returns one note per family, in the order the graphs were asked.
+ */
+export async function modelRuleNotes(deps: Pick<AgentToolDeps, 'inventory'>): Promise<readonly ModelRuleNote[]> {
+  const targets = [
+    GENERATE_KEY,
+    'edit',
+    ...(deps.inventory?.cards ?? []).map(card => card.id),
+  ]
+  const seen = new Set<string>()
+  const notes: ModelRuleNote[] = []
+  for (const which of targets) {
+    const runnable = await graphFor(deps, which)
+    if (runnable === undefined) continue
+    const family = familyOfGraph(runnable.graph)
+    if (family === undefined || seen.has(family)) continue
+    const rules = await modelRulesOf(family)
+    if (rules === undefined) continue
+    seen.add(family)
+    notes.push({ family, label: rules.label, text: rules.text })
   }
   return notes
 }

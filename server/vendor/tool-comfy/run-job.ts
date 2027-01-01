@@ -1026,11 +1026,11 @@ async function writeRecreatePrompt(pass: PromptPass): Promise<void> {
 
 /** An edit's instruction, grounded on the photo it edits. */
 async function writeRemixPrompt(pass: PromptPass): Promise<void> {
-  const { ctx, state } = pass
+  const { ctx, state, workflow } = pass
   const job = state.job
   const sourcePath = visionSourceOf(pass)
   if (sourcePath === undefined) return
-  const written = await writeEditPrompt(ctx, sourcePath, job.prompt, job.model)
+  const written = await writeEditPrompt(ctx, sourcePath, job.prompt, job.model, { graph: workflow.graph })
   /*
    * A local edit is worded again here, whether or not the vision pass wrote
    * anything: the change only, then the fixed sentence that asks for the rest

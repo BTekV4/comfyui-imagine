@@ -16,8 +16,11 @@ import type { ImagineHost } from '../../src/host.ts'
 import { eyesOf } from './eyes.ts'
 import { lookWith, secondVisionRoute } from './imagine-models.ts'
 import type { ModelRoute } from '../../../shared/imagine-types.ts'
+import type { ComfyGraph } from '../comfyui/index.ts'
 import { isLocalEdit, LOCAL_EDIT_KEEP } from '../../../shared/imagine-edit.ts'
 import { stripFences } from './model-json.ts'
+import { familyOfGraph, modelRulesSection } from './model-rules/index.ts'
+import { activeEditLessons } from './model-lessons.ts'
 
 // No fixed wait on the vision pass: see video-prompt.ts for why a bare line
 // is worse than a slow one.
@@ -40,7 +43,7 @@ const MAX_PROMPT_LENGTH = 1200
  * @param intent - the composer text the user typed, or the style preset.
  * @returns the instruction sent alongside the source image.
  */
-function editPromptInstruction(intent: string): string {
+function editPromptInstruction(intent: string, extra = ''): string {
   /*
    * A local edit is worded differently on purpose. The graph redraws the
    * whole photo, so a prompt that also describes the clothing, the body and
@@ -61,7 +64,7 @@ Rules:
 - Say explicitly what changes and on which element of the image.
 - Name concretely what has to stay (the subject, pose, light, and the background elements by what they are: "the paved road, the green trees, the metal fence"). Never write only "keep the same background": the editing model turns an unnamed background into a white cutout.
 - Carry the proper names and the quoted words of the request over unchanged: they switch the identity models on and would vanish if you rewrote them.
-- Do not add changes the user did not ask for.`
+- Do not add changes the user did not ask for.${extra}`
 }
 
 /**
@@ -143,6 +146,8 @@ type EditPromptRead = { readonly prompt: string } | { readonly refused: string }
  * @param imagePath - absolute path of the image being edited.
  * @param intent - the composer text the user typed, or the style preset.
  * @param chosen - the model the chip showed when the job started.
+ * @param options - `graph`, the workflow's graph: its family decides which
+ *   written rules the prompt is written by.
  * @returns the written prompt, or undefined to keep the raw one.
  */
 export async function writeEditPrompt(
@@ -150,6 +155,7 @@ export async function writeEditPrompt(
   imagePath: string,
   intent: string,
   chosen?: ModelRoute,
+  options: { readonly graph?: ComfyGraph } = {},
 ): Promise<string | undefined> {
   // The chip's model: the eyes are the ones the user picked.
   const eyes = eyesOf(ctx, chosen)
@@ -168,9 +174,23 @@ export async function writeEditPrompt(
   // `secondVisionRoute` is, by construction, a route other than the first.
   const second = secondVisionRoute(chosen)
   const routes = second === undefined ? [eyes.route] : [eyes.route, second]
+  /*
+   * A local edit keeps its own short instruction: naming what must stay is
+   * what redraws the whole photo there. Everything else reads the written
+   * guide of its family (the Qwen-Image edit) and the lessons the checks of
+   * earlier edits left, so a recurring fault is known before the run.
+   */
+  const local = isLocalEdit(intent)
+  const family = options.graph === undefined ? undefined : familyOfGraph(options.graph)
+  const rules = local ? '' : await modelRulesSection(family === 'qwen-image' ? family : undefined)
+  const lessons = local ? [] : await activeEditLessons().catch(() => [])
+  const lessonBlock = lessons.length === 0
+    ? ''
+    : `\n\nLESSONS FROM EARLIER CHECKS (recurring faults this studio's own checks found; avoid them):\n${lessons.map(line => `- ${line}`).join('\n')}`
+  const instruction = editPromptInstruction(intent, `${rules}${lessonBlock}`)
   for (const route of routes) {
     const key = `${route.provider}/${route.model}`
-    const result = await lookWith(eyes.vision, imagePath, editPromptInstruction(intent), route)
+    const result = await lookWith(eyes.vision, imagePath, instruction, route)
     if (result === undefined) {
       console.warn(`[imagine] edit prompt: ${key} did not answer`)
       continue
