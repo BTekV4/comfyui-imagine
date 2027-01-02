@@ -32,7 +32,7 @@ const OLD_FAILED_KEYS: Partial<Record<ImagineAction, string>> = {
   redo: 'imagine.failedVideo', resume: 'imagine.failedVideo', extend: 'imagine.failedExtend', generate: 'imagine.failedGenerate',
   remix: 'imagine.failedRemix', upscale: 'imagine.failedUpscale', bg: 'imagine.failedBg', voice: 'imagine.failedVoice',
   objectSwap: 'imagine.failedObjectSwap', swapPerson: 'imagine.failedSwapPerson', relight: 'imagine.failedRelight',
-  speak: 'imagine.failedSpeak', model3d: 'imagine.failedModel3d',
+  speak: 'imagine.failedSpeak', model3d: 'imagine.failedModel3d', coverSong: 'imagine.failedCoverSong',
 }
 const OLD_DONE_KEYS: Partial<Record<ImagineAction, readonly [string, string]>> = {
   video: ['imagine.doneVideoOne', 'imagine.doneVideo'],
@@ -51,6 +51,7 @@ const OLD_DONE_KEYS: Partial<Record<ImagineAction, readonly [string, string]>> =
   extend: ['imagine.doneExtendOne', 'imagine.doneVideo'],
   speak: ['imagine.doneSpeakOne', 'imagine.doneSpeak'],
   model3d: ['imagine.doneModel3dOne', 'imagine.doneModel3d'],
+  coverSong: ['imagine.doneCoverSongOne', 'imagine.doneCoverSong'],
 }
 
 for (const action of IMAGINE_ACTIONS) {
@@ -67,9 +68,9 @@ for (const action of IMAGINE_ACTIONS) {
     assert.equal(traits.reference === 'named', action === 'remix', 'named reference')
     assert.equal(traits.titleFrom === 'input',
       action === 'bg' || action === 'upscale' || action === 'recreate' || action === 'regenerate'
-      || action === 'objectSwap' || action === 'swapPerson' || action === 'relight' || action === 'model3d', 'title from input')
+      || action === 'objectSwap' || action === 'swapPerson' || action === 'relight' || action === 'model3d' || action === 'coverSong', 'title from input')
     assert.equal(traits.titleFrom === 'lyrics', action === 'music', 'title from lyrics')
-    assert.equal(traits.keepsStaging === true, action === 'generate' || action === 'music', 'keeps staging')
+    assert.equal(traits.keepsStaging === true, action === 'generate' || action === 'music' || action === 'coverSong', 'keeps staging')
     assert.equal(traits.failedKey, OLD_FAILED_KEYS[action], 'failed key')
     assert.deepEqual(traits.doneKeys, OLD_DONE_KEYS[action], 'done keys')
   })
@@ -79,13 +80,13 @@ for (const action of IMAGINE_ACTIONS) {
 const OLD_SERVER_KINDS: Partial<Record<ImagineAction, readonly string[]>> = {
   remix: ['image'], video: ['image'], loop: ['image'], bg: ['image'], upscale: ['image', 'video'],
   voice: ['audio', 'video'], recreate: ['video'], scanFrame: ['video'], regenerate: ['video'],
-  objectSwap: ['video'], swapPerson: ['video'], relight: ['image'], compose: ['image'], model3d: ['image'],
+  objectSwap: ['video'], swapPerson: ['video'], relight: ['image'], compose: ['image'], model3d: ['image'], coverSong: ['audio', 'video'],
 }
 const OLD_UNPROMPTED: Partial<Record<ImagineAction, string>> = { upscale: 'upscale', bg: 'bg', voice: 'voice', swapPerson: 'character swap', model3d: '3D model' }
 const OLD_RUN_OUTPUT: Partial<Record<ImagineAction, 'image' | 'video' | 'audio' | 'mesh'>> = {
   generate: 'image', video: 'video', loop: 'video', extend: 'video', bg: 'image', voice: 'audio', music: 'audio', speak: 'audio',
   scanFrame: 'image', recreate: 'video', regenerate: 'video', objectSwap: 'video', swapPerson: 'video',
-  relight: 'image', compose: 'image', model3d: 'mesh',
+  relight: 'image', compose: 'image', model3d: 'mesh', coverSong: 'audio',
 }
 
 for (const action of IMAGINE_ACTIONS) {

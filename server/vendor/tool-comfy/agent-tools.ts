@@ -1595,7 +1595,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       type: 'function',
       function: {
         name: 'run_action',
-        description: 'Run any other studio action with the studio\'s own fields, for parity with the composer: objectSwap (objectMode change, remove, background or add; a photo in `reference` replaces the object), swapPerson (a video and the photo of the new person), recreate (a video shot again; `extras.keepAudio`), relight (a photo and a `light` id), compose (a person and a reference photo), model3d (a photo of an object made into a textured 3D model, a .glb; `extras.views` takes photos of its other sides as { left, back, right }, `extras.quality` high for the detailed one, which takes minutes), bg, redo, resume, scanFrame, regenerate, custom. Use the dedicated tool when one exists. `extras` carries the action\'s own fields exactly as the studio sends them.',
+        description: 'Run any other studio action with the studio\'s own fields, for parity with the composer: objectSwap (objectMode change, remove, background or add; a photo in `reference` replaces the object), swapPerson (a video and the photo of the new person), recreate (a video shot again; `extras.keepAudio`), relight (a photo and a `light` id), compose (a person and a reference photo), model3d (a photo of an object made into a textured 3D model, a .glb; `extras.views` takes photos of its other sides as { left, back, right }, `extras.quality` high for the detailed one, which takes minutes), coverSong (an audio track or a clip in `source`, the new style in `prompt`, the words to sing in `extras.lyrics` as the user wrote them; without words the cover is instrumental), bg, redo, resume, scanFrame, regenerate, custom. Use the dedicated tool when one exists. `extras` carries the action\'s own fields exactly as the studio sends them.',
         parameters: {
           type: 'object',
           properties: {
@@ -1659,9 +1659,14 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           if (typeof item === 'string') return refused(item)
         }
       }
-      // Words the model made up are the studio's to write, as in make_music.
-      const invented = action === 'music' && typeof extras['lyrics'] === 'string' && extras['lyrics'].trim().length > 0
+      const unsaid = typeof extras['lyrics'] === 'string' && extras['lyrics'].trim().length > 0
         && !lyricsWereSaid(extras['lyrics'], deps.said ?? deps.asked)
+      // A cover sings words the user gave, never ones recalled from the original.
+      if (action === 'coverSong' && unsaid) {
+        return refused('these lyrics are not in the conversation: ask the user to paste the words to sing, or leave lyrics out for an instrumental cover')
+      }
+      // Words the model made up are the studio's to write, as in make_music.
+      const invented = action === 'music' && unsaid
       const { lyrics: _invented, ...withoutLyrics } = extras
       const body: JobBody = {
         action: action as ImagineAction,
@@ -1849,6 +1854,11 @@ export function confirmationFor(
         ...source === undefined ? {} : { source },
       }
     }
+    if (action === 'coverSong') {
+      // Without its song the tool refuses: nothing to ask about.
+      if (source === undefined) return undefined
+      return { kind: 'run', tool: name, action, summary: message('agent.confirmCover', { song: source }), source }
+    }
     if (action === 'music') {
       return {
         kind: 'run', tool: name, action,
@@ -1976,7 +1986,7 @@ export function numbersInLine(asked: string): { seconds?: number; count?: number
 const NEEDS_SOURCE = new Set([
   'remix', 'video', 'loop', 'extend', 'upscale', 'bg', 'voice', 'redo', 'resume', 'scanFrame',
   'recreate', 'regenerate', 'relight', 'compose', 'objectSwap', 'swapPerson',
-  'model3d',
+  'model3d', 'coverSong',
 ])
 
 /**

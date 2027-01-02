@@ -199,6 +199,12 @@ export function extrasFor(action: ImagineAction, choices: RunChoices): JobExtras
         // string would ask for an instrumental.
         ...lyrics.trim().length === 0 ? {} : { lyrics: lyrics.trim() },
       }
+    // The song decides the length; no words is an instrumental cover.
+    case 'coverSong':
+      return {
+        ...over?.seconds === undefined ? {} : { seconds: over.seconds },
+        ...lyrics.trim().length === 0 ? {} : { lyrics: lyrics.trim() },
+      }
     // A voice change carries no size, no length and no prompt: the track
     // it is given decides all three.
     case 'voice':

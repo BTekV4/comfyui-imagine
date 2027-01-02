@@ -697,6 +697,23 @@ test('lyrics the model made up are left to the studio, and the user\'s are kept'
   assert.equal((started[0] as { lyrics?: string }).lyrics, mine)
 })
 
+test('a cover asks first, sings only the words the user gave, and needs its song', async () => {
+  await writeFile(join(mediaDir, 'track.mp3'), Buffer.alloc(8))
+  const mine = 'uno due tre quattro cinque sei sette otto'
+  const call = (extras: object, source: string | undefined = 'track.mp3') =>
+    toolCall('run_action', { action: 'coverSong', prompt: 'slow jazz', ...source === undefined ? {} : { source }, extras })
+  const sung = turn([call({ lyrics: mine }), text('ok')], { text: `fai una cover jazz e canta: ${mine}`, outputDir: mediaDir })
+  const first = await readAgentChat(sung.deps)
+  assert.equal(first.pending?.action, 'coverSong')
+  assert.equal(sung.started.length, 0)
+  await readAgentChat({ ...sung.deps, request: { ...sung.deps.request, confirmation: { token: first.pending?.token ?? '', accept: true } } })
+  assert.deepEqual([sung.started[0]?.action, sung.started[0]?.source, (sung.started[0] as { lyrics?: string }).lyrics], ['coverSong', 'track.mp3', mine])
+  const recalled = turn([call({ lyrics: mine }), text('ok')], { text: 'fai una cover jazz', outputDir: mediaDir })
+  const asked = await readAgentChat(recalled.deps)
+  await readAgentChat({ ...recalled.deps, request: { ...recalled.deps.request, confirmation: { token: asked.pending?.token ?? '', accept: true } } })
+  assert.equal(recalled.started.length, 0, 'words nobody gave are refused')
+})
+
 test('a line that asks only for a track is refused by make_story, and pointed at make_music', async () => {
   const { deps, started, model } = turn([
     toolCall('make_story', { prompt: 'musica rilassante', seconds: 30 }),

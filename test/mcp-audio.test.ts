@@ -39,8 +39,8 @@ function tool(name: string): { description?: string; inputSchema?: { properties?
   return found
 }
 
-test('the four audio tools are registered', () => {
-  for (const name of ['imagine_generate_music', 'imagine_speak', 'imagine_change_voice', 'imagine_add_audio']) {
+test('the audio tools are registered', () => {
+  for (const name of ['imagine_generate_music', 'imagine_cover_song', 'imagine_speak', 'imagine_change_voice', 'imagine_add_audio']) {
     const found = tool(name)
     assert.ok((found.description ?? '').length > 40, `${name} has no description`)
   }
@@ -50,6 +50,12 @@ test('music takes the style, the words and an optional length', () => {
   const input = tool('imagine_generate_music').inputSchema
   assert.deepEqual(Object.keys(input?.properties ?? {}).sort(), ['lyrics', 'project', 'prompt', 'seconds'])
   assert.deepEqual(input?.required, ['prompt'])
+})
+
+test('a cover takes the song and the new style, and optionally the words and a length', () => {
+  const input = tool('imagine_cover_song').inputSchema
+  assert.deepEqual(Object.keys(input?.properties ?? {}).sort(), ['lyrics', 'project', 'seconds', 'source', 'style'])
+  assert.deepEqual(input?.required, ['source', 'style'])
 })
 
 test('speak reads a text, and the text is required', () => {

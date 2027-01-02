@@ -31,7 +31,7 @@ import { closestLabel, gapOf, ratioOf, VISIBLE_RATIO_GAP } from './media-aspect.
 import { MAX_SHOT_SECONDS, closeLoop, joinCuts, montageShots, renderedSeconds, silentCopy } from './montage.ts'
 import { isSilent, loudnessOf } from './vocal-silence.ts'
 import { shotFileName, storyLabel, updateStoryShot } from './story-manifest.ts'
-import { writeMusicScore } from './music-prompt.ts'
+import { coverCeiling, coverSeconds, writeCoverScore, writeMusicScore } from './music-prompt.ts'
 import {
   REGENERATE_FADE_SECONDS, REGENERATE_WINDOW_FRAMES, regenerateDraft, regeneratePrompt, regenerateStarts,
 } from './regenerate.ts'
@@ -634,14 +634,14 @@ async function readInputs(
     ? await silentCopy(sourceVideo, job.id)
     : sourceVideo
   /*
-   * A voice change's clip is read for its soundtrack and for nothing else:
+   * A voice change's clip, like a cover's, is read for its soundtrack and for nothing else:
    * the extracted track travels in the audio slot below, and handing the
    * graph the video as well failed the run with "workflow has no LoadVideo
    * node for the input video" — the voice graph has no video loader at all
    * (measured 2026-10-17).
    */
   let inputVideo = upscaleInput === undefined || sourceKind !== 'video'
-    || job.action === 'extend' || job.action === 'voice' || job.action === 'recreate'
+    || job.action === 'extend' || job.action === 'voice' || job.action === 'coverSong' || job.action === 'recreate'
     /*
      * «Regenerate detail» uploads its own draft window by window: the whole
      * file is not needed here, and a long clip would be a wasted upload.
@@ -1083,6 +1083,28 @@ async function writeMusicPrompt({ ctx, state }: PromptPass): Promise<void> {
   }
 }
 
+/**
+ * A cover lasts as long as the song it is made from, unless a length was asked
+ * for, and its caption is written around the line the user gave.
+ */
+async function writeCoverPrompt({ ctx, state, outputDir }: PromptPass): Promise<void> {
+  const job = state.job
+  const song = job.source === undefined ? undefined : await probeMedia(join(outputDir, job.source)).catch(() => undefined)
+  const seconds = coverSeconds(job.seconds, song?.duration)
+  state.musicSeconds = coverCeiling(seconds, (job.lyrics ?? '').trim().length > 0, job.seconds !== undefined)
+  state.job = { ...job, seconds }
+  patchJob(job.id, { seconds })
+  const score = await writeCoverScore(ctx, job.prompt, job.lyrics ?? '', job.model)
+  if (score === undefined) {
+    setJobNotice(job.id, 'caption-plain')
+    return
+  }
+  state.prompt = score.caption
+  state.musicLyrics = score.lyrics
+  state.writtenPrompt = score.caption
+  patchJob(job.id, { writtenPrompt: score.caption })
+}
+
 /** The prompt writer of each action that has one; the rest run on the user's line. */
 const PROMPT_WRITERS: Partial<Record<ImagineAction, (pass: PromptPass) => Promise<void>>> = {
   objectSwap: writeObjectSwapPrompt,
@@ -1092,6 +1114,7 @@ const PROMPT_WRITERS: Partial<Record<ImagineAction, (pass: PromptPass) => Promis
   recreate: writeRecreatePrompt,
   remix: writeRemixPrompt,
   music: writeMusicPrompt,
+  coverSong: writeCoverPrompt,
 }
 
 /**
@@ -1109,7 +1132,7 @@ async function readAudio(
 ): Promise<RunAudio> {
   const job = state.job
   /*
-   * A voice change reads its own source: the track to convert, uploaded the
+   * A voice change and a cover read their own source: the track, uploaded the
    * way a source image is. Separate from `sings`, which is a track a clip
    * has to sing while it is generated.
    *
@@ -1117,7 +1140,7 @@ async function readAudio(
    * at run time, so the minutes it spends queued do not make a copy of a
    * file that may be deleted before its turn comes.
    */
-  if (job.action === 'voice' && job.source !== undefined && workflow.audioNodeId !== undefined) {
+  if ((job.action === 'voice' || job.action === 'coverSong') && job.source !== undefined && workflow.audioNodeId !== undefined) {
     const safe = safeBasename(job.source)
     if (safe !== undefined) {
       const track = sourceKind === 'video' ? await audioTrackOf(join(outputDir, safe)) : join(outputDir, safe)
@@ -1426,7 +1449,9 @@ function rendererFor(setup: RenderSetup): Render {
         // still renders the length it was planned at.
         ...seconds === undefined ? {} : { seconds },
         ...job.megapixels === undefined ? {} : { megapixels: job.megapixels },
-        ...job.action === 'music' ? { lyrics: state.musicLyrics ?? job.lyrics ?? '', seconds: state.musicSeconds } : {},
+        ...job.action === 'music' || job.action === 'coverSong'
+          ? { lyrics: state.musicLyrics ?? job.lyrics ?? '', seconds: state.musicSeconds }
+          : {},
         ...job.action === 'voice'
           ? {
             ...job.voice === undefined ? {} : { voice: job.voice },

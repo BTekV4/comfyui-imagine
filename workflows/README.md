@@ -136,6 +136,7 @@ before their `ModelAttentionBackend` (Comfy Kitchen).
 | File | Config key(s) | What it does |
 |---|---|---|
 | `audio_minimax_music_3.json` | `generateMusic` (default) | Text to music (MiniMax Music 3), with lyrics and length. |
+| `audio_cover_ace_yue2_API.json` | `coverSong` (default) | Cover of a song: SheetSage2 reads the melody, ACE Music v1 Flash arranges it, YuE2 performs it. Core nodes only, ComfyUI 0.50 or newer. |
 | `audio_tts_piper_API.json` | `speakText` (default) | Text to speech: the `ImagineTextToSpeech` node of the comfyui-imagine pack (Piper, CPU; Italian and English voices downloaded once) saved as MP3. |
 | `audio_voice_rvc_parlato_API.json` | `changeVoice` (default) | Voice changer: RVC over a spoken or sung track. List the RVC models you have in `voices`. |
 | `audio_vocals_API.json` | `extractVocals` (default) | Isolates a track's vocal (an internal step of the singing clip). |

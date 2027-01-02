@@ -346,6 +346,12 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
           <CoverMedia className={css.cover} cover={props.cover} motion={props.motion} direct={props.coverKind} />
           <h2 className={css.title}>{titleText}</h2>
           <p className={css.summary}>{summaryText}</p>
+          {spec.credits !== undefined && (
+            <p className={css.credits}>
+              {translate('imagine.madeWith')}
+              {spec.credits.map(({ name, href }) => <a key={href} href={href} target="_blank" rel="noreferrer">{name}</a>)}
+            </p>
+          )}
           <div className={css.about}>
             {canTexts.length > 0 && (
               <>
@@ -503,7 +509,7 @@ export function WorkflowPanel(given: WorkflowPanelProps) {
                 id="wf-lyrics"
                 className={css.prompt}
                 rows={6}
-                placeholder={translate('imagine.songLyricsPlaceholder')}
+                placeholder={translate(spec.lyricsPlaceholderKey ?? 'imagine.songLyricsPlaceholder')}
                 value={props.lyrics}
                 onChange={(event) => { props.onLyrics(event.target.value) }}
               />

@@ -100,6 +100,10 @@ export interface WorkflowSpec {
   readonly videoCanvas?: boolean
   /** The swaps' own ladder, up to 1080p (Openjutsu's plan). */
   readonly swapCanvas?: boolean
+  /** The models whose licence asks to be named, with a link, where the music is made. */
+  readonly credits?: readonly { readonly name: string; readonly href: string }[]
+  /** The label of the lyrics box, when it is not a new song's. */
+  readonly lyricsPlaceholderKey?: ComfyLocaleKey
   /** Text on the run button, as a locale key. */
   readonly actionKey: ComfyLocaleKey
   /** The button text already written (uploaded cards): it wins over the key. */
@@ -380,6 +384,24 @@ const SPECS = {
     },
     options: ['lyrics'],
     actionKey: 'imagine.specAct.music',
+  },
+  coverSong: {
+    id: 'coverSong',
+    titleKey: 'imagine.coverSong',
+    summaryKey: 'imagine.actionCoverSongHint',
+    canKeys: ['imagine.spec.coverSong.can1', 'imagine.spec.coverSong.can2', 'imagine.spec.coverSong.can3'],
+    notesKeys: ['imagine.spec.coverSong.notes1', 'imagine.spec.coverSong.notes2'],
+    slots: [{ key: 'track', labelKey: 'imagine.slot.coverSong.track', hintKey: 'imagine.slot.coverSong.trackHint', kinds: ['audio', 'video'], required: true }],
+    prompt: {
+      labelKey: 'imagine.slot.coverSong.style',
+      placeholderKey: 'imagine.slot.coverSong.stylePlaceholder',
+      required: true,
+      exampleKeys: ['imagine.specEx.coverSong.1', 'imagine.specEx.coverSong.2', 'imagine.specEx.coverSong.3'],
+    },
+    options: ['lyrics'],
+    lyricsPlaceholderKey: 'imagine.slot.coverSong.lyricsPlaceholder',
+    credits: [{ name: 'ACE Music', href: 'https://acemusic.ai' }, { name: 'YuE2', href: 'https://huggingface.co/m-a-p/YuE2-3B' }],
+    actionKey: 'imagine.specAct.coverSong',
   },
   voice: {
     id: 'voice',

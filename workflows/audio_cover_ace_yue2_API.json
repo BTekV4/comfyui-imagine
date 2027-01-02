@@ -1,0 +1,29 @@
+{
+  "1": { "inputs": { "audio": "song.mp3" }, "class_type": "LoadAudio", "_meta": { "title": "Load Song" } },
+  "2": { "inputs": { "audio_encoder_name": "sheetsage2_bf16.safetensors" }, "class_type": "AudioEncoderLoader", "_meta": { "title": "Load SheetSage2" } },
+  "3": { "inputs": { "mode": "melody", "audio_encoder": ["2", 0], "audio": ["1", 0] }, "class_type": "SheetSage2AudioToABC", "_meta": { "title": "Melody to Score" } },
+  "4": { "inputs": { "ckpt_name": "ace_music_v1_flash_int8_convrot.safetensors" }, "class_type": "CheckpointLoaderSimple", "_meta": { "title": "Load ACE Music v1 Flash" } },
+  "5": { "inputs": { "value": "" }, "class_type": "PrimitiveStringMultiline", "_meta": { "title": "Caption" } },
+  "6": { "inputs": { "value": "" }, "class_type": "PrimitiveStringMultiline", "_meta": { "title": "Lyrics" } },
+  "7": { "inputs": { "seed": 42 }, "class_type": "SeedNode", "_meta": { "title": "Seed" } },
+  "8": {
+    "inputs": {
+      "caption": ["5", 0], "lyrics": ["6", 0], "duration": 120, "seed": ["7", 0], "use_abc": false,
+      "plan_mode": "generate", "loop_depth": 2, "clip": ["4", 1], "abc": ["3", 0]
+    },
+    "class_type": "TextEncodeAceMusicFlash", "_meta": { "title": "ACE Music Flash Generate Music" }
+  },
+  "9": { "inputs": { "ckpt_name": "yue2_3b_int8_convrot.safetensors" }, "class_type": "CheckpointLoaderSimple", "_meta": { "title": "Load YuE2" } },
+  "10": { "inputs": { "style": ["5", 0], "lyrics": ["6", 0], "clip": ["9", 1], "conditioning": ["8", 0] }, "class_type": "YuE2EncodeAceMusicFlashAudioCodes", "_meta": { "title": "YuE2 Encode ACE Music Codes" } },
+  "11": { "inputs": { "seconds": ["10", 1], "batch_size": 1 }, "class_type": "EmptyYuE2LatentAudio", "_meta": { "title": "Empty YuE2 Latent Audio" } },
+  "12": { "inputs": { "conditioning": ["10", 0] }, "class_type": "ConditioningZeroOut", "_meta": { "title": "Conditioning Zero Out" } },
+  "13": {
+    "inputs": {
+      "seed": ["7", 0], "steps": 32, "cfg": 1, "sampler_name": "dpm_2", "scheduler": "sgm_uniform", "denoise": 1,
+      "model": ["9", 0], "positive": ["10", 0], "negative": ["12", 0], "latent_image": ["11", 0]
+    },
+    "class_type": "KSampler", "_meta": { "title": "KSampler" }
+  },
+  "14": { "inputs": { "samples": ["13", 0], "vae": ["9", 2] }, "class_type": "VAEDecodeAudio", "_meta": { "title": "VAE Decode Audio" } },
+  "15": { "inputs": { "filename_prefix": "audio/cover", "quality": "V0", "audio": ["14", 0] }, "class_type": "SaveAudioMP3", "_meta": { "title": "Save Cover" } }
+}

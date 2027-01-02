@@ -54,7 +54,7 @@ export type GalleryTool =
   | 'remove_background' | 'generate_music' | 'generate_lookbook'
   | 'animated_background' | 'extend_video' | 'change_voice' | 'speak_text' | 'videoclip'
   | 'recreate_video' | 'regenerate_detail' | 'object_swap' | 'swap_person' | 'relight' | 'add_audio'
-  | 'create_model'
+  | 'create_model' | 'cover_song'
 
 /** One produced media file the Imagine page can render (GET /comfy-media). */
 export interface GalleryItem {
@@ -85,7 +85,7 @@ export type ImagineSettingOp =
 export const IMAGINE_ACTIONS = [
   'generate', 'remix', 'video', 'loop', 'extend', 'upscale', 'bg', 'music', 'story', 'voice',
   'speak', 'redo', 'resume', 'scanFrame', 'recreate',
-  'regenerate', 'compose', 'objectSwap', 'swapPerson', 'relight', 'model3d', 'custom',
+  'regenerate', 'compose', 'objectSwap', 'swapPerson', 'relight', 'model3d', 'coverSong', 'custom',
 ] as const
 
 /** One Imagine studio action. */

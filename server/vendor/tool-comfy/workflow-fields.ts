@@ -316,6 +316,14 @@ export const WORKFLOW_ROWS = [
     fields: { lyrics: PIN, duration: PIN },
   },
   /**
+   * «Cover a song»: the melody of a track written down as a score, a new
+   * arrangement composed around it and sung again. Without lyrics it is played.
+   */
+  {
+    config: 'coverSong', run: 'coverSong', key: 'cover-song', label: 'song cover',
+    fields: { lyrics: PIN, duration: PIN },
+  },
+  /**
    * The voice changer behind the "voice" action: vocals out, RVC over them,
    * backing back in, all as nodes on the ComfyUI host. RVC on a whole mix
    * destroys the music, so the separation lives in the graph.

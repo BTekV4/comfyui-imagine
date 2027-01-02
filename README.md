@@ -30,7 +30,7 @@
 
 A chat that turns a sentence into the right graph, a queue that runs it, a
 canvas and a gallery, and a set of ready-made recipes — image to video, character
-and object swap, relighting, animated loops, 3D models, music, voice, upscaling.
+and object swap, relighting, animated loops, 3D models, music, song covers, voice, upscaling.
 
 It is a single Node process plus a React interface. It talks to ComfyUI over its
 HTTP API and to any OpenAI-compatible chat-completions endpoint for the text and
@@ -178,6 +178,7 @@ point at another graph — see [The workflows](#the-workflows).
 | Upscale photo / video | **RelayVSR** (long videos: **SeedVR2**) | `relayvsr_x4_int8_convrot` + `relayvsr_flash_vae_x4_fp32` (photo, 4×), `relayvsr_x2_lightx2v_int8_convrot` + `relayvsr_flash_vae_x2_fp32` (short video, 2×), ComfyUI's native RelayVSR nodes ([Comfy-Org/RelayVSR](https://huggingface.co/Comfy-Org/RelayVSR)); long videos keep `seedvr2_3b_int8_convrot` + `ema_vae_fp16` ([Comfy-Org/SeedVR2](https://huggingface.co/Comfy-Org/SeedVR2)) |
 | Photo to 3D model (one photo, or up to four sides) | **Pixal3D** on the **TRELLIS.2** decoders | `pixal3d_int8_convrot` (one photo) or `pixal3d_multiview_int8_convrot` (several sides), `dino_v3_L_naf_fp32`, `trellis_2_shape_vae_bf16`, `trellis_2_texture_vae_bf16` ([Comfy-Org/Pixal3D](https://huggingface.co/Comfy-Org/Pixal3D)), `moge_2_vitl_normal_fp16` ([Comfy-Org/MoGe](https://huggingface.co/Comfy-Org/MoGe)) and `birefnet`, all with ComfyUI's own nodes |
 | Remove background | **BiRefNet** | `birefnet` |
+| Cover of a song | **ACE Music v1 Flash** + **YuE2** | `ace_music_v1_flash_int8_convrot`, `yue2_3b_int8_convrot`, `sheetsage2_bf16`; see [the licences](#cover-models) |
 | Music | **MiniMax Music 3** | `minimax_music3_dit_fp16`, its text encoder and `minimax_music3_dav` |
 | Change voice / extract vocals | **RVC** / **MelBand RoFormer** | your `voice-model.pth`; `MelBandRoformer_fp16` |
 | Remove object (photo) | **LaMa** in IOPaint | through the IOPaint plugin, outside ComfyUI |
@@ -244,6 +245,17 @@ with many dependencies, and Change voice runs your own RVC voice model.
 (Ollama, vLLM, LM Studio, llama.cpp, a hosted API): the model writes the
 prompts, reads photos and frames, and names projects. One with image input is
 recommended — Segments, Recreate and the photo descriptions need it.
+
+### Cover models
+
+"Cover a song" uses weights with licences of their own, neither of them MIT.
+[ACE Music](https://acemusic.ai) v1 Flash is under the
+[ACE Music v1 Flash Community License](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE),
+which asks for that link wherever its music is made (the panel shows it) and
+forbids imitating a real singer without their consent.
+[YuE2](https://huggingface.co/m-a-p/YuE2-3B) and SheetSage2 are
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): no commercial
+use. The rights to the song you cover are its owners'.
 
 ## Requirements
 

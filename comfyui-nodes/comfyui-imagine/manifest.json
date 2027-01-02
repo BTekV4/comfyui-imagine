@@ -793,6 +793,24 @@
       "size": 690592992,
       "sha256": "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6"
     },
+    "ace_music_v1_flash_int8_convrot.safetensors": {
+      "folder": "checkpoints",
+      "url": "https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/resolve/main/checkpoints/ace_music_v1_flash_int8_convrot.safetensors",
+      "size": 6916029163,
+      "sha256": "488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f"
+    },
+    "yue2_3b_int8_convrot.safetensors": {
+      "folder": "checkpoints",
+      "url": "https://huggingface.co/Comfy-Org/YuE2/resolve/main/checkpoints/yue2_3b_int8_convrot.safetensors",
+      "size": 3960938800,
+      "sha256": "96fe199377309001ed8cd26a944baeee8cc31a20ba7c36d1d3c0a7e1f4149db6"
+    },
+    "sheetsage2_bf16.safetensors": {
+      "folder": "audio_encoders",
+      "url": "https://huggingface.co/Comfy-Org/YuE2/resolve/main/audio_encoders/sheetsage2_bf16.safetensors",
+      "size": 1386868122,
+      "sha256": "5fd960ce3df281e3f3a889d174584d88f96247711480cf96377b12d7e8b6adc5"
+    },
     "minimax_music3_dit_fp16.safetensors": {
       "folder": "diffusion_models",
       "url": "https://huggingface.co/Comfy-Org/MiniMax-Music-3/resolve/main/diffusion_models/minimax_music3_dit_fp16.safetensors",

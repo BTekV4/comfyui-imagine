@@ -27,6 +27,13 @@ versions follow [semantic versioning](https://semver.org/).
   (`verifyEdit`) are counted by kind. A fault seen twice becomes a lesson the
   agent and the edit prompt writer read; three clean checks retire it. Only
   the verdict counts, never the model's own words (model-lessons.ts).
+- **Cover a song.** A new card under Audio keeps the melody of a track and
+  performs it again in another style: SheetSage2 writes the melody down,
+  [ACE Music](https://acemusic.ai) v1 Flash arranges it and YuE2 performs it.
+  It starts from an audio file or a clip, lasts as long as the song, and sings
+  the words pasted in, or plays them when there are none. Also from the chat
+  and over MCP (`imagine_cover_song`). It needs ComfyUI 0.50 and the
+  `coverSong` entry in `config.yaml`.
 - **Photo to 3D.** A new card in "New generation" turns a photo of an object or
   a character into a textured 3D model (`.glb`), with Pixal3D on ComfyUI's own
   nodes. Photos of its left, back and right are optional and are followed when
@@ -135,6 +142,8 @@ in rows without holes, and fixes the chat, LoRA edits and slow canvas loading.
 
 ### Fixed
 
+- **"Upload audio or video" has its spaces.** The button of a slot that takes two
+  kinds of file read "audioorvideo".
 - **Canvas keeps new files in rows and snaps Arrange from where tiles are.**
   New files and live job placeholders continue the last row in its free cells
   to the right of the last tile (checking each real cell and the grid gap

@@ -66,7 +66,7 @@ export function kindOf(name: string): MediaKind | undefined {
  * The tool prefix encoded in the declared output name
  * (`generate_image-<digest>.png`). Unknown prefixes stay unset.
  */
-function toolOf(name: string): GalleryItem['tool'] | undefined {
+export function toolOf(name: string): GalleryItem['tool'] | undefined {
   return TOOL_PREFIXES.find(([prefix]) => name.startsWith(prefix))?.[1]
 }
 
@@ -83,6 +83,7 @@ const TOOL_PREFIXES: readonly (readonly [string, GalleryTool])[] = [
   ['upscale_video-', 'upscale_video'],
   ['remove_background-', 'remove_background'],
   ['generate_music-', 'generate_music'],
+  ['cover_song-', 'cover_song'],
   // Legacy: nothing writes lookbook files any more, but older ones stay in galleries.
   ['generate_lookbook-', 'generate_lookbook'],
   ['animated_background-', 'animated_background'],

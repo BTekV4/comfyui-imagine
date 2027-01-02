@@ -23,6 +23,8 @@ const MODEL_NAMES: readonly (readonly [RegExp, string | ((text: string) => strin
   [/flux.?2.*klein/i, 'FLUX.2 Klein'],
   [/minimax.?h3/i, 'MiniMax H3'],
   [/minimax.?music.?3/i, 'MiniMax Music 3'],
+  [/ace.?music.?v1.?flash/i, 'ACE Music v1 Flash'],
+  [/yue.?2/i, 'YuE2'],
   [/seedvr2/i, 'SeedVR2'],
   [/relayvsr/i, 'RelayVSR'],
   [/wan.?2(?:\.1)?/i, 'Wan 2.1'],

@@ -240,6 +240,15 @@ export const ACTION_TABLE: Readonly<Record<ImagineAction, ActionFacts>> = {
     untitled: '3D model',
     output: 'mesh',
   },
+  coverSong: {
+    ladder: 'image',
+    titleFrom: 'input',
+    // Another style of the same song is the usual next request.
+    keepsStaging: true,
+    // A clip is a track with pictures on it, as for a voice change.
+    accepts: ['audio', 'video'],
+    output: 'audio',
+  },
   custom: {
     ladder: 'image',
     /*

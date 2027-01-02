@@ -25,7 +25,7 @@ import {
   IMAGINE_ACTIONS, IMAGINE_OBJECT_MODES, IMAGINE_QUALITIES, IMAGINE_SPEEDS, MEDIA_KINDS, type GalleryItem,
 } from '../shared/imagine-types.ts'
 import { IMAGINE_ASPECTS, IMAGE_RESOLUTIONS, type ImagineAspect, type ImagineResolution } from '../shared/imagine-media.ts'
-import { MUSIC_MAX_SECONDS, MUSIC_MIN_SECONDS } from '../server/vendor/tool-comfy/music-prompt.ts'
+import { COVER_MAX_SECONDS, COVER_MIN_SECONDS, MUSIC_MAX_SECONDS, MUSIC_MIN_SECONDS } from '../server/vendor/tool-comfy/music-prompt.ts'
 import {
   SWAP_RESOLUTIONS, VIDEO_RESOLUTIONS, megapixelsFor, sizeFor, videoAspectLabel,
 } from '../shared/imagine-sizing.ts'
@@ -629,6 +629,25 @@ export function buildServer(): McpServer {
   }, async ({ prompt, lyrics, seconds, project }) => guarded(async () => await startJob({
     action: 'music', prompt, ...lyrics === undefined ? {} : { lyrics }, ...seconds === undefined ? {} : { seconds },
   }, project)))
+
+  server.registerTool('imagine_cover_song', {
+    title: 'Cover a song',
+    description: 'Make a cover of a track that already exists (ACE Music v1 Flash, https://acemusic.ai, with YuE2): the melody is kept, `style` says how the new version sounds. `source` may be an audio file OR a video clip, whose soundtrack is used. The words are not read from the song: pass them in `lyrics`, or leave it out for an instrumental version. Not imagine_change_voice (that keeps the recording and changes the timbre) nor imagine_generate_music (that writes a new melody).',
+    inputSchema: {
+      source: fileName('The song to cover, or a clip with it'),
+      style: z.string().min(1).describe('The new version: genre, voice, instruments.'),
+      lyrics: z.string().optional().describe('The words to sing. Omit for an instrumental cover.'),
+      seconds: z.number().int().min(COVER_MIN_SECONDS).max(COVER_MAX_SECONDS).optional().describe(`Length in seconds (${String(COVER_MIN_SECONDS)}-${String(COVER_MAX_SECONDS)}). Omit to keep the song's own.`),
+      project: projectArg,
+    },
+  }, async ({ source, style, lyrics, seconds, project }) => guarded(async () => {
+    await requireFiles([source])
+    return await startJob({
+      action: 'coverSong', prompt: style, source,
+      ...lyrics === undefined ? {} : { lyrics },
+      ...seconds === undefined ? {} : { seconds },
+    }, project)
+  }))
 
   server.registerTool('imagine_speak', {
     title: 'Read a text aloud',

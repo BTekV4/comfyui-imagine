@@ -56,6 +56,18 @@
   color: var(--imagine-ink);
 }
 
+/* The models named where the music is made, as their licences ask: always in view. */
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--imagine-muted);
+}
+
+.credits a { color: var(--imagine-ink); text-decoration: underline; text-underline-offset: 3px; }
+
 .subhead {
   margin: 20px 0 6px;
   font-size: 13px;

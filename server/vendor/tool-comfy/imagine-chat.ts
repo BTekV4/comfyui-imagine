@@ -35,7 +35,7 @@ import {
   aspectNearest, type ImagineResolution,
 } from '../../../shared/imagine-media.ts'
 import { LOOP_SECONDS, clampSeconds, clampStorySeconds } from '../../../shared/imagine-sizing.ts'
-import { MUSIC_MAX_SECONDS, MUSIC_MIN_SECONDS } from './music-prompt.ts'
+import { COVER_MAX_SECONDS, COVER_MIN_SECONDS, MUSIC_MAX_SECONDS, MUSIC_MIN_SECONDS } from './music-prompt.ts'
 import { ACTION_RUNS } from './job-request.ts'
 import { kindOf, probePixels, safeBasename } from './gallery.ts'
 import { finite, textField } from './guards.ts'
@@ -658,6 +658,7 @@ Actions you can queue:
 - redo: redoes ONE single shot of a music video that is already edited and reassembles the whole video. The shots are in the list of videos with their number in the name: "videoclip-abc123-03of10.mp4" is the 3rd of 10. "Redo clip 3", "I don't like the third one", "regenerate 3/10" = action redo with "source" = that file (copy its name from the list). In "prompt" write ONLY what has to change in that shot if the user says it (e.g. "she turns towards the camera"), otherwise leave it empty: without it, the clip is redone with the same beat. Do NOT use story for this: it would redo the whole video. If the user says the lip sync is off, the shots to redo are the ones in the list marked "weak lipsync": one redo for each, without asking which.
 - resume: RESUMES a music video that stopped halfway (failed clips, a restart, memory ran out) without redoing the shots that are ready: it regenerates only the missing ones, discards the ones the song does not reach and reassembles the video. "Continue from where it stopped", "resume the music video", "finish the video", "don't start over" = action resume with "source" = any numbered clip of that music video taken from the list (e.g. the last one, "videoclip-abc123-10of21.mp4"), "prompt" empty. It can ALWAYS be resumed: never say the whole thing has to be redone and do NOT use story for this.
 - voice: changes the voice of a track that is already there (it needs "source": an audio file or a VIDEO CLIP both work — from a clip the studio extracts the track by itself, so "change the voice of this clip" with a video in the chat is this action and NO audio file is asked for; if the user asks to change the voice, queue it and do NOT refuse: whether the clip has an audio track is said by the studio, you do not know; if the user says "this song" or "the track" without naming it, take the most recent audio from the list instead of asking). The music stays: the graph separates the voice, converts it and puts the backing back. On a CLIP the studio returns the CLIP with the new voice — the same starting video with the converted track over it, not an audio file to edit back in: do not tell the user there is anything to reassemble, and do not promise an audio file when they gave you a clip. "voice" is which voice to use, "pitch" the semitones: WRITE IT every time the user mentions a deeper or higher voice or semitones — "male voice"/"deeper" = "pitch": -12, "female voice"/"higher" = "pitch": 12, "twelve semitones down" = "pitch": -12.${voices.length === 0 ? '' : ` Voices available, to be copied exactly: ${voices}.`}
+- coverSong: makes a COVER of a song that is already there: it keeps the MELODY and sings or plays it again in another style. It needs ONE file: "source" is the audio file, or a VIDEO (its soundtrack is used). "prompt" is the new style: genre, voice, instruments. "lyrics" is the sung text, ONLY if the user gives the words: they are not read from the song, and without them the cover is instrumental (say so in "reply"). It is the right action for "fai una cover di questa canzone", "rifalla in versione jazz", "make an acoustic version of this track". It is NOT "voice" (that keeps the recording and changes only the timbre) and NOT "music" (that writes a new melody).
 - speak: reads a text aloud and saves the audio file. No starting file: "prompt" carries the text to read, copied from the user's sentence. It is the right action for "read this text", "voice from text", "turn it into audio", "say it aloud", "I want a voice over". It is NOT "voice" (that changes the voice of an existing track) and it is not "music" (that sings).
   Every file the studio made carries next to its name HOW it was made (action, format…) and, if somebody already looked at it, what can be seen in it. "Redo these photos in 9:16" / "make them horizontal" = the same action of those files, changing ONLY what the user asks. Do NOT ask which photos: you have them below.
 
@@ -950,6 +951,8 @@ function secondsFor(
       return clampSeconds('loop', step, whole)
     case 'music':
       return Math.max(MUSIC_MIN_SECONDS, Math.min(MUSIC_MAX_SECONDS, whole))
+    case 'coverSong':
+      return Math.max(COVER_MIN_SECONDS, Math.min(COVER_MAX_SECONDS, whole))
     default:
       // A recreation, a redo and a resume take their length from the clip.
       return whole

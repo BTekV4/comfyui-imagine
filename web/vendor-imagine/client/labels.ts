@@ -114,5 +114,5 @@ const KIND_KEYS: Readonly<Record<MediaKind, ComfyLocaleKey>> = {
  * @returns e.g. «image or video».
  */
 export function kindsLabel(kinds: readonly MediaKind[]): string {
-  return kinds.map(kind => translate(KIND_KEYS[kind])).join(translate('imagine.kindOr'))
+  return kinds.map(kind => translate(KIND_KEYS[kind])).join(` ${translate('imagine.kindOr')} `)
 }

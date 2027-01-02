@@ -307,3 +307,90 @@ export async function writeMusicScore(
     written => parseMusicScore(written, lyrics), 'the song\'s caption')
   return score === undefined ? undefined : { ...score, caption: withSinger(score.caption, singer) }
 }
+
+/** The shortest and longest cover, in seconds: the graph composes up to ten minutes. */
+export const COVER_MIN_SECONDS = 10
+export const COVER_MAX_SECONDS = 600
+
+/**
+ * How long a cover is: the length asked for, or the song's own.
+ * @param asked - the length the request named.
+ * @param song - the length of the track it is made from, when it could be read.
+ * @returns whole seconds inside what the graph composes.
+ */
+export function coverSeconds(asked: number | undefined, song: number | undefined): number {
+  const wanted = asked ?? (song !== undefined && Number.isFinite(song) && song > 0 ? song : 120)
+  return Math.max(COVER_MIN_SECONDS, Math.min(COVER_MAX_SECONDS, Math.ceil(wanted)))
+}
+
+/**
+ * The ceiling the graph composes a cover under.
+ *
+ * It is a cut, not a target: the model closes the song by itself. A slower
+ * version of a 59-second song, capped at 60, lost its last chorus; capped at
+ * 90 it sang every line and ended at 84 (2027-01-02). So a sung cover gets
+ * room, unless the length was asked for.
+ * @param seconds - how long the cover should be ({@link coverSeconds}).
+ * @param sung - whether it has words.
+ * @param asked - whether the request named the length.
+ * @returns the seconds written in the graph.
+ */
+export function coverCeiling(seconds: number, sung: boolean, asked: boolean): number {
+  return sung && !asked ? Math.min(COVER_MAX_SECONDS, Math.ceil(seconds * 1.5)) : seconds
+}
+
+/**
+ * The instruction that turns one line into a cover's caption and tagged words.
+ *
+ * ACE Music reads one plain description, not MiniMax Music's three sections,
+ * and the melody and its tempo come from the song: a caption that states a
+ * tempo nobody asked for argues with the score.
+ */
+function coverInstruction(line: string, lyrics: string): string {
+  return `Write the two texts the ACE Music model takes to make a COVER of an existing song. The melody is already given to it as a score: you describe only how the new version sounds.
+
+The user asked for: "${line}"
+
+${lyrics.length === 0
+  ? 'There are no words to sing: this is an instrumental version, and "lyrics" stays empty.'
+  : `Words to sing (they are the user's: do NOT change them, do not translate them, do not add any, do not drop any):
+"""
+${lyrics}
+"""`}
+
+Reply ONLY with a JSON object:
+{"caption": "<the description of the new version>", "lyrics": "<the words with their structure tags>"}
+
+How to write "caption" (in English, 60-120 words of plain prose):
+- genre and mood; ${lyrics.length === 0 ? 'say "Instrumental, no vocals" and which instrument plays the melody' : 'the language of the lyrics; who sings (one singer unless the user asked for more: sex, register, timbre, how they deliver the lines), with clear, intelligible diction'};
+- the instruments, what each one does and where it enters; the space and the sound of the recording;
+- keep everything the user asked for, and nothing that contradicts it;
+- do NOT state a tempo, a key or a time signature unless the user named it: they come from the song;
+- no real artist, band or song names: describe the sound instead. No empty words ("beautiful", "epic").
+
+How to write "lyrics"${lyrics.length === 0 ? ' (empty: instrumental version): empty string.' : `:
+- the user's exact same words, in the same order and in their own language, one sung line per row;
+- add ONLY the section tags, each on a line of its own, with an empty line before it: [Intro] [Verse] [Pre-Chorus] [Chorus] [Bridge] [Instrumental] [Outro]; keep the tags the user already wrote;
+- do not invent new lines.`}`
+}
+
+/**
+ * Write a cover's caption and tagged lyrics with the studio's text model.
+ * Never throws, like {@link writeMusicScore}: without a reply the run goes on
+ * with the user's own line and words.
+ * @param ctx - plugin context, carrying `llm` and Imagine's own models.
+ * @param line - how the user wants the new version.
+ * @param lyrics - the words to sing; empty for an instrumental version.
+ * @param chosen - the text model the composer picked, when not the default.
+ * @returns the caption and the words, or undefined when they could not be written.
+ */
+export async function writeCoverScore(
+  ctx: ImagineHost,
+  line: string,
+  lyrics: string,
+  chosen?: ModelRoute,
+): Promise<MusicScore | undefined> {
+  const words = lyrics.trim()
+  return await firstTextReply(ctx, chosen, coverInstruction(line, words),
+    written => parseMusicScore(written, words), 'the cover\'s caption')
+}
