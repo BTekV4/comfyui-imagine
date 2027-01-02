@@ -6,6 +6,12 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.7 — 2027-01-02
+
+This release adds covers of a song and 3D models from photos, writes the words
+of a song asked for without them, starts every run on the quality recipe, and
+tidies the settings, the chat and the workflow panels.
+
 ### Added
 
 - **A question about a past run gets an answer, not a run.** The chat no longer
@@ -80,12 +86,12 @@ versions follow [semantic versioning](https://semver.org/).
   keep one type, 3D included. They replace Photo, People, Product and Graphics.
 
 ### Fixed
+
 - **An anti-nudity sentence is no longer falsified as nudity.** The guard that
   keeps a run from adding what the line did not ask for now ignores a negated
   term in its own clause ("Fully clothed, not nude, no nudity", "non nuda,
   nessuna nudità") and bare feet ("piedi nudi", "bare feet"); the refusal names
   the words it matched, so the reply can report the reason instead of guessing.
-
 - The switches in the settings showed no knob, and a LoRA without a
   description was not marked: two selectors were written with escaped quotes.
 - A long LoRA name pushed its menu out of the card on a phone.
@@ -101,6 +107,8 @@ versions follow [semantic versioning](https://semver.org/).
   length planned for it: a song that closed earlier went on with music that
   followed nothing, and one that needed longer was cut. A sung track now lasts
   as long as the model composed it, with some room past the plan.
+- **"Upload audio or video" has its spaces.** The button of a slot that takes two
+  kinds of file read "audioorvideo".
 
 ## 0.5.6 — 2027-01-01
 
@@ -142,8 +150,6 @@ in rows without holes, and fixes the chat, LoRA edits and slow canvas loading.
 
 ### Fixed
 
-- **"Upload audio or video" has its spaces.** The button of a slot that takes two
-  kinds of file read "audioorvideo".
 - **Canvas keeps new files in rows and snaps Arrange from where tiles are.**
   New files and live job placeholders continue the last row in its free cells
   to the right of the last tile (checking each real cell and the grid gap
