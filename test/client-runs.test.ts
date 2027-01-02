@@ -45,7 +45,7 @@ test('a song sends a length only when the line said one', () => {
 })
 
 test('a panel without its file starts nothing of its own', () => {
-  for (const id of ['bg', 'upscale', 'voice', 'recreate', 'objectSwap', 'swapPerson', 'relight', 'compose', 'video'] as const) {
+  for (const id of ['bg', 'upscale', 'voice', 'coverSong', 'recreate', 'objectSwap', 'swapPerson', 'relight', 'compose', 'video'] as const) {
     assert.equal(panelRunOf(specOf(id), { ...state, sources: [] }), undefined, id)
   }
 })

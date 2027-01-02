@@ -726,6 +726,27 @@ toolComfy:
         nodeId: "37:13"
         field: max_duration
 
+    # Cover of a song (the "coverSong" action): SheetSage2 writes the melody
+    # down, ACE Music v1 Flash arranges it in the new style, YuE2 performs it.
+    # Needs ComfyUI 0.50 or newer. The weights have licences of their own: see
+    # the README.
+    coverSong:
+      path: ./workflows/audio_cover_ace_yue2_API.json
+      description: "When to use it: play or sing an existing song again in another style."
+      outputExt: mp3
+      audioNodeId: "1"
+      audioField: audio
+      promptNodeId: "5"
+      promptField: value
+      seedNodeId: "7"
+      seedField: seed
+      lyrics:
+        nodeId: "6"
+        field: value
+      duration:
+        nodeId: "8"
+        field: duration
+
     # Voice changer (the "voice" action): RVC over the isolated vocal. `voices`
     # lists the RVC model files offered; name the ones installed on your
     # ComfyUI (the list below is a placeholder).

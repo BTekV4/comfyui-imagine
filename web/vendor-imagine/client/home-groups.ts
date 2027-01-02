@@ -57,6 +57,7 @@ export const FLOW_GROUP: Readonly<Record<JobCardId, HomeGroupId>> = {
   // It takes clips too; a photo is what it is opened for.
   upscale: 'image',
   music: 'audio',
+  coverSong: 'audio',
   voice: 'audio',
   tts: 'audio',
   clip: 'video',

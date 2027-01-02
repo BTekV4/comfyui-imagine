@@ -225,6 +225,7 @@ export const MESSAGES = {
   'job.regenerateVideoRequired': { it: 'serve il video da rigenerare', en: 'the video to regenerate is needed' },
   'job.startFileRequired': { it: 'serve un file di partenza', en: 'a starting file is needed' },
   'job.trackRequired': { it: 'serve una traccia di partenza', en: 'a starting track is needed' },
+  'job.songRequired': { it: 'serve la canzone di cui fare la cover', en: 'the song to cover is needed' },
   'job.trackOrClipRequired': { it: 'serve una traccia audio o una clip', en: 'an audio track or a clip is needed' },
   'job.notFound': { it: 'job {id} non trovato', en: 'job {id} not found' },
   'request.sizeInvalid': { it: 'Dimensione non valida: attesa «LARGHEZZAxALTEZZA» (per esempio 1080x1920), ricevuto «{size}».', en: 'invalid size: expected «WIDTHxHEIGHT» (for example 1080x1920), received «{size}».' },
@@ -317,6 +318,10 @@ export const MESSAGES = {
   'agent.confirmMusic': {
     it: 'Una traccia musicale di {seconds} secondi: vuoi che parta?',
     en: 'A {seconds}-second music track: shall I start it?',
+  },
+  'agent.confirmCover': {
+    it: 'Una cover di «{song}»: vuoi che parta?',
+    en: 'A cover of “{song}”: shall I start it?',
   },
   'agent.confirmMusicNoLength': {
     it: 'Una traccia musicale, con la lunghezza decisa dalle parole: vuoi che parta?',

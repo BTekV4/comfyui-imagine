@@ -93,6 +93,7 @@ const WORKFLOW_LABEL: Readonly<Record<string, ComfyLocaleKey>> = {
   removeBackground: 'imagine.bgRemoval',
   generateMusic: 'imagine.makeMusic',
   speakText: 'imagine.workflowSpeakText',
+  coverSong: 'imagine.coverSong',
   changeVoice: 'imagine.changeVoice',
 }
 

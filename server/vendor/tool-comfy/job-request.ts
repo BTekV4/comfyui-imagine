@@ -322,6 +322,7 @@ export const ACTION_RUNS: Partial<Record<ImagineAction, {
   bg: { workflow: 'removeBackground', tool: 'remove_background', output: outputKindOf('bg') },
   voice: { workflow: 'changeVoice', tool: 'change_voice', output: outputKindOf('voice') },
   music: { workflow: 'generateMusic', tool: 'generate_music', output: outputKindOf('music') },
+  coverSong: { workflow: 'coverSong', tool: 'cover_song', output: outputKindOf('coverSong') },
   speak: { workflow: 'speakText', tool: 'speak', output: outputKindOf('speak') },
   /*
    * The scan half of «Recreate video»: the same Krea 2 graph draws the opening
@@ -425,6 +426,7 @@ function needMessages(): Partial<Record<ImagineAction, NeedMessages>> {
      * takes its audio out before the graph sees it.
      */
     voice: { missing: () => message('job.trackRequired'), wrong: () => message('job.trackOrClipRequired') },
+    coverSong: { missing: () => message('job.songRequired'), wrong: () => message('job.trackOrClipRequired') },
     recreate: reference,
     scanFrame: reference,
     regenerate: refiner,
@@ -872,7 +874,7 @@ async function checkSource(
    * A clip with no soundtrack is refused here rather than in the graph, where
    * it would have failed after a queue wait.
    */
-  if (action === 'voice' && sourceKind === 'video' && sourcePath !== undefined && !(await probeMedia(sourcePath)).hasAudio) {
+  if ((action === 'voice' || action === 'coverSong') && sourceKind === 'video' && sourcePath !== undefined && !(await probeMedia(sourcePath)).hasAudio) {
     throw new Error(message('job.noAudio'))
   }
   if (action === 'upscale' && request.upscaleTo !== undefined) {

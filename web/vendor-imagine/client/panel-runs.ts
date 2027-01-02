@@ -62,6 +62,7 @@ const PANEL_RUNS: Readonly<Record<string, (panel: PanelState) => PanelRun | unde
     return { action: 'upscale', from: source, over: { prompt: title, ...upscaleTo === undefined ? {} : { upscaleTo } } }
   },
   voice: ({ staged: { track } }) => track && { action: 'voice', from: track, over: { prompt: translate('imagine.changeVoice') } },
+  coverSong: ({ staged: { track }, line }) => track && { action: 'coverSong', from: track, over: line },
   /*
    * "Recreate video" queues the frame SCAN, not the recreation (2026-10-25):
    * the studio draws the candidate opening frames and the choice is the
